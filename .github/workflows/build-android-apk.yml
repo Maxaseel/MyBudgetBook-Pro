@@ -55,10 +55,55 @@ jobs:
           echo "APK found: $apk_path"
           echo "path=$apk_path" >> "$GITHUB_OUTPUT"
 
+      - name: Sign APK
+        id: sign
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$apksigner" ]; then
+            echo "apksigner not found; installing build-tools"
+            sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+            "$sdkmanager_path" --install "build-tools;36.0.0" >/dev/null || true
+            apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [ -z "$apksigner" ]; then
+            echo "No apksigner available" >&2
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/release.keystore"
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+            store_pass="$KEYSTORE_PASSWORD"
+            key_alias="$KEY_ALIAS"
+            key_pass="$KEY_PASSWORD"
+          else
+            store_pass="mybudgetbook-pro"
+            key_alias="mybudget"
+            key_pass="$store_pass"
+            keytool -genkeypair -v -keystore "$keystore" -alias "$key_alias" -keyalg RSA -keysize 2048 -validity 10000 -storepass "$store_pass" -keypass "$key_pass" -dname "CN=MyBudgetBook Pro, O=Maxaseel, C=SA" >/dev/null
+          fi
+          unsigned="${{ steps.apk.outputs.path }}"
+          aligned="$RUNNER_TEMP/aligned-unsigned.apk"
+          zipalign="$(dirname "$apksigner")/zipalign"
+          if [ -x "$zipalign" ]; then
+            "$zipalign" -f -p 4 "$unsigned" "$aligned"
+            unsigned="$aligned"
+          fi
+          signed="$RUNNER_TEMP/MyBudgetBook-Pro-extern-release-universal.apk"
+          "$apksigner" sign --ks "$keystore" --ks-key-alias "$key_alias" --ks-pass "pass:$store_pass" --key-pass "pass:$key_pass" --out "$signed" "$unsigned"
+          "$apksigner" verify --print-certs "$signed" | head -n 3
+          echo "path=$signed" >> "$GITHUB_OUTPUT"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: MyBudgetBook-Pro-extern-release-universal-apk
-          path: ${{ steps.apk.outputs.path }}
+          path: ${{ steps.sign.outputs.path }}
           if-no-files-found: error
           retention-days: 14
