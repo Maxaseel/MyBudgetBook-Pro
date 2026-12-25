@@ -18,6 +18,8 @@ android {
     }
     packagingOptions {
         resources {
+            // These optional QUIC binaries target desktop operating systems.
+            excludes += ['META-INF/native/*_osx_*.jnilib', 'META-INF/native/*_windows_*.dll']
             excludes += ["META-INF/services/reactor.blockhound.integration.BlockHoundIntegration"]
             merges -= "/META-INF/services/**"
         }

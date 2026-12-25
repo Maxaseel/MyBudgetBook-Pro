@@ -74,12 +74,6 @@
     </PreferenceCategory>
 
     <Preference
-        android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesContribFragment"
-        android:key="@string/pref_contrib_purchase_key"
-        android:title="@string/menu_contrib"
-        my:allowDividerAbove="true" />
-
-    <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesProtectionFragment"
         android:key="@string/pref_category_security_key"
         android:title="@string/security_settings_title" />

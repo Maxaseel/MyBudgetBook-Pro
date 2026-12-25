@@ -192,11 +192,6 @@ class MainPreferenceFragment :
         }
 
     override fun onPreferenceTreeClick(preference: Preference) = when {
-        matches(preference, PrefKey.CONTRIB_PURCHASE) && !licenceHandler.hasAnyLicence -> {
-            preferenceActivity.dispatchCommand(R.id.CONTRIB_INFO_COMMAND, null)
-            true
-        }
-
         matches(preference, PrefKey.MORE_INFO_DIALOG) -> {
             MoreInfoDialogFragment().show(parentFragmentManager, "MORE_INFO")
             true

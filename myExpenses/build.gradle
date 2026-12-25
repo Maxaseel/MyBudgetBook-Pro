@@ -42,6 +42,9 @@ android {
         testInstrumentationRunner "com.maxaseel.mybudgetpro.MyTestRunner"
 
         resourceConfigurations = resConfig
+        providers.gradleProperty('releaseAbi').orNull?.with { abi ->
+            ndk.abiFilters.add(abi)
+        }
     }
 
     compileOptions {
@@ -101,6 +104,7 @@ android {
             //excludes += ['/META-INF/{AL2.0,LGPL2.1}', 'META-INF/*', '**/attach_hotspot_windows.dll', 'META-INF/licenses/**', 'META-INF/AL2.0', 'META-INF/LGPL2.1']
         }
         jniLibs {
+            useLegacyPackaging = true
             excludes += ['META-INF/*', 'META-INF/licenses/**']
         }
     }

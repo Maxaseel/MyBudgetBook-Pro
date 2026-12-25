@@ -12,7 +12,7 @@ android {
         missingDimensionStrategy 'textRecognition', 'extern'
         minSdk project.minSdkVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        resourceConfigurations = ['en', 'de']
+        resourceConfigurations = resConfig
         proguardFiles 'consumer-rules.txt'
     }
     compileOptions {

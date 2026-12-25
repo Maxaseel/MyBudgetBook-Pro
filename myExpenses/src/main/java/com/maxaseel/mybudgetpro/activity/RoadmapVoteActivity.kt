@@ -22,7 +22,6 @@ import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.databinding.RoadmapBinding
 import com.maxaseel.mybudgetpro.dialog.ConfirmationDialogFragment
 import com.maxaseel.mybudgetpro.injector
-import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.retrofit.Issue
@@ -30,7 +29,6 @@ import com.maxaseel.mybudgetpro.retrofit.Vote
 import com.maxaseel.mybudgetpro.ui.ContextAwareRecyclerView.RecyclerContextMenuInfo
 import com.maxaseel.mybudgetpro.ui.SimpleSeekBarDialog
 import com.maxaseel.mybudgetpro.util.configureSearch
-import com.maxaseel.mybudgetpro.util.distrib.DistributionHelper
 import com.maxaseel.mybudgetpro.util.safeMessage
 import com.maxaseel.mybudgetpro.viewmodel.RoadmapViewModel
 import com.maxaseel.mybudgetpro.viewmodel.repository.RoadmapRepository
@@ -42,10 +40,8 @@ class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener 
     private var dataSetFiltered: List<Issue>? = null
     private lateinit var voteWeights: MutableMap<Int, Int>
     private var lastVote: Vote? = null
-    private var voteKey: Pair<String, String>? = null
     private lateinit var roadmapAdapter: RoadmapAdapter
     private lateinit var roadmapViewModel: RoadmapViewModel
-    private var isPro = false
     private var query: String? = null
     private var isLoading = false
 
@@ -64,7 +60,6 @@ class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener 
         registerForContextMenu(binding.myRecyclerView)
         setupToolbar()
         supportActionBar?.setTitle(R.string.roadmap_vote)
-        isPro = licenceHandler.hasAccessTo(ContribFeature.ROADMAP_VOTING)
         showIsLoading()
         roadmapViewModel = ViewModelProvider(this)[RoadmapViewModel::class.java]
         injector.inject(roadmapViewModel)
@@ -79,9 +74,8 @@ class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener 
                 validateAndUpdateUi()
             }
         }
-        voteKey = licenceHandler.roadmapVoteKey
         roadmapViewModel.getLastVote().observe(this) { result: Vote? ->
-            if (result != null && result.key == voteKey) {
+            if (result != null && result.key == null) {
                 lastVote = result
                 if (voteWeights.isEmpty()) {
                     voteWeights.putAll(result.vote)
@@ -243,11 +237,7 @@ class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener 
                     val fields = buildList {
                         if (lastVote == null) {
                             add(
-                                Input.email(KEY_EMAIL).required().apply {
-                                    if (isPro && DistributionHelper.isGithub) {
-                                        text(prefHandler.getString(PrefKey.LICENCE_EMAIL, null))
-                                    }
-                                }
+                                Input.email(KEY_EMAIL).required()
                             )
                         }
                         add(
@@ -334,7 +324,7 @@ class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener 
                     showSnackBarIndefinite(R.string.roadmap_submitting)
                     isLoading = true
                     val vote = Vote(
-                        voteKey,
+                        null,
                         HashMap(voteWeights),
                         lastVote?.email ?: extras.getString(KEY_EMAIL)!!,
                         versionFromPref,
@@ -356,7 +346,7 @@ class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener 
     }
 
     private val totalAvailableWeight: Int
-        get() = if (isPro) 50 else 10
+        get() = 10
 
     private inner class RoadmapAdapter : RecyclerView.Adapter<ViewHolder>() {
         init {

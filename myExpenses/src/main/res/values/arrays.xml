@@ -33,53 +33,8 @@
     <string-array name="pref_ui_language_values">
         <item>default</item>
         <item>ar</item>
-        <item>be</item>
-        <item>bg</item>
-        <item>bn</item>
-        <item>bs</item>
-        <item>ca</item>
-        <item>cs</item>
-        <item>da</item>
-        <item>de</item>
         <item>en-GB</item>
         <item>en-US</item>
-        <item>el</item>
-        <item>es</item>
-        <item>eu</item>
-        <item>fa</item>
-        <item>fr</item>
-        <item>he</item>
-        <item>hr</item>
-        <item>hu</item>
-        <item>id</item>
-        <item>it</item>
-        <item>ja</item>
-        <item>km</item>
-        <item>kn</item>
-        <item>ko</item>
-        <item>mk</item>
-        <item>ms</item>
-        <item>nl</item>
-        <item>pl</item>
-        <item>pt-BR</item>
-        <item>pt-PT</item>
-        <item>ro</item>
-        <item>ru</item>
-        <item>si</item>
-        <item>sk</item>
-        <item>sr</item>
-        <item>sr-Latn</item>
-        <item>sv</item>
-        <item>ta</item>
-        <item>te</item>
-        <item>th</item>
-        <item>tr</item>
-        <item>uk</item>
-        <item>ur</item>
-        <item>vi</item>
-        <item>zh-CN</item>
-        <item>zh-HK</item>
-        <item>zh-TW</item>
     </string-array>
 
     <string-array name="method_types">
