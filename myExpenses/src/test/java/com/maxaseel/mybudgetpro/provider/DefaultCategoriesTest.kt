@@ -51,32 +51,48 @@ class DefaultCategoriesTest : BaseTestWithRepository() {
     }
 
     @Test
-    @Config(qualifiers = "de")
-    fun setsUpGermanTree() {
-        val (inserted, _) = setUp()
+    @Config(qualifiers = "ar")
+    fun setsUpArabicTreeWithoutDuplicates() {
+        setUp()
         val main = mainCategories()
-        assertThat(main).hasSize(32)
-        assertThat(inserted).isEqualTo(32 + 55 + 185)
-        assertThat(main["Wohnen"]).isEqualTo(FLAG_EXPENSE)
-        assertThat(main["Sparen & Vorsorge"]).isEqualTo(FLAG_EXPENSE)
-        assertThat(main["Gehalt & Arbeit"]).isEqualTo(FLAG_INCOME)
-        assertThat(main).doesNotContainKey("Umbuchungen")
-        // Setting up again adds nothing
+        assertThat(main).hasSize(22)
+        assertThat(main["طعام"]).isEqualTo(FLAG_EXPENSE)
+        assertThat(main["راتب"]).isEqualTo(FLAG_INCOME)
         assertThat(setUp().first).isEqualTo(0)
     }
 
-    /** The former German tree created "Lohn" with its German uuids, the new one finds it by them */
+    @Test
+    @Config(qualifiers = "ar")
+    fun reusesExistingEnglishCategoriesByUuid() {
+        val salary = writeCategory(
+            "Salary",
+            uuid = "e8b5f268-2de7-4245-8f67-dc9954edf109",
+            type = FLAG_INCOME
+        )
+        writeCategory("Net salary", salary, uuid = "b54209e3-1f58-4bf1-997c-824bd7507d99")
+
+        setUp()
+
+        assertThat(mainCategories()["Salary"]).isEqualTo(FLAG_INCOME)
+        assertThat(mainCategories()).doesNotContainKey("راتب")
+        assertThat(subCategories(salary)).containsAtLeast("Net salary", "ساعات عمل إضافية")
+        assertThat(subCategories(salary)).doesNotContain("الراتب الصافي")
+    }
+
     @Test
     @Config(qualifiers = "de")
-    fun extendsFormerGermanCategories() {
+    fun unsupportedLanguageFallsBackWithoutChangingExistingCategories() {
         val lohn =
             writeCategory("Lohn", uuid = "6ce93bae-319c-4ca7-bb50-341dc49cc1ab", type = FLAG_INCOME)
         writeCategory("Nettogehalt", lohn, uuid = "1bd555da-a087-4ffb-9692-82225f9da91b")
+
         setUp()
+
         val main = mainCategories()
-        assertThat(main).containsKey("Lohn")
+        assertThat(main["Food"]).isEqualTo(FLAG_EXPENSE)
+        assertThat(main["Salary"]).isEqualTo(FLAG_INCOME)
+        assertThat(main["Lohn"]).isEqualTo(FLAG_INCOME)
         assertThat(main).doesNotContainKey("Gehalt & Arbeit")
-        assertThat(subCategories(lohn)).containsAtLeast("Nettogehalt", "Trinkgeld", "Abfindung")
-        assertThat(subCategories(lohn)).doesNotContain("Gehalt")
+        assertThat(subCategories(lohn)).containsExactly("Nettogehalt")
     }
 }

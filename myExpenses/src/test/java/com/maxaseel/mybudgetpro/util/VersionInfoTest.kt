@@ -27,8 +27,8 @@ class VersionInfoTest {
         get() = currentVersion.name.split('.').size == 4
 
     @Test
-    fun currentVersionFromBuildConfigMatches() {
-        assertThat(BuildConfig.VERSION_NAME).isEqualTo(currentVersion.name)
+    fun brandedVersionMatchesUpstreamReleaseNotes() {
+        assertThat(BuildConfig.VERSION_NAME).isEqualTo("${currentVersion.name}-pro")
     }
 
     @Test
