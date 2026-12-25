@@ -1,6 +1,7 @@
 package com.maxaseel.mybudgetpro.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import android.os.Bundle
 import androidx.core.os.BundleCompat
 import androidx.documentfile.provider.DocumentFile
@@ -58,6 +59,8 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
         const val KEY_DELETE_P = "deleteP"
         const val KEY_EXPORT_HANDLE_DELETED = "export_handle_deleted"
         const val KEY_FILE_NAME = "file_name"
+        const val KEY_EXPORT_DIRECTORY = "export_directory"
+        const val KEY_EXPORT_PERIOD = "export_period"
         const val KEY_DELIMITER = "export_delimiter"
         const val KEY_MERGE_P = "export_merge_accounts"
 
@@ -123,8 +126,18 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                             it.getLong(KEY_ROWID)
                         } ?: throw IOException("Cursor was null")
                     }
-                    AppDirHelper.getAppDir(application).onFailure {
-                        publishProgress(localizedContext.getString(R.string.io_error_appdir_null))
+                    val chosenDirectory = BundleCompat.getParcelable(args, KEY_EXPORT_DIRECTORY, Uri::class.java)
+                    val directory = if (chosenDirectory == null) {
+                        AppDirHelper.checkAppDir(application)
+                    } else {
+                        runCatching {
+                            DocumentFile.fromTreeUri(application, chosenDirectory)
+                                ?.takeIf(AppDirHelper::isWritableDirectory)
+                                ?: throw IOException(localizedContext.getString(R.string.io_error_appdir_null))
+                        }
+                    }
+                    directory.onFailure {
+                        publishProgress(it.localizedMessage ?: localizedContext.getString(R.string.io_error_appdir_null))
                     }.onSuccess { appDir ->
                         var account: Account?
                         val oneFile = accountIds.size == 1 || mergeP
@@ -358,10 +371,6 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
         _result.update {
             null
         }
-    }
-
-    fun checkAppDir() = liveData(coroutineDispatcher) {
-        emit(AppDirHelper.checkAppDir(getApplication()))
     }
 
     fun hasExported(account: DataBaseAccount) = liveData(coroutineDispatcher) {

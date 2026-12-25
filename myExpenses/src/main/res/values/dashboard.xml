@@ -33,4 +33,32 @@
     <string name="dashboard_recent">Transactions of the last 7 days</string>
     <string name="dashboard_move_up">Move up</string>
     <string name="dashboard_move_down">Move down</string>
+    <string name="csv_browse_folder">Choose CSV folder</string>
+    <string name="csv_folder_unavailable">Unable to open this folder or file.</string>
+    <string name="csv_folder_empty">There are no CSV files in this folder.</string>
+    <string name="csv_sort_by_date">Newest first</string>
+    <string name="csv_sort_by_name">Sort by name</string>
+    <string name="csv_file_metadata">%1$s · %2$s</string>
+    <string name="dashboard_category_breakdown">Categories</string>
+    <string name="selection_new_category">Assign category</string>
+    <string name="selection_new_date">Assign date</string>
+    <string name="selection_new_account">Assign account</string>
+    <string name="selection_new_amount">Assign amount</string>
+    <string name="selection_new_payee">Assign payer or payee</string>
+    <string name="selection_new_method">Assign payment method</string>
+    <plurals name="csv_folder_file_count">
+        <item quantity="one">%d CSV file</item>
+        <item quantity="other">%d CSV files</item>
+    </plurals>
+    <string name="export_screen_title">Export data</string>
+    <string name="export_backup_note">To back up all data or move it to another device, use Create backup.</string>
+    <string name="export_choose_folder">Choose export folder</string>
+    <string name="export_from_date">From date</string>
+    <string name="export_until_date">To date</string>
+    <string name="export_from_date_value">From %1$s</string>
+    <string name="export_until_date_value">To %1$s</string>
+    <string name="export_period_month">This month</string>
+    <string name="export_period_year">This year</string>
+    <string name="export_clear_date">Clear date</string>
+    <string name="export_invalid_period">The end date must be on or after the start date.</string>
 </resources>

@@ -52,6 +52,7 @@ import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_BANK
 import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_CASH
 import com.maxaseel.mybudgetpro.model.PreDefinedPaymentMethod
 import com.maxaseel.mybudgetpro.model.generateUuid
+import com.maxaseel.mybudgetpro.dialog.exportPeriodCriterion
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.provider.SPLIT_CATID
 import com.maxaseel.mybudgetpro.provider.filter.CategoryCriterion
@@ -855,6 +856,29 @@ class ExportTest : BaseTestWithRepository() {
         expect.that(content).contains("<!DOCTYPE html>")
         expect.that(content).contains("</table>")
         expect.that(content).contains("N.N.")
+    }
+
+    @Test
+    fun exportIncludesBothDateBoundariesAndExcludesOtherDays() {
+        val account = buildAccount1()
+        val start = base.toLocalDate()
+        val end = start.plusDays(1)
+        listOf(
+            start.minusDays(1).atTime(23, 59, 59) to "Before export period",
+            start.atStartOfDay() to "First day of export",
+            end.atTime(23, 59, 59) to "Last day of export",
+            end.plusDays(1).atStartOfDay() to "After export period"
+        ).forEach { (date, note) ->
+            repository.insertTransaction(accountId = account.id, amount = expense1, date = date, comment = note)
+        }
+
+        val result = exportAll(account, ExportFormat.HTML, filter = exportPeriodCriterion(start, end))
+        expect.that(result.isSuccess).isTrue()
+        val content = outFile.readText()
+        expect.that(content).contains("First day of export")
+        expect.that(content).contains("Last day of export")
+        expect.that(content).doesNotContain("Before export period")
+        expect.that(content).doesNotContain("After export period")
     }
 
     companion object {

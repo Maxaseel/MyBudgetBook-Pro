@@ -10,15 +10,12 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build APK (${{ matrix.abi }})
-    strategy:
-      fail-fast: false
-      matrix:
-        abi: [arm64-v8a, armeabi-v7a, x86_64, x86]
+    name: Build APK (arm64-v8a)
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      RELEASE_ABI: arm64-v8a
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -44,8 +41,6 @@ jobs:
           "$sdkmanager_path" --install --channel=3 "platforms;android-37.2" "platform-tools" "build-tools;37.0.0"
 
       - name: Build APK
-        env:
-          RELEASE_ABI: ${{ matrix.abi }}
         run: ./gradlew --no-daemon "-PreleaseAbi=$RELEASE_ABI" myExpenses:packageExternReleaseUniversalApk
 
       - name: Locate APK output
@@ -62,14 +57,12 @@ jobs:
           echo "path=$apk_path" >> "$GITHUB_OUTPUT"
 
       - name: Run JVM tests
-        if: matrix.abi == 'arm64-v8a'
         run: ./gradlew --no-daemon myExpenses:testExternDebugUnitTest
 
       - name: Sign APK
         id: sign
         shell: bash
         env:
-          RELEASE_ABI: ${{ matrix.abi }}
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -110,7 +103,6 @@ jobs:
       - name: Verify APK languages, architecture, and size
         env:
           APK_PATH: ${{ steps.sign.outputs.path }}
-          RELEASE_ABI: ${{ matrix.abi }}
         shell: bash
         run: |
           python3 - <<'PY'
@@ -149,7 +141,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MyBudgetBook-Pro-${{ matrix.abi }}-apk
+          name: MyBudgetBook-Pro-${{ env.RELEASE_ABI }}-apk
           path: ${{ steps.sign.outputs.path }}
           if-no-files-found: error
           retention-days: 14

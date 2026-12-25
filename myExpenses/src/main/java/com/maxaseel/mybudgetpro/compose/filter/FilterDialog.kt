@@ -3,7 +3,6 @@ package com.maxaseel.mybudgetpro.compose.filter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
@@ -28,6 +27,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,6 +35,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType.Companion.PrimaryNotEditable
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -390,153 +391,161 @@ fun FilterDialog(
                             }
                         }
                     } else if (isComplexSearch) {
-                        FlowRow {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                             filters.forEach { info ->
                                 val accessibleButtonText =
                                     stringResource(R.string.add_filter) + ": " +
                                         stringResource(info.extendedTitle)
-                                TextButton(
-                                    modifier = Modifier.clearAndSetSemantics {
-                                        contentDescription = accessibleButtonText
-                                    },
-                                    onClick = {
-                                        handleEdit(info.clazz)
-                                    }
+                                OutlinedButton(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 3.dp)
+                                        .clearAndSetSemantics {
+                                            contentDescription = accessibleButtonText
+                                        },
+                                    onClick = { handleEdit(info.clazz) }
                                 ) {
                                     Icon(
-                                        modifier = Modifier.padding(end = 4.dp),
+                                        modifier = Modifier.padding(end = 8.dp),
                                         imageVector = info.icon,
                                         contentDescription = null
                                     )
-                                    Text(stringResource(info.title))
+                                    Text(stringResource(info.title), Modifier.weight(1f))
+                                }
+                            }
+                            if (criteriaSet.value.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.filter_dialog_empty),
+                                    modifier = Modifier
+                                        .padding(horizontal = 24.dp)
+                                        .fillMaxWidth()
+                                        .padding(vertical = 16.dp)
+                                        .wrapContentHeight(),
+                                    textAlign = TextAlign.Center
+                                )
+                            } else {
+                                Row(
+                                    Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .padding(horizontal = 16.dp)
+                                        .selectableGroup(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val options = listOf(R.string.matchAll, R.string.matchAny)
+                                    options.forEachIndexed { index, labelRes ->
+                                        Row(
+                                            Modifier
+                                                .weight(1f)
+                                                .selectable(
+                                                    selected = index == selectedComplex,
+                                                    onClick = { selectedComplex = index },
+                                                    role = Role.RadioButton
+                                                ),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RadioButton(
+                                                onClick = null,
+                                                selected = index == selectedComplex
+                                            )
+                                            Text(
+                                                text = stringResource(labelRes),
+                                                modifier = Modifier.padding(start = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Column(
+                                    Modifier.semantics {
+                                        collectionInfo = CollectionInfo(criteriaSet.value.size, 1)
+                                    }
+                                ) {
+                                    criteriaSet.value.forEachIndexed { index, criterion ->
+                                        val negate =
+                                            { criteriaSet.value = criteriaSet.value.negate(index) }
+                                        val delete = { criteriaSet.value -= criterion }
+                                        val edit = {
+                                            handleEdit(criterion)
+                                        }
+                                        val title = stringResource(criterion.displayTitle)
+                                        val symbol = criterion.displaySymbol.first
+                                        val prettyPrint = (
+                                            (criterion as? NotCriterion)?.criterion
+                                                ?: criterion
+                                            ).prettyPrint(LocalContext.current)
+                                        val contentDescription =
+                                            criterion.contentDescription(LocalContext.current)
+                                        val labelNegate = stringResource(R.string.negation)
+                                        val labelDelete = stringResource(R.string.menu_delete)
+                                        val labelEdit = stringResource(R.string.menu_edit)
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(horizontal = 16.dp)
+                                                .clearAndSetSemantics {
+                                                    this.contentDescription = contentDescription
+                                                    collectionItemInfo =
+                                                        CollectionItemInfo(index, 1, 1, 1)
+                                                    customActions = listOf(
+                                                        CustomAccessibilityAction(
+                                                            label = labelNegate,
+                                                            action = {
+                                                                negate()
+                                                                true
+                                                            }
+                                                        ),
+                                                        CustomAccessibilityAction(
+                                                            label = labelDelete,
+                                                            action = {
+                                                                delete()
+                                                                true
+                                                            }
+                                                        ),
+                                                        CustomAccessibilityAction(
+                                                            label = labelEdit,
+                                                            action = {
+                                                                edit()
+                                                                true
+                                                            }
+                                                        )
+                                                    )
+                                                },
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = criterion.displayIcon,
+                                                contentDescription = title
+                                            )
+                                            ActionButton(labelNegate, onClick = negate) {
+                                                CharIcon(symbol)
+                                            }
+                                            Text(
+                                                modifier = Modifier.weight(1f),
+                                                text = prettyPrint
+                                            )
+                                            ActionButton(
+                                                hintText = labelDelete,
+                                                icon = Icons.Filled.Delete,
+                                                onClick = delete
+                                            )
+                                            ActionButton(
+                                                hintText = labelEdit,
+                                                icon = Icons.Filled.Edit,
+                                                onClick = edit
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                        if (criteriaSet.value.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.filter_dialog_empty),
-                                modifier = Modifier
-                                    .padding(horizontal = 24.dp)
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .wrapContentHeight(),
-                                textAlign = TextAlign.Center
-                            )
-                        } else {
-                            Row(
-                                Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .padding(horizontal = 16.dp)
-                                    .selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val options = listOf(R.string.matchAll, R.string.matchAny)
-                                options.forEachIndexed { index, labelRes ->
-                                    Row(
-                                        Modifier
-                                            .weight(1f)
-                                            .selectable(
-                                                selected = index == selectedComplex,
-                                                onClick = { selectedComplex = index },
-                                                role = Role.RadioButton
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        RadioButton(
-                                            onClick = null,
-                                            selected = index == selectedComplex
-                                        )
-                                        Text(
-                                            text = stringResource(labelRes),
-                                            modifier = Modifier.padding(start = 8.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Column(
-                                Modifier
-                                    .verticalScroll(rememberScrollState())
-                                    .semantics {
-                                        collectionInfo = CollectionInfo(criteriaSet.value.size, 1)
-                                    }
-                            ) {
-                                criteriaSet.value.forEachIndexed { index, criterion ->
-                                    val negate =
-                                        { criteriaSet.value = criteriaSet.value.negate(index) }
-                                    val delete = { criteriaSet.value -= criterion }
-                                    val edit = {
-                                        handleEdit(criterion)
-                                    }
-                                    val title = stringResource(criterion.displayTitle)
-                                    val symbol = criterion.displaySymbol.first
-                                    val prettyPrint = (
-                                        (criterion as? NotCriterion)?.criterion
-                                            ?: criterion
-                                        ).prettyPrint(LocalContext.current)
-                                    val contentDescription =
-                                        criterion.contentDescription(LocalContext.current)
-                                    val labelNegate = stringResource(R.string.negation)
-                                    val labelDelete = stringResource(R.string.menu_delete)
-                                    val labelEdit = stringResource(R.string.menu_edit)
-                                    Row(
-                                        modifier = Modifier
-                                            .padding(horizontal = 16.dp)
-                                            .clearAndSetSemantics {
-                                                this.contentDescription = contentDescription
-                                                collectionItemInfo =
-                                                    CollectionItemInfo(index, 1, 1, 1)
-                                                customActions = listOf(
-                                                    CustomAccessibilityAction(
-                                                        label = labelNegate,
-                                                        action = {
-                                                            negate()
-                                                            true
-                                                        }
-                                                    ),
-                                                    CustomAccessibilityAction(
-                                                        label = labelDelete,
-                                                        action = {
-                                                            delete()
-                                                            true
-                                                        }
-                                                    ),
-                                                    CustomAccessibilityAction(
-                                                        label = labelEdit,
-                                                        action = {
-                                                            edit()
-                                                            true
-                                                        }
-                                                    )
-                                                )
-                                            },
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = criterion.displayIcon,
-                                            contentDescription = title
-                                        )
-                                        ActionButton(labelNegate, onClick = negate) {
-                                            CharIcon(symbol)
-                                        }
-                                        Text(
-                                            modifier = Modifier.weight(1f),
-                                            text = prettyPrint
-                                        )
-                                        ActionButton(
-                                            hintText = labelDelete,
-                                            icon = Icons.Filled.Delete,
-                                            onClick = delete
-                                        )
-                                        ActionButton(
-                                            hintText = labelEdit,
-                                            icon = Icons.Filled.Edit,
-                                            onClick = edit
-                                        )
-                                    }
-                                }
-                            }
+                        Button(
+                            enabled = isDirty,
+                            onClick = {
+                                onConfirmRequest(TYPE_COMPLEX, criteriaSet.value.wrap(selectedComplex))
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(stringResource(R.string.apply))
                         }
                     } else {
                         filters.forEach { info ->

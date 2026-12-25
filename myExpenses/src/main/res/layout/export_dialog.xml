@@ -51,6 +51,19 @@
                 android:visibility="gone"
                 tools:visibility="visible" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingVertical="12dp"
+                android:text="@string/export_backup_note" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/exportFolder"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/export_choose_folder" />
+
             <TableRow android:gravity="center_vertical">
 
                 <TextView
@@ -90,41 +103,13 @@
                     android:labelFor="@+id/format"
                     android:text="@string/pref_export_format_title" />
 
-                <HorizontalScrollView style="@style/FormField.Dialog.Scrollable">
-
-                    <com.google.android.material.button.MaterialButtonToggleGroup
-                        android:id="@+id/format"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/pref_export_format_title"
-                        app:checkedButton="@+id/qif"
-                        app:selectionRequired="true"
-                        app:singleSelection="true">
-
-                        <Button
-                            android:id="@+id/qif"
-                            style="@style/Widget.Material3.Button.OutlinedButton.Dense"
-                            android:text="QIF"
-                            tools:ignore="HardcodedText" />
-
-                        <Button
-                            android:id="@+id/csv"
-                            style="@style/Widget.Material3.Button.OutlinedButton.Dense"
-                            android:text="CSV"
-                            tools:ignore="HardcodedText" />
-
-                        <Button
-                            android:id="@+id/json"
-                            style="@style/Widget.Material3.Button.OutlinedButton.Dense"
-                            android:text="JSON"
-                            tools:ignore="HardcodedText" />
-                        <Button
-                            android:id="@+id/html"
-                            style="@style/Widget.Material3.Button.OutlinedButton.Dense"
-                            android:text="@string/html"
-                            android:contentDescription="@string/html" />
-                    </com.google.android.material.button.MaterialButtonToggleGroup>
-                </HorizontalScrollView>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/format"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="2"
+                    android:text="@string/pref_export_format_title" />
 
             </TableRow>
 
@@ -170,6 +155,71 @@
                     </com.google.android.material.button.MaterialButtonToggleGroup>
                 </HorizontalScrollView>
             </TableRow>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/transaction_field_outline"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/exportFromDate"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:text="@string/export_from_date" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/exportUntilDate"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:text="@string/export_until_date" />
+                </LinearLayout>
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/exportToday"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/dashboard_today" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/exportMonth"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/export_period_month" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/exportYear"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/export_period_year" />
+                    </LinearLayout>
+                </HorizontalScrollView>
+            </LinearLayout>
 
             <TableRow android:gravity="center_vertical">
 

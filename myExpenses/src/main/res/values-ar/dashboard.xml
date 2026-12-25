@@ -33,4 +33,36 @@
     <string name="dashboard_recent">معاملات آخر ٧ أيام</string>
     <string name="dashboard_move_up">نقل لأعلى</string>
     <string name="dashboard_move_down">نقل لأسفل</string>
+    <string name="csv_browse_folder">اختر مجلد CSV</string>
+    <string name="csv_folder_unavailable">تعذّر فتح هذا المجلد أو الملف.</string>
+    <string name="csv_folder_empty">لا توجد ملفات CSV في هذا المجلد.</string>
+    <string name="csv_sort_by_date">الأحدث أولًا</string>
+    <string name="csv_sort_by_name">ترتيب حسب الاسم</string>
+    <string name="csv_file_metadata">%1$s · %2$s</string>
+    <string name="dashboard_category_breakdown">الفئات</string>
+    <string name="selection_new_category">تعيين فئة جديدة</string>
+    <string name="selection_new_date">تعيين تاريخ جديد</string>
+    <string name="selection_new_account">تعيين حساب جديد</string>
+    <string name="selection_new_amount">تعيين مبلغ جديد</string>
+    <string name="selection_new_payee">تعيين دافع أو مستفيد</string>
+    <string name="selection_new_method">تعيين طريقة دفع</string>
+    <plurals name="csv_folder_file_count">
+        <item quantity="zero">%d ملف CSV</item>
+        <item quantity="one">ملف CSV واحد</item>
+        <item quantity="two">ملفا CSV</item>
+        <item quantity="few">%d ملفات CSV</item>
+        <item quantity="many">%d ملف CSV</item>
+        <item quantity="other">%d ملف CSV</item>
+    </plurals>
+    <string name="export_screen_title">تصدير البيانات</string>
+    <string name="export_backup_note">لنسخ بياناتك كاملةً أو نقلها إلى جهاز آخر، استخدم إنشاء نسخة احتياطية.</string>
+    <string name="export_choose_folder">اختر مجلد التصدير</string>
+    <string name="export_from_date">التاريخ (من)</string>
+    <string name="export_until_date">التاريخ (إلى)</string>
+    <string name="export_from_date_value">من %1$s</string>
+    <string name="export_until_date_value">إلى %1$s</string>
+    <string name="export_period_month">هذا الشهر</string>
+    <string name="export_period_year">هذه السنة</string>
+    <string name="export_clear_date">مسح التاريخ</string>
+    <string name="export_invalid_period">يجب ألا يسبق تاريخ النهاية تاريخ البداية.</string>
 </resources>

@@ -3,6 +3,7 @@ package com.maxaseel.mybudgetpro.compose.main
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,14 +178,24 @@ fun BudgetDashboard(
             .take(5)
     }
     val totals = remember(inMonth) { inMonth.dashboardTotals() }
+    val categoryGroups = remember(entries, month) {
+        entries.asSequence().filter { it.date >= month && !it.isSplit }
+            .groupBy { it.category?.substringBefore(" > ") }
+            .toList()
+            .sortedByDescending { (_, rows) -> rows.sumOf { kotlin.math.abs(it.amount.toDouble()) } }
+    }
+    var openCategory by rememberSaveable { mutableStateOf<String?>(null) }
+
     val currentBalance = account?.effectiveBalance ?: visibleAccounts
         .filterNot { it.excludeFromTotals }
         .sumOf { it.equivalentEffectiveBalance }
 
     fun format(amount: Long) = if (amountsVisible) formatter.convAmount(amount, currency) else "•••"
     fun command(item: MenuItem) {
-        if (item == MenuItem.Budget || item == MenuItem.History || item == MenuItem.Distribution) {
-            viewModel.selectAccount(account?.id ?: 0L)
+        when (item) {
+            MenuItem.Reset -> viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
+            MenuItem.Budget, MenuItem.History, MenuItem.Distribution -> viewModel.selectAccount(account?.id ?: 0L)
+            else -> Unit
         }
         onAppEvent(AppEvent.MenuItemClicked(item.id))
     }
@@ -228,6 +239,9 @@ fun BudgetDashboard(
                     DashboardDrawerItem(R.string.menu_backup, Icons.Default.Save) { closeDrawerAnd { command(MenuItem.Backup) } }
                     DashboardDrawerItem(R.string.pref_restore_title, Icons.Default.Restore) {
                         closeDrawerAnd { command(MenuItem.Restore) }
+                    }
+                    DashboardDrawerItem(R.string.export_screen_title, Icons.Default.Save) {
+                        closeDrawerAnd { command(MenuItem.Reset) }
                     }
                     DashboardDrawerItem(R.string.dashboard_csv_import, Icons.Default.Receipt) {
                         closeDrawerAnd { context.startActivity(Intent(context, CsvImportActivity::class.java)) }
@@ -392,8 +406,38 @@ fun BudgetDashboard(
                         }
                     }
 
-                    DashboardTab.Statistics -> DashboardPanel(R.string.dashboard_statistics) {
-                        IncomeSummary(totals, ::format)
+                    DashboardTab.Statistics -> {
+                        DashboardPanel(R.string.dashboard_statistics) { IncomeSummary(totals, ::format) }
+                        if (categoryGroups.isEmpty()) {
+                            DashboardPanel(R.string.dashboard_category_breakdown) {
+                                Text(stringResource(R.string.dashboard_empty))
+                            }
+                        }
+                        categoryGroups.forEachIndexed { index, (category, rows) ->
+                            val categoryKey = "$monthKey/$accountId/$index"
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp)) {
+                                    StatisticsLine(
+                                        category ?: stringResource(R.string.unmapped),
+                                        rows.sumOf { it.amount },
+                                        ::format,
+                                        Modifier.clickable {
+                                            openCategory = categoryKey.takeIf { openCategory != it }
+                                        }
+                                    )
+                                    if (openCategory == categoryKey) {
+                                        HorizontalDivider()
+                                        rows.groupBy { it.category to it.title }.forEach { (labels, values) ->
+                                            StatisticsLine(
+                                                labels.second ?: labels.first ?: stringResource(R.string.unmapped),
+                                                values.sumOf { it.amount },
+                                                ::format
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         TextButton(onClick = { command(MenuItem.Distribution) }) {
                             Text(stringResource(R.string.menu_distribution))
                         }
@@ -645,6 +689,25 @@ private fun IncomeSummary(
         }
     }
     Text(stringResource(R.string.dashboard_activity_count, totals.incomeCount, totals.expenseCount))
+}
+
+@Composable
+private fun StatisticsLine(
+    title: String,
+    amount: Long,
+    format: (Long) -> String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(title, Modifier.weight(1f))
+        Text(
+            format(amount),
+            color = if (amount < 0) LocalColors.current.expense else LocalColors.current.income
+        )
+    }
 }
 
 @Composable

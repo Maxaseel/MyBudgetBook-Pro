@@ -28,6 +28,13 @@
 
         <include layout="@layout/filename" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/browseCsvFolder"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/csv_browse_folder" />
+
         <include
             android:id="@+id/EncodingTable"
             layout="@layout/encoding" />

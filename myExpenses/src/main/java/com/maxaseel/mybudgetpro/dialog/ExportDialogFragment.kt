@@ -14,8 +14,10 @@
  */
 package com.maxaseel.mybudgetpro.dialog
 
+import android.app.DatePickerDialog
 import android.app.Dialog
 import android.content.DialogInterface
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputFilter
@@ -23,15 +25,20 @@ import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.widget.CompoundButton
 import android.widget.EditText
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.IdRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.BundleCompat
 import androidx.core.text.HtmlCompat
 import androidx.core.view.isVisible
+import androidx.documentfile.provider.DocumentFile
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.Serializable
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
@@ -54,6 +61,10 @@ import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_FLAG
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.provider.KEY_TYPE
+import com.maxaseel.mybudgetpro.provider.filter.DateCriterion
+import com.maxaseel.mybudgetpro.provider.filter.Operation
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_DIRECTORY
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_PERIOD
 import com.maxaseel.mybudgetpro.util.Utils
 import com.maxaseel.mybudgetpro.util.timeFormatterPattern
 import com.maxaseel.mybudgetpro.util.ui.configurePopupAnchor
@@ -76,6 +87,28 @@ import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_TIME_FOR
 class ExportDialogFragment :
     DialogViewBinding<ExportDialogBinding>(),
     DialogInterface.OnClickListener {
+
+    private var selectedFormat = ExportFormat.QIF
+    private var fromDate: LocalDate? = null
+    private var untilDate: LocalDate? = null
+    private var exportFolder: Uri? = null
+
+    private val selectExportFolder = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            exportFolder = uri
+            updateFolderDisplay()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_FROM, fromDate?.toString())
+        outState.putString(STATE_UNTIL, untilDate?.toString())
+        outState.putParcelable(KEY_EXPORT_DIRECTORY, exportFolder)
+        outState.putString(KEY_FORMAT, selectedFormat.name)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,18 +186,42 @@ class ExportDialogFragment :
             warningText = getString(R.string.warning_reset_account_matched)
         }
 
-        binding.format.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (checkedId == R.id.csv) {
-                binding.DelimiterRow.isVisible = isChecked
-                if (!isChecked && binding.Encoding.checkedButtonId == R.id.utf8_bom) {
-                    binding.Encoding.check(R.id.utf8)
-                }
-                binding.utf8Bom.isVisible = isChecked
-                configureDateTimeFormat()
-            }
+        selectedFormat = savedInstanceState?.getString(KEY_FORMAT)?.let { ExportFormat.valueOf(it) }
+            ?: prefHandler.enumValueOrDefault(PrefKey.EXPORT_FORMAT, ExportFormat.QIF)
+        fromDate = savedInstanceState?.getString(STATE_FROM)?.let(LocalDate::parse)
+        untilDate = savedInstanceState?.getString(STATE_UNTIL)?.let(LocalDate::parse)
+        exportFolder = savedInstanceState?.let {
+            BundleCompat.getParcelable(it, KEY_EXPORT_DIRECTORY, Uri::class.java)
         }
-        val format = prefHandler.enumValueOrDefault(PrefKey.EXPORT_FORMAT, ExportFormat.QIF)
-        binding.format.check(format.resId)
+        binding.format.setOnClickListener {
+            val formats = ExportFormat.entries
+            val choices = formats.map { it.name }.toTypedArray()
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.pref_export_format_title)
+                .setSingleChoiceItems(choices, formats.indexOf(selectedFormat)) { picker, index ->
+                    selectedFormat = formats[index]
+                    updateFormatControls()
+                    picker.dismiss()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        binding.exportFolder.setOnClickListener { selectExportFolder.launch(null) }
+        updateFolderDisplay()
+        binding.exportFromDate.setOnClickListener { pickDate(true) }
+        binding.exportUntilDate.setOnClickListener { pickDate(false) }
+        binding.exportToday.setOnClickListener {
+            LocalDate.now().let { setPeriod(it, it) }
+        }
+        binding.exportMonth.setOnClickListener {
+            val start = LocalDate.now().withDayOfMonth(1)
+            setPeriod(start, start.plusMonths(1).minusDays(1))
+        }
+        binding.exportYear.setOnClickListener {
+            val start = LocalDate.now().withDayOfYear(1)
+            setPeriod(start, start.plusYears(1).minusDays(1))
+        }
+        updatePeriodDisplay()
 
         class DateFormatWatcher(val editText: EditText) : TextWatcher {
             override fun afterTextChanged(s: Editable) {
@@ -264,6 +321,8 @@ class ExportDialogFragment :
             }
         )
 
+        updateFormatControls()
+
         val delimiter = prefHandler.getInt(KEY_DELIMITER, ','.code)
             .toChar()
 
@@ -346,7 +405,7 @@ class ExportDialogFragment :
             )
         }
 
-        builder.setTitle(if (allP) R.string.menu_reset_all else R.string.menu_reset)
+        builder.setTitle(R.string.export_screen_title)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.menu_export, this)
         return builder.create()
@@ -356,7 +415,7 @@ class ExportDialogFragment :
         get() = prefHandler.getBoolean(PrefKey.CSV_EXPORT_SPLIT_DATE_TIME, false)
 
     private val splitDateTimeActive: Boolean
-        get() = splitDateTimeConfigured && binding.format.checkedButtonId == R.id.csv
+        get() = splitDateTimeConfigured && selectedFormat == ExportFormat.CSV
 
     private fun configureDateTimeFormat() {
         binding.TimeFormatRow.isVisible = splitDateTimeActive
@@ -407,8 +466,8 @@ class ExportDialogFragment :
             return
         }
         val accountInfo = getAccountInfo()
-        val format = ExportFormat.entries.find { it.resId == binding.format.checkedButtonId }
-            ?: ExportFormat.QIF
+        val format = selectedFormat
+        if (!isPeriodValid()) return
         val dateFormat = binding.dateFormat.text.toString()
         val timeFormat = binding.timeFormat.text.toString()
         val decimalSeparator = if (binding.separator.checkedButtonId == R.id.dot) '.' else ','
@@ -489,7 +548,9 @@ class ExportDialogFragment :
                     prefHandler.putBoolean(KEY_MERGE_P, mergeAccounts)
                 }
                 putSerializable(KEY_FORMAT, format)
-                putBoolean(KEY_DELETE_P, binding.exportDelete.isChecked)
+                putParcelable(KEY_EXPORT_DIRECTORY, exportFolder)
+                putParcelable(KEY_EXPORT_PERIOD, exportPeriodCriterion(fromDate, untilDate))
+                putBoolean(KEY_DELETE_P, !hasPeriod() && binding.exportDelete.isChecked)
                 putBoolean(KEY_NOT_YET_EXPORTED_P, binding.exportNotYetExported.isChecked)
                 putString(KEY_DATE_FORMAT, dateFormat)
                 if (splitDateTimeActive) {
@@ -518,15 +579,84 @@ class ExportDialogFragment :
         binding.handleDeleted.isVisible = delete
     }
 
+    private fun updateFormatControls() {
+        binding.format.text = selectedFormat.name
+        val csv = selectedFormat == ExportFormat.CSV
+        binding.DelimiterRow.isVisible = csv
+        binding.utf8Bom.isVisible = csv
+        if (!csv && binding.Encoding.checkedButtonId == R.id.utf8_bom) {
+            binding.Encoding.check(R.id.utf8)
+        }
+        configureDateTimeFormat()
+    }
+
+    private fun updateFolderDisplay() {
+        val name = exportFolder?.let { uri ->
+            runCatching { DocumentFile.fromTreeUri(requireContext(), uri)?.name }.getOrNull()
+        }
+        binding.exportFolder.text = name ?: getString(R.string.export_choose_folder)
+    }
+
+    private fun pickDate(from: Boolean) {
+        val initial = (if (from) fromDate else untilDate) ?: LocalDate.now()
+        DatePickerDialog(
+            requireContext(),
+            { _, year, month, day ->
+                val date = LocalDate.of(year, month + 1, day)
+                if (from) setPeriod(date, untilDate) else setPeriod(fromDate, date)
+            },
+            initial.year,
+            initial.monthValue - 1,
+            initial.dayOfMonth
+        ).apply {
+            setButton(DialogInterface.BUTTON_NEUTRAL, getString(R.string.export_clear_date)) { _, _ ->
+                if (from) setPeriod(null, untilDate) else setPeriod(fromDate, null)
+            }
+        }.show()
+    }
+
+    private fun setPeriod(from: LocalDate?, until: LocalDate?) {
+        fromDate = from
+        untilDate = until
+        updatePeriodDisplay()
+    }
+
+    private fun hasPeriod() = fromDate != null || untilDate != null
+
+    private fun isPeriodValid(): Boolean {
+        val from = fromDate ?: return true
+        val until = untilDate ?: return true
+        return !from.isAfter(until)
+    }
+
+    private fun updatePeriodDisplay() {
+        val locale = resources.configuration.locales[0].let {
+            if (it.language in setOf("en", "ar")) it else Locale.US
+        }
+        val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
+        binding.exportFromDate.text = fromDate?.let {
+            getString(R.string.export_from_date_value, formatter.format(it))
+        } ?: getString(R.string.export_from_date)
+        binding.exportUntilDate.text = untilDate?.let {
+            getString(R.string.export_until_date_value, formatter.format(it))
+        } ?: getString(R.string.export_until_date)
+        binding.exportUntilDate.error = if (isPeriodValid()) null else getString(R.string.export_invalid_period)
+        if (hasPeriod()) binding.exportDelete.isChecked = false
+        binding.exportDelete.isEnabled = !hasPeriod() && getAccountInfo().cannotResetConditions.isEmpty()
+        configureButton()
+    }
+
     private fun configureButton() {
-        (dialog as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).isEnabled =
+        (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled =
             binding.dateFormat.error == null && binding.timeFormat.error == null &&
-            binding.fileName.error == null
+            binding.fileName.error == null && isPeriodValid()
     }
 
     override fun onStart() {
         super.onStart()
+        dialog?.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         configure(binding.exportDelete.isChecked)
+        updatePeriodDisplay()
     }
 
     data class AccountInfo(
@@ -541,6 +671,8 @@ class ExportDialogFragment :
 
     companion object {
         private const val KEY_DATA = "data"
+        private const val STATE_FROM = "export_from"
+        private const val STATE_UNTIL = "export_until"
         const val PREF_KEY_EXPORT_DATE_FORMAT = "export_date_format"
         const val PREF_KEY_EXPORT_TIME_FORMAT = "export_time_format"
         const val PREF_KEY_EXPORT_ENCODING = "export_encoding"
@@ -551,4 +683,11 @@ class ExportDialogFragment :
             }
         }
     }
+}
+
+internal fun exportPeriodCriterion(from: LocalDate?, until: LocalDate?) = when {
+    from != null && until != null -> DateCriterion(from, until)
+    from != null -> DateCriterion(Operation.GTE, from)
+    until != null -> DateCriterion(Operation.LTE, until)
+    else -> null
 }

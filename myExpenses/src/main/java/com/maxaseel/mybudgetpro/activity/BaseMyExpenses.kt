@@ -112,8 +112,10 @@ import com.maxaseel.mybudgetpro.provider.TransactionDatabase.SQLiteDowngradeFail
 import com.maxaseel.mybudgetpro.provider.TransactionDatabase.SQLiteUpgradeFailedException
 import com.maxaseel.mybudgetpro.provider.TransactionProvider.TRANSACTIONS_URI
 import com.maxaseel.mybudgetpro.provider.filter.AmountCriterion
+import com.maxaseel.mybudgetpro.provider.filter.AndCriterion
 import com.maxaseel.mybudgetpro.provider.filter.CategoryCriterion
 import com.maxaseel.mybudgetpro.provider.filter.CommentCriterion
+import com.maxaseel.mybudgetpro.provider.filter.Criterion
 import com.maxaseel.mybudgetpro.provider.filter.FilterPersistence
 import com.maxaseel.mybudgetpro.provider.filter.KEY_FILTER
 import com.maxaseel.mybudgetpro.provider.filter.MethodCriterion
@@ -328,7 +330,18 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
     }
 
     fun startExport(args: Bundle) {
-        args.addFilter()
+        val current = currentFilter.whereFilter.value
+        val exportPeriod = BundleCompat.getParcelable(
+            args,
+            ExportViewModel.KEY_EXPORT_PERIOD,
+            Criterion::class.java
+        )
+        val filter = when {
+            current != null && exportPeriod != null ->
+                AndCriterion(setOf(current, exportPeriod))
+            else -> current ?: exportPeriod
+        }
+        args.putParcelable(KEY_FILTER, filter)
         supportFragmentManager.beginTransaction()
             .add(
                 NewProgressDialogFragment.newInstance(
@@ -680,32 +693,22 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
         }
 
     private fun checkReset() {
-        exportViewModel.checkAppDir().observe(this) { result ->
-            result.onSuccess {
-                currentAccount?.let { account ->
-                    if (account.isAggregate) {
-                        // for aggregate account sealed is checked for each account during export
-                        showExportDialog(emptyList())
-                    } else if ((account as FullAccount).sealed) {
-                        showExportDialog(listOf(R.string.account_closed))
-                    } else {
-                        lifecycleScope.launch {
-                            viewModel.checkSealedStatus(account.id).onSuccess {
-                                showExportDialog(
-                                    listOfNotNull(
-                                        if (it.hasSealedAccount) R.string.object_sealed else null,
-                                        if (it.hasSealedDebt) R.string.object_sealed_debt else null
-                                    )
-                                )
-                            }
-                                .onFailure {
-                                    showSnackBar(it.safeMessage)
-                                }
-                        }
-                    }
-                }
-            }.onFailure {
-                showDismissibleSnackBar(it.safeMessage)
+        val account = currentAccount ?: return
+        if (account.isAggregate) {
+            // ExportViewModel checks sealed status for each account before resetting it.
+            showExportDialog(emptyList())
+        } else if ((account as FullAccount).sealed) {
+            showExportDialog(listOf(R.string.account_closed))
+        } else {
+            lifecycleScope.launch {
+                viewModel.checkSealedStatus(account.id).onSuccess { status ->
+                    showExportDialog(
+                        listOfNotNull(
+                            R.string.object_sealed.takeIf { status.hasSealedAccount },
+                            R.string.object_sealed_debt.takeIf { status.hasSealedDebt }
+                        )
+                    )
+                }.onFailure { showSnackBar(it.safeMessage) }
             }
         }
     }
