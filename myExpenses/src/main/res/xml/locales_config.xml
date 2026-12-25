@@ -2,4 +2,4 @@
     <locale android:name="en-US" />
     <locale android:name="en-GB"/>
     <locale android:name="ar" />
-    </locale-config>
+</locale-config>

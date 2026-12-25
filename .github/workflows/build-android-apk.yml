@@ -41,7 +41,7 @@ jobs:
           set +o pipefail
           yes | "$sdkmanager_path" --licenses >/dev/null
           set -o pipefail
-          "$sdkmanager_path" --install --channel=3 "platforms;android-37.2" "platform-tools"
+          "$sdkmanager_path" --install --channel=3 "platforms;android-37.2" "platform-tools" "build-tools;37.0.0"
 
       - name: Build APK
         env:
@@ -76,17 +76,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
-          if [ -z "$apksigner" ]; then
-            echo "apksigner not found; installing build-tools"
-            sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-            "$sdkmanager_path" --install "build-tools;36.0.0" >/dev/null || true
-            apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
-          fi
-          if [ -z "$apksigner" ]; then
-            echo "No apksigner available" >&2
-            exit 1
-          fi
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          apksigner="$tools/apksigner"
           keystore="$RUNNER_TEMP/release.keystore"
           if [ -n "${KEYSTORE_BASE64:-}" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
@@ -100,14 +91,19 @@ jobs:
             keytool -genkeypair -v -keystore "$keystore" -alias "$key_alias" -keyalg RSA -keysize 2048 -validity 10000 -storepass "$store_pass" -keypass "$key_pass" -dname "CN=MyBudgetBook Pro, O=Maxaseel, C=SA" >/dev/null
           fi
           unsigned="${{ steps.apk.outputs.path }}"
+          names="$RUNNER_TEMP/keep-resource-names.cfg"
+          optimized="$RUNNER_TEMP/optimized-unsigned.apk"
           aligned="$RUNNER_TEMP/aligned-unsigned.apk"
-          zipalign="$(dirname "$apksigner")/zipalign"
-          if [ -x "$zipalign" ]; then
-            "$zipalign" -f -p 4 "$unsigned" "$aligned"
-            unsigned="$aligned"
-          fi
+
+          # Preserve names used by help, version history, resource lookup and app metadata.
+          "$tools/aapt2" dump resources "$unsigned" |
+            awk '$1 == "resource" && $3 ~ /^(array|attr|drawable|id|mipmap|raw|string|xml)\// {print $3 "#no_collapse"}' > "$names"
+          "$tools/aapt2" optimize --collapse-resource-names --deduplicate-entry-values \
+            --shorten-resource-paths --resources-config-path "$names" -o "$optimized" "$unsigned"
+          "$tools/zipalign" -f -P 16 -z 4 "$optimized" "$aligned"
+          "$tools/zipalign" -c -P 16 4 "$aligned"
           signed="$RUNNER_TEMP/MyBudgetBook-Pro-$RELEASE_ABI.apk"
-          "$apksigner" sign --ks "$keystore" --ks-key-alias "$key_alias" --ks-pass "pass:$store_pass" --key-pass "pass:$key_pass" --out "$signed" "$unsigned"
+          "$apksigner" sign --v1-signing-enabled false --ks "$keystore" --ks-key-alias "$key_alias" --ks-pass "pass:$store_pass" --key-pass "pass:$key_pass" --out "$signed" "$aligned"
           "$apksigner" verify --print-certs "$signed" | head -n 3
           echo "path=$signed" >> "$GITHUB_OUTPUT"
 

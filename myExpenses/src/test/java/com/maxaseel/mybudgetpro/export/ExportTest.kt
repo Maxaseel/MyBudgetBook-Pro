@@ -847,27 +847,17 @@ class ExportTest : BaseTestWithRepository() {
 
     private val lazyFile = lazy { Result.success(DocumentFile.fromFile(outFile)) }
 
+    @Test
+    fun testExportHtml() {
+        val result = exportAll(insertData1(), ExportFormat.HTML)
+        expect.that(result.isSuccess).isTrue()
+        val content = outFile.readText()
+        expect.that(content).contains("<!DOCTYPE html>")
+        expect.that(content).contains("</table>")
+        expect.that(content).contains("N.N.")
+    }
+
     companion object {
         private const val FILE_NAME = "TEST"
     }
-    @Test
-    fun exportHtml() {
-        val exporter = HtmlExporter(
-            account,
-            currencyContext,
-            null,
-            false,
-            "dd/MM/yyyy",
-            '.',
-            AbstractExporter.ENCODING_UTF_8
-        )
-        val file = File(context.filesDir, "export.html")
-        file.delete()
-        val result = exporter.export(context, lazy { Result.success(DocumentFile.fromFile(file)) }, false)
-        assertThat(result.isSuccess).isTrue()
-        val content = file.readText()
-        assertThat(content).contains("<!DOCTYPE html>")
-        assertThat(content).contains("</table>")
-    }
-
 }

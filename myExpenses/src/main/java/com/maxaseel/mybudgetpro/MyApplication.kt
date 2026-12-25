@@ -16,8 +16,8 @@ package com.maxaseel.mybudgetpro
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.NotificationManager
 import android.app.Application
+import android.app.NotificationManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.UriPermission

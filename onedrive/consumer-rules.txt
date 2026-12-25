@@ -1,6 +1,12 @@
 # Keep the names of JSON-serializable objects.
 -keepnames public class * implements com.microsoft.graph.serializer.IJsonBackedObject
--keepclassmembers class com.microsoft.graph.requests.** {*;}
+# Graph core looks up collection builders by name and constructs requests reflectively.
+# The generated action request body is also accessed by name.
+-keepnames class com.microsoft.graph.requests.**
+-keepclassmembers class com.microsoft.graph.requests.** {
+    public <init>(...);
+    public *** body;
+}
 
 ## GSON 2.2.4 specific rules ##
 # Source: https://github.com/google/gson/blob/master/examples/android-proguard-example/proguard.cfg

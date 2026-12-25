@@ -26,10 +26,7 @@ import com.maxaseel.mybudgetpro.delegate.SplitDelegate
 import com.maxaseel.mybudgetpro.delegate.TransferDelegate
 import com.maxaseel.mybudgetpro.dialog.ArchiveDialogFragment
 import com.maxaseel.mybudgetpro.dialog.BaseDialogFragment
-import com.maxaseel.mybudgetpro.dialog.ContribDialogFragment
 import com.maxaseel.mybudgetpro.dialog.DebtDetailsDialogFragment
-import com.maxaseel.mybudgetpro.dialog.DonateDialogFragment
-import com.maxaseel.mybudgetpro.dialog.ExtendProLicenceDialogFragment
 import com.maxaseel.mybudgetpro.dialog.RemindRateDialogFragment
 import com.maxaseel.mybudgetpro.dialog.TransactionDetailFragment
 import com.maxaseel.mybudgetpro.dialog.TransactionListComposeDialogFragment
@@ -47,7 +44,6 @@ import com.maxaseel.mybudgetpro.fragment.StaleImagesList
 import com.maxaseel.mybudgetpro.fragment.SyncBackendList
 import com.maxaseel.mybudgetpro.fragment.TemplatesList
 import com.maxaseel.mybudgetpro.fragment.preferences.BasePreferenceFragment
-import com.maxaseel.mybudgetpro.fragment.preferences.PreferencesContribFragment
 import com.maxaseel.mybudgetpro.model.CurrencyContext
 import com.maxaseel.mybudgetpro.preference.CalendarListPreferenceDialogFragmentCompat
 import com.maxaseel.mybudgetpro.preference.PrefHandler
@@ -200,13 +196,9 @@ interface AppComponent {
 
     fun inject(transactionListComposeDialogFragment: TransactionListComposeDialogFragment)
 
-    fun inject(contribDialogFragment: ContribDialogFragment)
-
     fun inject(roadmapViewModel: RoadmapViewModel)
 
     fun inject(historyChart: HistoryChart)
-
-    fun inject(donateDialogFragment: DonateDialogFragment)
 
     fun inject(syncBackendList: SyncBackendList)
 
@@ -247,8 +239,6 @@ interface AppComponent {
     fun inject(basePreferenceFragment: BasePreferenceFragment)
 
     fun inject(clpdfc: CalendarListPreferenceDialogFragmentCompat)
-
-    fun inject(extendProLicenceDialogFragment: ExtendProLicenceDialogFragment)
 
     fun inject(versionDialogFragment: VersionDialogFragment)
 
@@ -299,8 +289,6 @@ interface AppComponent {
     fun inject(planExecutor: PlanExecutor)
 
     fun inject(csvImportActivity: CsvImportActivity)
-
-    fun inject(preferencesContribFragment: PreferencesContribFragment)
 
     fun inject(archiveDialogFragment: ArchiveDialogFragment)
 
