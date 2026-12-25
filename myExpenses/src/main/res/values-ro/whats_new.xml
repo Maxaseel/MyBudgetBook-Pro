@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_384">Configurare simplificată a backupului în cloud</string>
+    <string name="whats_new_386">Distribuția pe cheltuieli și distribuția pe venit pot fi afișate împreună în diagrama gogoși cu inel dublu.</string>
+    <string name="whats_new_388">Tranzacțiile pot fi arhivate.</string>
+    <string name="whats_new_395">Fișierele exportate (PDF, backup, QIF, CSV, JSON) pot fi descărcate prin intermediul interfeței web cu utilizatorul.</string>
+    <string name="whats_new_396">Gestionarea îmbunătățită a conturilor în valută cu actualizări automate ale cursului de schimb și urmărirea valorii în timp real.</string>
+    <string name="whats_new_398">Vedeți activele, pasivele și valoarea netă — toate într-un singur loc.</string>
+    <string name="whats_new_399">Aspect îmbunătățit de export PDF, complet personalizabil cu drag-and-drop.</string>
+    <string name="whats_new_400_2">Istoricul prețurilor: descărcarea în bloc a intrărilor lipsă</string>
+    <string name="whats_new_400_1">Diagramă circulară care arată distribuția banilor între conturi</string>
+    <string name="whats_new_401">Lista de tranzacții afișează acum mai multe detalii pentru tranzacțiile împărțite.</string>
+    <string name="whats_new_402">Tipurile de conturi pot fi personalizate</string>
+    <string name="whats_new_403">Indicatoarele de cont extind personalizarea vizibilității și priorității contului.</string>
+    <string name="whats_new_407">Sortare naturală pentru etichete, categorii, conturi și părți.</string>
+    <string name="whats_new_415">Numerotarea săptămânilor pentru gruparea săptămânală a tranzacțiilor respectă acum standardele regionale (de ex. ISO 8601).</string>
+    <string name="whats_new_416">Dată de început personalizată pentru gruparea anuală (de ex. pentru anii fiscali).</string>
+    <string name="whats_new_417_1">Securitate îmbunătățită a criptării pentru copiile de rezervă protejate cu parolă și sincronizarea în cloud.</string>
+    <string name="whats_new_417_2">Exportul PDF utilizează acum motorul PDF nativ al Android pentru suport complet pentru fonturi, scrieri complexe și emojiuri.</string>
+    <string name="encryption_remediation_notice_title">Actualizare de securitate a criptării</string>
+    <string name="encryption_remediation_notice_summary">Criptarea pentru copiile de rezervă protejate cu parolă și sincronizarea în cloud a fost consolidată în versiunea 4.1.7. Copiile de rezervă și serviciile de sincronizare existente continuă să funcționeze fără probleme — asigurați-vă doar că toate dispozitivele sincronizate rulează versiunea 4.1.7 sau o versiune ulterioară. Dacă aveți cerințe ridicate de securitate sau ați folosit anterior o parolă slabă, puteți înlocui opțional copiile de rezervă create înainte de 4.1.7 și puteți configura un nou serviciu de sincronizare criptat înainte de a le elimina pe cele vechi.</string>
+    <string name="whats_new_419_1">Actualizare în bloc a stării: marcați simultan mai multe tranzacții selectate ca procesate sau nedecontate.</string>
+    <string name="whats_new_419_2">Remapare în bloc a valorii: actualizați simultan valoarea mai multor tranzacții selectate, cu clonare opțională.</string>
+</resources>

@@ -1,0 +1,15 @@
+apply plugin: 'com.android.library'
+
+android {
+  namespace "com.google.android.vending.licensing"
+  defaultConfig {
+    minSdkVersion project.minSdkVersion
+  }
+  sourceSets {
+    main {
+      manifest.srcFile 'AndroidManifest.xml'
+      java.srcDirs = ['src']
+      res.srcDirs = ['res']
+    }
+  }
+}

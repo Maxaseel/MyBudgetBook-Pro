@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_384">A felhőalapú biztonsági mentés egyszerűsített beállítása</string>
+    <string name="whats_new_386">A kiadások szerinti eloszlás és a jövedelemenkénti eloszlás együtt mutatható be a kettős gyűrűs fánkdiagramon.</string>
+    <string name="whats_new_388">A tranzakciók archiválhatók.</string>
+    <string name="whats_new_395">Az exportált fájlok (PDF, backup, QIF, CSV, JSON) letölthetők a webes felhasználói felületen keresztül.</string>
+    <string name="whats_new_396">Továbbfejlesztett devizaszámla-kezelés automatikus árfolyam-frissítésekkel és valós idejű értékkövetéssel.</string>
+    <string name="whats_new_398">Tekintse meg eszközeit, kötelezettségeit és nettó vagyonát — mindent egy helyen.</string>
+    <string name="whats_new_399">Továbbfejlesztett PDF-exportálási elrendezés, teljesen testreszabható fogással és vidddal.</string>
+    <string name="whats_new_400_1">A pénz számlák közötti eloszlását bemutató kördiagram</string>
+    <string name="whats_new_400_2">Árelőzmények: Hiányzó bejegyzések tömeges letöltése</string>
+    <string name="whats_new_401">A tranzakciólista mostantól további részleteket jelenít meg a felosztási tranzakciókról.</string>
+    <string name="whats_new_402">A számlatípusok testreszabhatók</string>
+    <string name="whats_new_403">A fiókjelzők kiterjesztik a fiók láthatóságának és prioritásának testreszabását.</string>
+    <string name="whats_new_407">Természetes sorrend a címkék, kategóriák, számlák és résztvevők számára.</string>
+    <string name="whats_new_415">A heti tranzakció-csoportosítás hétszámozása mostantól a regionális szabványokat követi (pl. ISO 8601).</string>
+    <string name="whats_new_416">Egyéni kezdődátum az éves csoportosításhoz (pl. pénzügyi évekhez).</string>
+    <string name="whats_new_417_1">Továbbfejlesztett titkosítási biztonság a jelszóval védett biztonsági mentésekhez és a felhőszinkronizáláshoz.</string>
+    <string name="whats_new_417_2">A PDF-exportálás mostantól az Android natív PDF-motorját használja a betűtípusok, összetett írásrendszerek és emojik teljes támogatásához.</string>
+    <string name="encryption_remediation_notice_title">Titkosítási biztonsági frissítés</string>
+    <string name="encryption_remediation_notice_summary">A jelszóval védett biztonsági mentések és a felhőszinkronizálás titkosítása a 4.1.7-es verzióban megerősítésre került. A meglévő biztonsági mentések és szinkronizálási háttérrendszerek zavartalanul működnek tovább — csak győződjön meg róla, hogy minden szinkronizált eszközön a 4.1.7-es vagy újabb verzió fut. Ha magasabb biztonsági követelményei vannak, vagy korábban gyenge jelszót használt, opcionálisan lecserélheti a 4.1.7 előtti biztonsági mentéseket, és létrehozhat egy új titkosított szinkronizálási háttérrendszert a régiek eltávolítása előtt.</string>
+    <string name="whats_new_419_1">Tömeges állapotfrissítés: több kijelölt tranzakció megjelölése egyszerre rendezettként vagy nem egyeztetettként.</string>
+    <string name="whats_new_419_2">Összeg tömeges újratársítása: több kijelölt tranzakció összegének egyidejű frissítése, opcionális másolással.</string>
+</resources>

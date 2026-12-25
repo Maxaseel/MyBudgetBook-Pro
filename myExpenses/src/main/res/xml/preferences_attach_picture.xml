@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--suppress AndroidElementNotAllowed -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:my="http://schemas.android.com/apk/res-auto" android:title="@string/contrib_feature_attach_picture_label">
+    <com.maxaseel.mybudgetpro.preference.HeaderPreference />
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="@string/pref_gms_document_scanner_key"
+        android:summary="@string/pref_summary_gms_document_scanner"
+        android:title="@string/pref_title_gms_document_scanner"
+        my:isPreferenceVisible="false" />
+
+    <PreferenceCategory
+        android:key="take_photo"
+        android:title="@string/take_photo">
+
+        <EditTextPreference
+            android:key="@string/pref_camera_app_key"
+            android:title="@string/default_camera_app_title"
+            my:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/pref_camera_chooser_key"
+            android:title="@string/pick_image_intent_chooser_title" />
+
+        <Preference
+            android:key="@string/pref_help_key"
+            android:summary="https://faq.myexpenses.mobi/data-picture-source"
+            android:title="@string/menu_help" />
+
+    </PreferenceCategory>
+
+    <SwitchPreferenceCompat
+        my:allowDividerAbove="true"
+        android:defaultValue="true"
+        android:key="@string/pref_optimize_picture_key"
+        android:title="@string/optimize_image_file_size" />
+    <com.maxaseel.mybudgetpro.preference.EditNumberPreference
+        android:defaultValue="1000"
+        android:dependency="@string/pref_optimize_picture_key"
+        android:key="@string/pref_optimize_picture_max_size_key"
+        android:title="@string/maximum_size"
+        my:min="500"
+        my:useSimpleSummaryProvider="true" />
+    <ListPreference
+        android:defaultValue="WEBP"
+        android:dependency="@string/pref_optimize_picture_key"
+        android:entries="@array/pref_attach_picture_format_entries"
+        android:entryValues="@array/pref_attach_picture_format_entries"
+        android:key="@string/pref_optimize_picture_format_key"
+        android:title="@string/file_format"
+        my:useSimpleSummaryProvider="true" />
+    <SeekBarPreference
+        android:defaultValue="80"
+        android:dependency="@string/pref_optimize_picture_key"
+        android:key="@string/pref_optimize_picture_quality_key"
+        android:max="100"
+        android:summary="@string/image_optimize_quality_summary"
+        android:title="@string/quality"
+        my:min="0"
+        my:showSeekBarValue="true" />
+    <SwitchPreferenceCompat
+        my:allowDividerAbove="true"
+        android:defaultValue="true"
+        android:title="@string/pref_copy_attachments_title"
+        android:key="@string/pref_copy_attachment_key"
+        android:summaryOff="@string/pref_copy_attachments_summary_off"
+        android:summaryOn="@string/pref_copy_attachments_summary_on" />
+    <Preference
+        android:key="@string/pref_help_key"
+        android:title="@string/menu_help"
+        android:summary="https://faq.myexpenses.mobi/data-attachments"
+        />
+</PreferenceScreen>

@@ -1,0 +1,11 @@
+build
+.idea
+.gradle
+*.iml
+local.properties
+fastlane
+ChangeLog.install
+google-services.json
+.kotlin
+.agents
+.android-studio

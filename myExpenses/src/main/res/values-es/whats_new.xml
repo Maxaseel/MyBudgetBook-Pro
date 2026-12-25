@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_382">La función %1$s puede llamar desde el widget %2$s.</string>
+    <string name="whats_new_384">Configuración simplificada de la copia de seguridad en la nube</string>
+    <string name="whats_new_386">La distribución por gastos y la distribución por ingresos pueden mostrarse juntas en un gráfico de doble anillo.</string>
+    <string name="whats_new_388">Las transacciones se pueden archivar.</string>
+    <string name="whats_new_395">Los archivos exportados (PDF, copia de seguridad, QIF, CSV, JSON) se pueden descargar a través de la interfaz de usuario web.</string>
+    <string name="whats_new_396">Gestión mejorada de cuentas en moneda extranjera con actualizaciones automáticas de tipos de cambio y seguimiento del valor en tiempo real.</string>
+    <string name="whats_new_398">Vea sus activos, pasivos y patrimonio neto — todo en un solo lugar.</string>
+    <string name="whats_new_399">Diseño de exportación de PDF mejorado, totalmente personalizable con arrastrar y soltar.</string>
+    <string name="whats_new_400_1">Gráfico circular que muestra la distribución del dinero entre las cuentas</string>
+    <string name="whats_new_400_2">Historial de precios: Descarga masiva de entradas faltantes</string>
+    <string name="whats_new_401">La lista de transacciones ahora muestra más detalles para las transacciones divididas.</string>
+    <string name="whats_new_402">Los tipos de cuentas se pueden personalizar</string>
+    <string name="whats_new_403">Los indicadores de cuenta amplían la personalización de la visibilidad y la prioridad de la cuenta.</string>
+    <string name="whats_new_407">Ordenación natural para etiquetas, categorías, cuentas, grupos.</string>
+    <string name="whats_new_411_1">Transferencias divididas</string>
+    <string name="whats_new_411_2">Transferencias de activos entre carteras</string>
+    <string name="whats_new_411_3">La pantalla de historial para cuentas agregadas ahora refleja el cambio en el valor de las monedas extranjeras</string>
+    <string name="whats_new_415">La numeración de semanas para la agrupación semanal de transacciones ahora sigue los estándares regionales (p. ej., ISO 8601).</string>
+    <string name="whats_new_416">Fecha de inicio personalizada para la agrupación anual (p. ej., para años fiscales).</string>
+    <string name="whats_new_417_1">Seguridad de cifrado mejorada para copias de seguridad protegidas con contraseña y sincronización en la nube.</string>
+    <string name="whats_new_417_2">La exportación a PDF ahora utiliza el motor PDF nativo de Android para ofrecer compatibilidad completa con fuentes, escrituras complejas y emojis.</string>
+    <string name="encryption_remediation_notice_title">Actualización de seguridad del cifrado</string>
+    <string name="encryption_remediation_notice_summary">El cifrado de las copias de seguridad protegidas con contraseña y la sincronización en la nube se reforzó en la versión 4.1.7. Las copias de seguridad y los servicios de sincronización existentes siguen funcionando sin problemas — solo asegúrese de que todos los dispositivos sincronizados ejecuten la versión 4.1.7 o posterior. Si tiene requisitos de seguridad elevados o anteriormente utilizó una contraseña débil, puede sustituir opcionalmente las copias de seguridad anteriores a la 4.1.7 y configurar un nuevo servicio de sincronización cifrado antes de eliminar los antiguos.</string>
+    <string name="whats_new_419_1">Actualizaciones masivas de estado: marque varias transacciones seleccionadas como despejadas o no reconciliadas a la vez.</string>
+    <string name="whats_new_419_2">Reasignación masiva de importe: actualice el importe de varias transacciones seleccionadas a la vez, con clonación opcional.</string>
+</resources>

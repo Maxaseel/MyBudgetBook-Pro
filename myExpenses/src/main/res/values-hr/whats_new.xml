@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_384">Pojednostavljeno postavljanje sigurnosnog kopiranja u oblaku</string>
+    <string name="whats_new_386">Distribucija po troškovima i distribucija po prihodu mogu se prikazati zajedno u dvostrukom kružnom dijagramu.</string>
+    <string name="whats_new_388">Transakcije se mogu arhivirati.</string>
+    <string name="whats_new_395">Izvezene datoteke (PDF, sigurnosna kopija, QIF, CSV, JSON) mogu se preuzeti putem web korisničkog sučelja.</string>
+    <string name="whats_new_396">Poboljšano upravljanje deviznim računom s automatskim aktualiziranjima tečaja i praćenjem vrijednosti u stvarnom vremenu.</string>
+    <string name="whats_new_398">Pogledajte svoju imovinu, obveze i neto vrijednost — sve na jednom mjestu.</string>
+    <string name="whats_new_399">Poboljšani izgled izvoza PDF-a, potpuno prilagodljiv povlačenjem i ispuštanjem.</string>
+    <string name="whats_new_400_2">Povijest cijena: Skupno preuzimanje nedostajućih unosa</string>
+    <string name="whats_new_400_1">Tortni grafikon koji prikazuje raspodjelu novca između računa</string>
+    <string name="whats_new_401">Popis transakcija sada prikazuje više detalja za podijeljene transakcije.</string>
+    <string name="whats_new_402">Vrste računa se mogu prilagoditi</string>
+    <string name="whats_new_403">Značke računa proširuju prilagodbu vidljivosti i prioriteta računa.</string>
+    <string name="whats_new_407">Prirodno sortiranje za oznake, kategorije, račune, stranke.</string>
+    <string name="whats_new_411_1">Višedjelni prijenosi</string>
+    <string name="whats_new_411_2">Prijenosi imovine između portfelja</string>
+    <string name="whats_new_411_3">Ekran povijesti za agregirane račune sada odražava promjenu vrijednosti stranih valuta</string>
+    <string name="whats_new_415">Numeriranje tjedana za tjedno grupiranje transakcija sada slijedi regionalne standarde (npr. ISO 8601).</string>
+    <string name="whats_new_416">Prilagođeni datum početka za godišnje grupiranje (npr. za fiskalne godine).</string>
+    <string name="whats_new_417_1">Poboljšana sigurnost šifriranja za sigurnosne kopije zaštićene lozinkom i sinkronizaciju u oblaku.</string>
+    <string name="whats_new_417_2">PDF izvoz sada koristi ugrađeni PDF sustav sustava Android za potpunu podršku za fontove, složena pisma i emojije.</string>
+    <string name="encryption_remediation_notice_title">Sigurnosno ažuriranje šifriranja</string>
+    <string name="encryption_remediation_notice_summary">Šifriranje za sigurnosne kopije zaštićene lozinkom i sinkronizaciju u oblaku pojačano je u verziji 4.1.7. Postojeće sigurnosne kopije i pozadinski sustavi sinkronizacije nastavljaju raditi bez poteškoća — samo provjerite da svi sinkronizirani uređaji koriste verziju 4.1.7 ili noviju. Ako imate povećane sigurnosne zahtjeve ili ste ranije koristili slabu lozinku, po želji možete zamijeniti sigurnosne kopije starije od 4.1.7 i postaviti novi šifrirani sustav sinkronizacije prije uklanjanja starih.</string>
+    <string name="whats_new_419_1">Grupno ažuriranje statusa: označite više odabranih transakcija kao odobrene ili neusklađene odjednom.</string>
+    <string name="whats_new_419_2">Grupna promjena iznosa: ažurirajte iznos više odabranih transakcija odjednom, uz opcionalno dupliciranje.</string>
+</resources>

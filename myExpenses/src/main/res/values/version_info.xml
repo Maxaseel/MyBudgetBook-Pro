@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="versions">
+        <item>904;4.1.9</item>
+        <item>902;4.1.8</item>
+        <item>901;4.1.7</item>
+        <item>899;4.1.6</item>
+        <item>896;4.1.5</item>
+        <item>892;4.1.4</item>
+        <item>887;4.1.3</item>
+        <item>883;4.1.2</item>
+        <item>877;4.1.1</item>
+        <item>868;4.1.0</item>
+        <item>857;4.0.9</item>
+        <item>851;4.0.8</item>
+        <item>846;4.0.7</item>
+        <item>830;4.0.6</item>
+        <item>823;4.0.5</item>
+        <item>813;4.0.4</item>
+        <item>811;4.0.3</item>
+        <item>805;4.0.2</item>
+        <item>802;4.0.1</item>
+        <item>800;4.0.0</item>
+        <item>797;3.9.9</item>
+        <item>794;3.9.8</item>
+        <item>787;3.9.7</item>
+        <item>784;3.9.6</item>
+        <item>779;3.9.5</item>
+        <item>777;3.9.4</item>
+        <item>774;3.9.3</item>
+        <item>770;3.9.2</item>
+        <item>766;3.9.1</item>
+        <item>763;3.9.0</item>
+        <item>759;3.8.9</item>
+        <item>757;3.8.8</item>
+        <item>748;3.8.7</item>
+        <item>743;3.8.6</item>
+        <item>739;3.8.5</item>
+        <item>737;3.8.4</item>
+        <item>735;3.8.3</item>
+        <item>731;3.8.2</item>
+        <item>727;3.8.1</item>
+        <item>725;3.8.0</item>
+    </string-array>
+
+    <!-- Mastodon -->
+    <string name="version_more_info_380">112191054511340968</string>
+    <string name="version_more_info_381">112219195196862569</string>
+    <string name="version_more_info_382">112277216301034271</string>
+    <string name="version_more_info_383">112343594355860132</string>
+    <string name="version_more_info_384">112449360780010906</string>
+    <string name="version_more_info_385">112514030317651128</string>
+    <string name="version_more_info_386">112611283595024791</string>
+    <string name="version_more_info_387">112780201819204851</string>
+    <string name="version_more_info_388">113108470765902348</string>
+    <string name="version_more_info_389">113250295792569214</string>
+    <string name="version_more_info_390">113319606766736436</string>
+    <string name="version_more_info_391">113458152516861944</string>
+    <string name="version_more_info_392">113647103106538634</string>
+    <string name="version_more_info_393">113743697744453315</string>
+    <string name="version_more_info_394">113874508405517227</string>
+    <string name="version_more_info_395">113933510952312421</string>
+    <string name="version_more_info_396">114116950272846756</string>
+    <string name="version_more_info_397">114200685512601412</string>
+    <string name="version_more_info_398">114292736277188136</string>
+    <string name="version_more_info_399">114561804390868913</string>
+    <string name="version_more_info_400">114706361015277339</string>
+    <string name="version_more_info_401">114779558620418016</string>
+    <string name="version_more_info_402">115033555938780143</string>
+    <string name="version_more_info_403">115099447789262389</string>
+    <string name="version_more_info_404">115162955035521599</string>
+    <string name="version_more_info_405">115661336364646450</string>
+    <string name="version_more_info_406">116012878168587523</string>
+    <string name="version_more_info_407">116450570746835831</string>
+    <string name="version_more_info_408">116539859736344536</string>
+    <string name="version_more_info_409">116633341553126335</string>
+    <string name="version_more_info_410">116937723305133542</string>
+    <string name="version_more_info_411">117118348237320813</string>
+    <string name="version_more_info_412">117310535080938737</string>
+    <string name="version_more_info_413">117371810026312107</string>
+    <string name="version_more_info_414">117598998214483743</string>
+    <string name="version_more_info_415">117666892389833057</string>
+    <string name="version_more_info_416">117722845588489467</string>
+    <string name="version_more_info_417">117773254984401837</string>
+    <string name="version_more_info_418">117795309270694728</string>
+    <string name="version_more_info_419">117840558185539945</string>
+
+    <!-- Github -->
+    <!-- Legacy -->
+    <string name="project_board_380">137</string>
+    <string name="project_board_381">138</string>
+    <string name="project_board_382">139</string>
+    <string name="project_board_383">140</string>
+    <string name="project_board_384">142</string>
+    <string name="project_board_385">143</string>
+    <!-- New -->
+    <string name="project_board_386">1</string>
+    <string name="project_board_387">3</string>
+    <string name="project_board_388">5</string>
+    <string name="project_board_389">6</string>
+    <string name="project_board_390">7</string>
+    <string name="project_board_391">9</string>
+    <string name="project_board_392">11</string>
+    <string name="project_board_393">13</string>
+    <string name="project_board_394">14</string>
+    <string name="project_board_395">15</string>
+    <string name="project_board_396">158</string>
+    <string name="project_board_397">159</string>
+    <string name="project_board_398">161</string>
+    <string name="project_board_399">162</string>
+    <string name="project_board_400">163</string>
+    <string name="project_board_401">164</string>
+    <string name="project_board_402">165</string>
+    <string name="project_board_403">166</string>
+    <string name="project_board_404">168</string>
+    <string name="project_board_405">173</string>
+    <string name="project_board_406">172</string>
+    <string name="project_board_407">177</string>
+    <string name="project_board_408">185</string>
+    <string name="project_board_409">187</string>
+    <string name="project_board_410">189</string>
+    <string name="project_board_411">192</string>
+    <string name="project_board_412">196</string>
+    <string name="project_board_413">198</string>
+    <string name="project_board_414">200</string>
+    <string name="project_board_415">201</string>
+    <string name="project_board_416">202</string>
+    <string name="project_board_417">203</string>
+    <string name="project_board_418">204</string>
+    <string name="project_board_419">205</string>
+
+    <string-array name="whats_new_380">
+        <item>@string/merge_categories_dialog_title</item>
+    </string-array>
+    <string-array name="whats_new_384">
+        <item>@string/whats_new_384</item>
+    </string-array>
+    <string-array name="whats_new_386">
+        <item>@string/whats_new_386</item>
+    </string-array>
+    <string-array name="whats_new_387">
+        <item>@string/cab_MyExpenses_filter_help_text</item>
+    </string-array>
+    <string-array name="whats_new_388">
+        <item>@string/whats_new_388</item>
+    </string-array>
+    <string-array name="whats_new_396">
+        <item>@string/whats_new_396</item>
+    </string-array>
+    <string-array name="whats_new_399">
+        <item>@string/whats_new_399</item>
+    </string-array>
+    <string-array name="whats_new_402">
+        <item>@string/whats_new_402</item>
+    </string-array>
+    <string-array name="whats_new_403">
+        <item>@string/whats_new_403</item>
+    </string-array>
+    <string-array name="whats_new_405">
+        <item>FinTS: HKCAZ (camt)</item>
+    </string-array>
+    <string-array name="whats_new_407">
+        <item>@string/whats_new_407</item>
+    </string-array>
+    <string-array name="whats_new_410">
+        <item>@string/contrib_feature_portfolio_tracking</item>
+    </string-array>
+    <string-array name="whats_new_411">
+        <item>@string/whats_new_411_1</item>
+        <item>@string/whats_new_411_2</item>
+        <item>@string/whats_new_411_3</item>
+        <item>@string/whats_new_411_4</item>
+    </string-array>
+    <string-array name="whats_new_414">
+        <item>@string/full_text_search</item>
+    </string-array>
+</resources>

@@ -1,0 +1,104 @@
+package com.maxaseel.mybudgetpro
+
+import android.content.ContentResolver
+import android.content.ContentUris
+import androidx.test.core.app.ApplicationProvider
+import com.maxaseel.mybudgetpro.db2.FLAG_NEUTRAL
+import com.maxaseel.mybudgetpro.db2.createAccount
+import com.maxaseel.mybudgetpro.db2.findAccountType
+import com.maxaseel.mybudgetpro.db2.saveCategory
+import com.maxaseel.mybudgetpro.model.Grouping
+import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_CASH
+import com.maxaseel.mybudgetpro.model2.Account
+import com.maxaseel.mybudgetpro.model2.Category
+import com.maxaseel.mybudgetpro.provider.BudgetInfo
+import com.maxaseel.mybudgetpro.provider.TemplateInfo
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
+
+abstract class BaseTestWithRepository {
+
+    val application: MyApplication = ApplicationProvider.getApplicationContext()
+
+    val currencyContext = application.appComponent.currencyContext()
+
+    val prefHandler = application.appComponent.prefHandler()
+
+    val dataStore = application.appComponent.preferencesDataStore()
+
+    val exchangeRateHandler = application.appComponent.exchangeRateHandler()
+
+    val repository = application.appComponent.repository()
+
+    val contentResolver: ContentResolver = repository.contentResolver
+
+    fun writeCategory(
+        label: String,
+        parentId: Long? = null,
+        uuid: String? = null,
+        type: Byte = FLAG_NEUTRAL,
+        icon: String? = null
+    ) =
+        repository.saveCategory(
+            Category(
+                label = label,
+                parentId = parentId,
+                uuid = uuid,
+                type = type,
+                icon = icon
+            )
+        )!!
+
+    protected fun insertTemplate(
+        accountId: Long,
+        title: String,
+        amount: Long,
+        categoryId: Long? = null,
+        payeeId: Long? = null
+    ) = ContentUris.parseId(
+        contentResolver.insert(
+            TransactionProvider.TEMPLATES_URI, TemplateInfo(
+                accountId = accountId,
+                amount = amount,
+                title = title,
+                catId = categoryId,
+                payeeId = payeeId
+            ).contentValues
+        )!!
+    )
+
+    protected fun insertBudget(
+        accountId: Long,
+        title: String,
+        amount: Long,
+        grouping: Grouping = Grouping.MONTH
+    ) = ContentUris.parseId(
+        contentResolver.insert(
+            TransactionProvider.BUDGETS_URI, BudgetInfo(
+                accountId = accountId,
+                title = title,
+                amount = amount,
+                grouping = grouping
+            ).contentValues
+        )!!
+    )
+
+    protected fun insertAccount(
+        label: String,
+        openingBalance: Long = 0,
+        accountType: String = PREDEFINED_NAME_CASH,
+        currency: String = currencyContext.homeCurrencyString,
+        dynamic: Boolean = false,
+        description: String = "My account of type $accountType",
+        syncAccountName: String? = null
+    ) = repository.createAccount(
+        Account(
+            label = label,
+            type = repository.findAccountType(accountType)!!,
+            openingBalance = openingBalance,
+            currency = currency,
+            dynamicExchangeRates = dynamic,
+            description = description,
+            syncAccountName = syncAccountName
+        )
+    ).id
+}

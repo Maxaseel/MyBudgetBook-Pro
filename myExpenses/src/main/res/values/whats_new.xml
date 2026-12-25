@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- %1$s will be replaced with quoted label for "Scan receipt" functionality. %2$s will be replaced with quoted label for "My accounts widget-->
+    <string name="whats_new_382">%1$s feature can be called from widget %2$s.</string>
+    <string name="whats_new_384">Simplified setup of cloud backup</string>
+    <string name="whats_new_386">Distribution per expenses and distribution per income can be shown together in double-ring donut chart.</string>
+    <string name="whats_new_388">Transactions can be archived.</string>
+    <string name="whats_new_395">Exported files (PDF, backup, QIF, CSV, JSON) can be downloaded via Web User Interface.</string>
+    <string name="whats_new_396">Enhanced foreign currency account management with automatic exchange rate updates and real-time value tracking.</string>
+    <string name="whats_new_398">See your assets, liabilities, and net worth — all in one place. </string>
+    <string name="whats_new_399">Improved PDF export layout, fully customizable with drag-and-drop.</string>
+    <string name="whats_new_400_1">Pie chart showing distribution of money between accounts</string>
+    <string name="whats_new_400_2">Price History: Bulk download of missing entries</string>
+    <string name="whats_new_401">Transaction list now shows more details for split transactions.</string>
+    <string name="whats_new_402">Account types can be customized</string>
+    <string name="whats_new_403">Account flags extend customization of account visibility and priority.</string>
+    <string name="whats_new_407">Natural sort for tags, categories, accounts, parties.</string>
+    <string name="whats_new_411_1">Split transfers</string>
+    <string name="whats_new_411_2">Asset transfers between portfolios</string>
+    <string name="whats_new_411_3">History Screen for aggregate accounts now reflects change in value of foreign currencies</string>
+    <string name="whats_new_415">Week numbering for weekly transaction grouping now follows regional standards (e.g., ISO 8601).</string>
+    <string name="whats_new_416">Custom start date for yearly grouping (e.g., for fiscal years).</string>
+    <string name="whats_new_417_1">Enhanced encryption security for password-protected backups and cloud sync.</string>
+    <string name="whats_new_417_2">PDF export now uses Android\'s native PDF engine for full font, complex script, and emoji support.</string>
+    <string name="encryption_remediation_notice_title">Encryption Security Update</string>
+    <string name="encryption_remediation_notice_summary">Encryption for password-protected backups and cloud sync was strengthened in version 4.1.7. Existing backups and sync backends continue to work seamlessly — just ensure all synced devices run 4.1.7 or later. If you have heightened security requirements or previously used a weak password, you can optionally replace pre-4.1.7 backups and set up a fresh encrypted sync backend before removing the old ones.</string>
+    <string name="whats_new_419_1">Bulk status updates: mark multiple selected transactions as cleared or unreconciled at once.</string>
+    <string name="whats_new_419_2">Bulk remap amount: update the amount of multiple selected transactions at once, with optional cloning.</string>
+</resources>

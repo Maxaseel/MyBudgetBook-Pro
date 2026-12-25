@@ -1,0 +1,2 @@
+-keep class com.maxaseel.mybudgetpro.test.** { *; }
+-keep class com.maxaseel.mybudgetpro.testutils.** { *; }

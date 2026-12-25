@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_384">Uproszczona konfiguracja kopii zapasowej w chmurze</string>
+    <string name="whats_new_386">Rozkład na wydatki i rozkład na dochód można przedstawić razem na wykresie pierścieniowym z dwoma pierścieniami.</string>
+    <string name="whats_new_388">Transakcje można archiwizować.</string>
+    <string name="whats_new_395">Wyeksportowane pliki (PDF, kopia zapasowa, QIF, CSV, JSON) można pobrać za pośrednictwem internetowego interfejsu użytkownika.</string>
+    <string name="whats_new_396">Ulepszone zarządzanie kontami walutowymi z automatyczną aktualizacją kursu wymiany i śledzeniem wartości w czasie rzeczywistym.</string>
+    <string name="whats_new_398">Zobacz swoje aktywa, pasywa i wartość netto — wszystko w jednym miejscu.</string>
+    <string name="whats_new_399">Ulepszony układ eksportu PDF, w pełni konfigurowalny za pomocą funkcji „przeciągnij i upuść”.</string>
+    <string name="whats_new_400_1">Wykres kołowy przedstawiający dystrybucję pieniędzy między kontami</string>
+    <string name="whats_new_400_2">Historia cen: Zbiorcze pobieranie brakujących wpisów</string>
+    <string name="whats_new_401">Lista transakcji zawiera teraz więcej szczegółów dotyczących podzielonych transakcji.</string>
+    <string name="whats_new_402">Typy kont można dostosować</string>
+    <string name="whats_new_403">Flagi konta rozszerzają dostosowywanie widoczności i priorytetu konta.</string>
+    <string name="whats_new_407">Naturalne sortowanie dla tagów, kategorii, kont i partii.</string>
+    <string name="whats_new_411_1">Transfery podzielone</string>
+    <string name="whats_new_411_2">Transfery aktywów między portfelami</string>
+    <string name="whats_new_411_3">Ekran historii dla rachunków agregowanych obecnie odzwierciedla zmiany wartości walut obcych</string>
+    <string name="whats_new_415">Numeracja tygodni dla tygodniowego grupowania transakcji jest teraz zgodna z normami regionalnymi (np. ISO 8601).</string>
+    <string name="whats_new_416">Niestandardowa data rozpoczęcia grupowania rocznego (np. dla lat obrachunkowych).</string>
+    <string name="whats_new_417_1">Ulepszone bezpieczeństwo szyfrowania dla kopii zapasowych chronionych hasłem oraz synchronizacji w chmurze.</string>
+    <string name="whats_new_417_2">Eksport do PDF korzysta teraz z natywnego silnika PDF systemu Android, zapewniając pełną obsługę czcionek, złożonych pism i emoji.</string>
+    <string name="encryption_remediation_notice_title">Aktualizacja zabezpieczeń szyfrowania</string>
+    <string name="encryption_remediation_notice_summary">Szyfrowanie kopii zapasowych chronionych hasłem oraz synchronizacji w chmurze zostało wzmocnione w wersji 4.1.7. Istniejące kopie zapasowe i usługi synchronizacji nadal działają bezproblemowo — wystarczy upewnić się, że wszystkie synchronizowane urządzenia korzystają z wersji 4.1.7 lub nowszej. Jeśli masz podwyższone wymagania dotyczące bezpieczeństwa lub wcześniej używałeś słabego hasła, możesz opcjonalnie zastąpić kopie zapasowe sprzed wersji 4.1.7 i skonfigurować nową zaszyfrowaną usługę synchronizacji przed usunięciem starych.</string>
+    <string name="whats_new_419_1">Zbiorcza aktualizacja statusu: oznacz wiele wybranych transakcji jednocześnie jako oczyszczone lub nieuzgodnione.</string>
+    <string name="whats_new_419_2">Zbiorcze ponowne mapowanie kwoty: zaktualizuj kwotę wielu wybranych transakcji jednocześnie, z opcjonalnym klonowaniem.</string>
+</resources>

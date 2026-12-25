@@ -1,0 +1,49 @@
+package org.totschnig.ocr
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import javax.inject.Inject
+import com.maxaseel.mybudgetpro.MyApplication
+import com.maxaseel.mybudgetpro.feature.Feature
+import com.maxaseel.mybudgetpro.feature.OcrResult
+import com.maxaseel.mybudgetpro.feature.getUserConfiguredOcrEngine
+import com.maxaseel.mybudgetpro.preference.PrefHandler
+
+class OcrHandlerImpl @Inject constructor(prefHandler: PrefHandler, application: MyApplication) :
+    AbstractOcrHandlerImpl(prefHandler, application) {
+    override suspend fun runTextRecognition(uri: Uri, context: Context) =
+        getEngine(context, prefHandler)?.let {
+            processTextRecognitionResult(
+                it.run(
+                    uri,
+                    context,
+                    prefHandler
+                ),
+                queryPayees()
+            )
+        } ?: throw java.lang.IllegalStateException("No engine loaded")
+
+    override suspend fun handleData(intent: Intent): OcrResult = throw IllegalStateException()
+
+    override fun info(context: Context): CharSequence? = getEngine(
+        context,
+        prefHandler
+    )?.info(context, prefHandler)
+
+    companion object {
+
+        fun availableEngines(): List<Engine> =
+            listOfNotNull(getEngine(Feature.TESSERACT), getEngine(Feature.MLKIT))
+
+        fun getEngine(context: Context, prefHandler: PrefHandler) =
+            getEngine(getUserConfiguredOcrEngine(context, prefHandler))
+                ?: availableEngines().firstOrNull()
+
+        fun getEngine(feature: Feature.OcrEngine): Engine? = try {
+            Class.forName(feature.engineClassName).kotlin.objectInstance as Engine
+        } catch (_: Exception) {
+            null
+        }
+    }
+}

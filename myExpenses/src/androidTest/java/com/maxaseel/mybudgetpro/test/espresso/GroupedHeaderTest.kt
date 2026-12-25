@@ -1,0 +1,79 @@
+package com.maxaseel.mybudgetpro.test.espresso
+
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onFirst
+import java.time.LocalDateTime
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import com.maxaseel.mybudgetpro.compose.TestTags
+import com.maxaseel.mybudgetpro.db2.deleteAccount
+import com.maxaseel.mybudgetpro.db2.insertTransaction
+import com.maxaseel.mybudgetpro.db2.setGrouping
+import com.maxaseel.mybudgetpro.model.Grouping
+import com.maxaseel.mybudgetpro.model2.Account
+import com.maxaseel.mybudgetpro.testutils.BaseMyExpensesTest
+import com.maxaseel.mybudgetpro.testutils.TestShard3
+
+@TestShard3
+class GroupedHeaderTest : BaseMyExpensesTest() {
+    private lateinit var account: Account
+
+    @Before
+    fun fixture() {
+        account = buildAccount("Test account 1", openingBalance = 1000)
+        repository.setGrouping(account.id, Grouping.MONTH)
+        val date = LocalDateTime.of(2024, 1, 22, 12, 0)
+        repository.insertTransaction(
+            accountId = account.id,
+            amount = -100L,
+            date = date
+        )
+        repository.insertTransaction(
+            accountId = account.id,
+            amount = -200L,
+            date = date.minusMonths(1)
+        )
+        launch(account.id)
+    }
+
+    @After
+    fun cleanup() {
+        repository.deleteAccount(account.id)
+    }
+
+    @Test
+    fun testCalculatedHeaderAmounts() {
+        assertListSize(2)
+        testGroupHeader(Grouping.groupId(2023, 11), 1000, 0, -200, 0)
+        testGroupHeader(Grouping.groupId(2024, 0), 800, 0, -100, 0)
+    }
+
+    private fun testGroupHeader(
+        headerId: Int,
+        start: Long,
+        income: Long,
+        expense: Long,
+        transfer: Long
+    ) {
+        val parent = listNodeUnmerged.onChildren()
+            .filter(hasHeaderId(headerId))
+            .onFirst()
+        // parent.printToLog("DEBUGG")
+        val header = parent.onChildren()
+        val firstSummary = header
+            .filter(hasTestTag(TestTags.Transactions.GROUP_SUMMARY)).onFirst().onChildren()
+        val firstSums =
+            header.filter(hasTestTag(TestTags.Transactions.GROUP_SUMS)).onFirst().onChildren()
+        val delta = income + expense + transfer
+        firstSummary[0].assert(hasAmount(start))
+        firstSummary[1].assert(hasAmount(delta))
+        firstSummary[2].assert(hasAmount(start + delta))
+        firstSums[0].assert(hasAmount(income))
+        firstSums[1].assert(hasAmount(expense))
+        firstSums[2].assert(hasAmount(transfer))
+    }
+}

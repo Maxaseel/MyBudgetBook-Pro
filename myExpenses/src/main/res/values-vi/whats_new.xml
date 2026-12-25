@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_384">Đơn giản hóa thiết lập sao lưu đám mây</string>
+    <string name="whats_new_386">Phân phối cho mỗi chi phí và phân phối trên mỗi thu nhập có thể được hiển thị cùng nhau trong biểu đồ bánh rán hai vòng.</string>
+    <string name="whats_new_388">Giao dịch có thể được lưu trữ.</string>
+    <string name="whats_new_395">Các tệp đã xuất (PDF, sao lưu, QIF, CSV, JSON) có thể được tải xuống thông qua Giao diện người dùng web.</string>
+    <string name="whats_new_396">Quản lý tài khoản ngoại tệ nâng cao với cập nhật tỷ giá hối đoái tự động và theo dõi giá trị theo thời gian thực.</string>
+    <string name="whats_new_398">Xem tài sản, nợ phải trả và giá trị ròng của bạn — tất cả ở một nơi.</string>
+    <string name="whats_new_399">Bố cục xuất PDF được cải thiện, hoàn toàn có thể tùy chỉnh với tính năng kéo và thả.</string>
+    <string name="whats_new_400_2">Lịch sử giá: Tải xuống hàng loạt các mục bị thiếu</string>
+    <string name="whats_new_401">Danh sách giao dịch hiện hiển thị nhiều chi tiết hơn cho các giao dịch chia nhỏ.</string>
+    <string name="whats_new_402">Các loại tài khoản có thể được tùy chỉnh</string>
+    <string name="whats_new_403">Cờ tài khoản mở rộng tùy chỉnh khả năng hiển thị và mức độ ưu tiên của tài khoản.</string>
+    <string name="whats_new_407">Sắp xếp tự nhiên cho các thẻ, phân loại, tài khoản và các bên.</string>
+    <string name="whats_new_415">Việc đánh số tuần cho nhóm giao dịch hàng tuần hiện tuân theo các tiêu chuẩn khu vực (ví dụ: ISO 8601).</string>
+    <string name="whats_new_416">Ngày bắt đầu tùy chỉnh cho nhóm theo năm (ví dụ: cho năm tài chính).</string>
+    <string name="whats_new_417_1">Nâng cao bảo mật mã hóa cho bản sao lưu có mật khẩu và đồng bộ đám mây.</string>
+    <string name="whats_new_417_2">Xuất PDF hiện sử dụng công cụ PDF gốc của Android để hỗ trợ đầy đủ phông chữ, chữ viết phức tạp và biểu tượng cảm xúc.</string>
+    <string name="encryption_remediation_notice_title">Cập nhật bảo mật mã hóa</string>
+    <string name="encryption_remediation_notice_summary">Mã hóa cho các bản sao lưu có mật khẩu và đồng bộ đám mây đã được tăng cường trong phiên bản 4.1.7. Các bản sao lưu và dịch vụ đồng bộ hiện có vẫn tiếp tục hoạt động bình thường — bạn chỉ cần đảm bảo mọi thiết bị đồng bộ đều chạy phiên bản 4.1.7 trở lên. Nếu bạn có yêu cầu bảo mật cao hơn hoặc trước đây đã sử dụng mật khẩu yếu, bạn có thể tùy chọn thay thế các bản sao lưu trước phiên bản 4.1.7 và thiết lập một dịch vụ đồng bộ được mã hóa mới trước khi xóa bản cũ.</string>
+    <string name="whats_new_419_1">Cập nhật trạng thái hàng loạt: đánh dấu nhiều giao dịch đã chọn là đã thanh toán hoặc chưa khớp cùng một lúc.</string>
+    <string name="whats_new_419_2">Đặt lại số tiền hàng loạt: cập nhật số tiền của nhiều giao dịch đã chọn cùng một lúc, có tùy chọn sao y.</string>
+</resources>

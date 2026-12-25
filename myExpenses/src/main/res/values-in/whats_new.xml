@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_382">Fitur %1$s dapat dipanggil dari widget %2$s.</string>
+    <string name="whats_new_384">Penyederhanaan pengaturan cadangan cloud</string>
+    <string name="whats_new_386">Distribusi per pengeluaran dan distribusi per pemasukan dapat ditampilkan bersama dalam bagan donat cincin ganda.</string>
+    <string name="whats_new_388">Transaksi dapat diarsipkan.</string>
+    <string name="whats_new_395">Berkas yang diekspor (PDF, cadangan, QIF, CSV, JSON) dapat diunduh melalui Antarmuka Pengguna Web.</string>
+    <string name="whats_new_396">Pengelolaan akun mata uang asing yang ditingkatkan dengan pembaruan kurs otomatis dan pelacakan nilai secara real-time.</string>
+    <string name="whats_new_398">Lihat aset, kewajiban, dan kekayaan bersih Anda — semuanya di satu tempat.</string>
+    <string name="whats_new_399">Tata letak ekspor PDF yang ditingkatkan, sepenuhnya dapat disesuaikan dengan drag-and-drop.</string>
+    <string name="whats_new_400_1">Bagan pai yang menampilkan distribusi uang antar akun</string>
+    <string name="whats_new_400_2">Riwayat Harga: Unduhan massal entri yang hilang</string>
+    <string name="whats_new_401">Daftar transaksi kini menampilkan lebih banyak detail untuk transaksi terpisah.</string>
+    <string name="whats_new_402">Jenis akun dapat disesuaikan</string>
+    <string name="whats_new_403">Penanda akun memperluas penyesuaian visibilitas dan prioritas akun.</string>
+    <string name="whats_new_407">Pengurutan alami untuk tag, kategori, akun, dan pihak.</string>
+    <string name="whats_new_415">Penomoran minggu untuk pengelompokan transaksi mingguan kini mengikuti standar regional (misalnya, ISO 8601).</string>
+    <string name="whats_new_416">Tanggal mulai kustom untuk pengelompokan tahunan (misalnya, untuk tahun fiskal).</string>
+    <string name="whats_new_417_1">Keamanan enkripsi yang ditingkatkan untuk cadangan yang dilindungi kata sandi dan sinkronisasi cloud.</string>
+    <string name="whats_new_417_2">Ekspor PDF kini menggunakan mesin PDF bawaan Android untuk dukungan penuh font, aksara kompleks, dan emoji.</string>
+    <string name="encryption_remediation_notice_title">Pembaruan Keamanan Enkripsi</string>
+    <string name="encryption_remediation_notice_summary">Enkripsi untuk cadangan yang dilindungi kata sandi dan sinkronisasi cloud telah diperkuat pada versi 4.1.7. Cadangan dan backend sinkronisasi yang ada tetap berfungsi dengan lancar — cukup pastikan semua perangkat yang disinkronkan menjalankan versi 4.1.7 atau yang lebih baru. Jika Anda memiliki kebutuhan keamanan yang lebih tinggi atau sebelumnya menggunakan kata sandi yang lemah, Anda dapat secara opsional mengganti cadangan sebelum versi 4.1.7 dan menyiapkan backend sinkronisasi terenkripsi yang baru sebelum menghapus yang lama.</string>
+    <string name="whats_new_419_1">Pembaruan status massal: tandai beberapa transaksi yang dipilih sebagai dikliring atau belum direkonsiliasi sekaligus.</string>
+    <string name="whats_new_419_2">Pemetaan ulang jumlah massal: perbarui jumlah beberapa transaksi yang dipilih sekaligus, dengan pengklonan opsional.</string>
+</resources>

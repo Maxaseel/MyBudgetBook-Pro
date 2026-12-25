@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_384">Vereenvoudigde configuratie van cloudback-up</string>
+    <string name="whats_new_386">De verdeling per uitgave en de verdeling per opbrengst kunnen samen worden weergegeven in een dubbelringdiagram.</string>
+    <string name="whats_new_388">Transacties kunnen worden gearchiveerd.</string>
+    <string name="whats_new_382">De functie %1$s kan worden aangeroepen vanuit widget %2$s.</string>
+    <string name="whats_new_395">Geëxporteerde bestanden (PDF, back-up, QIF, CSV, JSON) kunnen worden gedownload via de webgebruikersinterface.</string>
+    <string name="whats_new_396">Verbeterd beheer van rekeningen in vreemde valuta met automatische wisselkoersupdates en realtime waardetracering.</string>
+    <string name="whats_new_398">Bekijk je activa, passiva en netto waarde — alles op één plek.</string>
+    <string name="whats_new_399">Verbeterde PDF-exportindeling, volledig aanpasbaar met slepen en neerzetten.</string>
+    <string name="whats_new_400_2">Prijsgeschiedenis: Bulkdownload van ontbrekende items</string>
+    <string name="whats_new_400_1">Cirkeldiagram dat de verdeling van geld tussen rekeningen weergeeft</string>
+    <string name="whats_new_401">De transactielijst toont nu meer details voor gesplitste transacties.</string>
+    <string name="whats_new_402">Accounttypes kunnen worden aangepast</string>
+    <string name="whats_new_403">Met accountvlaggen kun je de zichtbaarheid en prioriteit van je account aanpassen.</string>
+    <string name="whats_new_407">Natuurlijk sorteren voor tags, categorieën, rekeningen en partijen.</string>
+    <string name="whats_new_415">Weeknummering voor wekelijkse transactiegroepering volgt nu regionale standaarden (bijv. ISO 8601).</string>
+    <string name="whats_new_411_1">Gesplitste overboekingen</string>
+    <string name="whats_new_411_2">Overdrachten van activa tussen portefeuilles</string>
+    <string name="whats_new_411_3">Het scherm ‘Geschiedenis’ voor geaggregeerde rekeningen geeft nu de waardeverandering van vreemde valuta weer</string>
+    <string name="whats_new_416">Aangepaste startdatum voor jaarlijkse groepering (bijv. voor boekjaren).</string>
+    <string name="whats_new_417_1">Verbeterde versleutelingsbeveiliging voor met een wachtwoord beveiligde back-ups en cloudsynchronisatie.</string>
+    <string name="whats_new_417_2">PDF-export gebruikt nu de ingebouwde PDF-engine van Android voor volledige ondersteuning van lettertypen, complexe schriften en emoji\'s.</string>
+    <string name="encryption_remediation_notice_title">Beveiligingsupdate voor versleuteling</string>
+    <string name="encryption_remediation_notice_summary">De versleuteling voor met een wachtwoord beveiligde back-ups en cloudsynchronisatie is versterkt in versie 4.1.7. Bestaande back-ups en synchronisatie-backends blijven naadloos werken — zorg er alleen voor dat alle gesynchroniseerde apparaten versie 4.1.7 of nieuwer gebruiken. Als je hogere beveiligingseisen hebt of eerder een zwak wachtwoord gebruikte, kun je optioneel back-ups van vóór 4.1.7 vervangen en een nieuwe versleutelde synchronisatie-backend instellen voordat je de oude verwijdert.</string>
+    <string name="whats_new_419_1">Status in bulk bijwerken: markeer meerdere geselecteerde transacties tegelijk als bevestigd of niet afgestemd.</string>
+    <string name="whats_new_419_2">Bedrag in bulk opnieuw toewijzen: werk het bedrag van meerdere geselecteerde transacties tegelijk bij, met optioneel klonen.</string>
+</resources>

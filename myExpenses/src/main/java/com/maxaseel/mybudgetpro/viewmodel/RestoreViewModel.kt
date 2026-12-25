@@ -1,0 +1,575 @@
+package com.maxaseel.mybudgetpro.viewmodel
+
+import android.accounts.AccountManager
+import android.app.Application
+import android.content.ContentValues
+import android.database.sqlite.SQLiteException
+import android.net.Uri
+import android.os.Bundle
+import android.provider.CalendarContract
+import android.text.TextUtils
+import androidx.core.os.BundleCompat
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.viewModelScope
+import java.io.File
+import java.io.IOException
+import java.io.PushbackInputStream
+import java.security.GeneralSecurityException
+import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import com.maxaseel.mybudgetpro.MyApplication
+import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.preference.PrefKey
+import com.maxaseel.mybudgetpro.provider.BACKUP_DB_FILE_NAME
+import com.maxaseel.mybudgetpro.provider.BACKUP_PREF_FILE_NAME
+import com.maxaseel.mybudgetpro.provider.CALENDAR_FULL_PATH_PROJECTION
+import com.maxaseel.mybudgetpro.provider.DatabaseVersionPeekHelper
+import com.maxaseel.mybudgetpro.provider.DbUtils
+import com.maxaseel.mybudgetpro.provider.INVALID_CALENDAR_ID
+import com.maxaseel.mybudgetpro.provider.KEY_ROWID
+import com.maxaseel.mybudgetpro.provider.KEY_SYNC_ACCOUNT_NAME
+import com.maxaseel.mybudgetpro.provider.KEY_URI
+import com.maxaseel.mybudgetpro.provider.PlannerUtils
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import com.maxaseel.mybudgetpro.provider.asSequence
+import com.maxaseel.mybudgetpro.provider.checkSyncAccounts
+import com.maxaseel.mybudgetpro.provider.getBackupDataStoreFile
+import com.maxaseel.mybudgetpro.provider.getBackupDbFile
+import com.maxaseel.mybudgetpro.provider.getBackupPrefFile
+import com.maxaseel.mybudgetpro.provider.getCalendarPath
+import com.maxaseel.mybudgetpro.sync.GenericAccountService
+import com.maxaseel.mybudgetpro.sync.SyncAdapter
+import com.maxaseel.mybudgetpro.sync.SyncBackendProviderFactory
+import com.maxaseel.mybudgetpro.util.AppDirHelper
+import com.maxaseel.mybudgetpro.util.PermissionHelper
+import com.maxaseel.mybudgetpro.util.PictureDirHelper
+import com.maxaseel.mybudgetpro.util.Utils
+import com.maxaseel.mybudgetpro.util.ZipUtils
+import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
+import com.maxaseel.mybudgetpro.util.crypt.EncryptionHelper
+import com.maxaseel.mybudgetpro.util.io.FileCopyUtils
+import timber.log.Timber
+
+class RestoreViewModel(application: Application) : ContentResolvingAndroidViewModel(application) {
+
+    var pendingRestoreArgs: Bundle? = null
+
+    private val _publishProgress: MutableSharedFlow<String?> = MutableSharedFlow()
+    private val _result: MutableStateFlow<Result<Unit>?> = MutableStateFlow(null)
+    val publishProgress: SharedFlow<String?> = _publishProgress
+    val result: StateFlow<Result<Unit>?> = _result
+
+    private val _permissionRequested = MutableLiveData<Unit?>(null)
+    val permissionRequested: LiveData<Unit?> = _permissionRequested
+    var permissionRequestFuture: CompletableDeferred<Boolean>? = null
+    fun submitPermissionRequestResult(granted: Boolean) {
+        permissionRequestFuture?.complete(granted)
+    }
+
+    @Inject
+    lateinit var versionPeekHelper: DatabaseVersionPeekHelper
+
+    @Inject
+    lateinit var plannerUtils: PlannerUtils
+
+    private fun failureResult(throwable: Throwable) {
+        _result.update {
+            Result.failure(throwable)
+        }
+    }
+
+    private fun failureResult(error: String) {
+        failureResult(Exception(error))
+    }
+
+    private fun failureResult(error: Int, vararg formatArgs: Any?) {
+        failureResult(Exception(getString(error, *formatArgs)))
+    }
+
+    private suspend fun publishProgress(string: String) {
+        _publishProgress.emit(string)
+    }
+
+    private suspend fun publishProgress(resId: Int, vararg formatArgs: Any?) {
+        _publishProgress.emit(getString(resId, *formatArgs))
+    }
+
+    fun resultProcessed() {
+        _result.update {
+            null
+        }
+    }
+
+    fun startRestore(args: Bundle) {
+        viewModelScope.launch(coroutineDispatcher) {
+            val fileUri: Uri? = BundleCompat.getParcelable(args, KEY_FILE_PATH, Uri::class.java)
+            val syncAccountName: String? =
+                if (fileUri == null) args.getString(KEY_SYNC_ACCOUNT_NAME) else null
+            val backupFromSync: String? =
+                if (fileUri == null) args.getString(KEY_BACKUP_FROM_SYNC) else null
+            val password: String? = args.getString(KEY_PASSWORD)
+            var currentPlannerId: String? = null
+            var currentPlannerPath: String? = null
+            val application = getApplication<MyApplication>()
+
+            val workingDir = AppDirHelper.newWorkingDirectory(application, "restore").getOrElse {
+                failureResult(it)
+                return@launch
+            }
+            try {
+                val inputStream: PushbackInputStream? = if (syncAccountName != null) {
+                    val account = GenericAccountService.getAccount(syncAccountName)
+                    SyncBackendProviderFactory.get(application, account, false).onFailure {
+                        val error = Exception(
+                            "Unable to get sync backend provider for $syncAccountName",
+                            it
+                        )
+                        CrashHandler.report(error)
+                        failureResult(error)
+                        return@launch
+                    }.mapCatching {
+                        EncryptionHelper.wrap(it.getInputStreamForBackup(backupFromSync!!))
+                    }.onFailure {
+                        failureResult(it)
+                        return@launch
+                    }.getOrNull()
+                } else {
+                    EncryptionHelper.wrap(contentResolver.openInputStream(fileUri!!))
+                }
+                if (inputStream == null) {
+                    failureResult("Unable to open backup file")
+                    return@launch
+                }
+                val isEncrypted = EncryptionHelper.isEncrypted(inputStream)
+                if (isEncrypted) {
+                    if (TextUtils.isEmpty(password)) {
+                        failureResult(R.string.backup_is_encrypted)
+                        return@launch
+                    }
+                }
+                inputStream.use {
+                    try {
+                        ZipUtils.unzip(inputStream, workingDir, if (isEncrypted) password else null)
+                    } catch (e: IOException) {
+                        if (e.cause is GeneralSecurityException) {
+                            failureResult(R.string.backup_wrong_password)
+                        } else {
+                            failureResult(e)
+                        }
+                        return@launch
+                    }
+                }
+                val backupFile = getBackupDbFile(workingDir)
+                val backupPrefFile = getBackupPrefFile(workingDir)
+                if (!backupFile.exists()) {
+                    failureResult(
+                        R.string.restore_backup_file_not_found,
+                        BACKUP_DB_FILE_NAME,
+                        workingDir
+                    )
+                    return@launch
+                }
+                if (!backupPrefFile.exists()) {
+                    failureResult(
+                        R.string.restore_backup_file_not_found,
+                        BACKUP_PREF_FILE_NAME,
+                        workingDir
+                    )
+                    return@launch
+                }
+
+                // peek into file to inspect version
+                versionPeekHelper.checkVersion(application, backupFile.path).onFailure {
+                    failureResult(it)
+                    if (it is SQLiteException) {
+                        CrashHandler.report(it)
+                    }
+                    return@launch
+                }
+
+                // peek into preferences to see if there is a calendar configured
+                val internalAppDir = application.filesDir.parentFile!!
+                val sharedPrefsDir = File(internalAppDir.path + "/shared_prefs/")
+                sharedPrefsDir.mkdir()
+                if (!sharedPrefsDir.isDirectory) {
+                    CrashHandler.report(
+                        Exception(
+                            "Could not access shared preferences directory at ${sharedPrefsDir.absolutePath}"
+                        )
+                    )
+                    failureResult(R.string.restore_preferences_failure)
+                    return@launch
+                }
+                val tempPrefFile = File(sharedPrefsDir, "backup_temp.xml")
+                if (!FileCopyUtils.copy(backupPrefFile, tempPrefFile)) {
+                    CrashHandler.report(
+                        Exception("Preferences restore failed"),
+                        "FAILED_COPY_OPERATION",
+                        String.format(
+                            "%s => %s",
+                            backupPrefFile.absolutePath,
+                            tempPrefFile.absolutePath
+                        )
+                    )
+                    failureResult(R.string.restore_preferences_failure)
+                    return@launch
+                }
+                val backupPref = application.getSharedPreferences("backup_temp", 0)
+                val calendarId = backupPref
+                    .getString(prefHandler.getKey(PrefKey.PLANNER_CALENDAR_ID), "-1")
+                val calendarPath = backupPref
+                    .getString(prefHandler.getKey(PrefKey.PLANNER_CALENDAR_PATH), "")
+                if (!(calendarId == "-1" || calendarPath == "")) {
+                    if (!PermissionHelper.hasCalendarPermission(getApplication())) {
+                        _permissionRequested.postValue(Unit)
+                        val granted = CompletableDeferred<Boolean>().also {
+                            permissionRequestFuture = it
+                        }.await()
+                        _permissionRequested.postValue(null)
+                        if (!granted) {
+                            failureResult(
+                                Utils.getTextWithAppName(
+                                    getApplication(),
+                                    R.string.notifications_permission_required_planner
+                                ).toString()
+                            )
+                            return@launch
+                        }
+                    }
+                    if (try {
+                            contentResolver.query(
+                                CalendarContract.Calendars.CONTENT_URI,
+                                arrayOf(CalendarContract.Calendars._ID),
+                                "$CALENDAR_FULL_PATH_PROJECTION = ?",
+                                arrayOf(calendarPath),
+                                null
+                            )?.use {
+                                it.moveToFirst()
+                            }
+                        } catch (e: SecurityException) {
+                            failureResult(e)
+                            return@launch
+                        } == false
+                    ) {
+                        // the calendar configured in the backup does not exist
+                        currentPlannerId = plannerUtils.checkPlanner()
+                        currentPlannerPath =
+                            prefHandler.getString(PrefKey.PLANNER_CALENDAR_PATH, "")
+                        if (INVALID_CALENDAR_ID == currentPlannerId) {
+                            // there is no locally configured calendar, we create a new one
+                            //noinspection MissingPermission
+                            currentPlannerId = plannerUtils.createPlanner(false)
+                            currentPlannerPath =
+                                getCalendarPath(contentResolver, currentPlannerId)
+                        }
+                    }
+                }
+
+                val dataStoreBackup =
+                    getBackupDataStoreFile(workingDir).takeIf { it.exists() }?.let {
+                        PreferenceDataStoreFactory.create(
+                            scope = this,
+                            produceFile = { it }
+                        )
+                    }
+
+                dataStore.edit {
+                    it.clear()
+                    if (dataStoreBackup != null) {
+                        it.plusAssign(dataStoreBackup.data.first())
+                    }
+                }
+
+                val encrypt = args.getBoolean(KEY_ENCRYPT, false)
+                if (DbUtils.restore(getApplication(), backupFile, encrypt)) {
+                    publishProgress(R.string.restore_db_success)
+
+                    // since we already started reading settings, we can not just copy the file
+                    // unless I found a way
+                    // either to close the shared preferences and read it again
+                    // or to find out if we are on a new install without reading preferences
+                    //
+                    // we open the backup file and read every entry
+                    // getSharedPreferences does not allow to access file if it not in private data directory
+                    // hence we copy it there first
+                    // upon application install does not exist yet
+                    application.settings
+                        .unregisterOnSharedPreferenceChangeListener(application)
+                    val edit = application.settings.edit()
+                    application.settings.all.forEach {
+                        val key = it.key
+                        if (key != prefHandler.getKey(PrefKey.NEW_LICENCE) &&
+                            key != prefHandler.getKey(
+                                PrefKey.LICENCE_EMAIL
+                            ) &&
+                            !key.startsWith("acra") &&
+                            key != prefHandler.getKey(PrefKey.FIRST_INSTALL_VERSION)
+                        ) {
+                            edit.remove(key)
+                        }
+                    }
+
+                    backupPref.all.forEach {
+                        val key = it.key
+                        if (key == prefHandler.getKey(PrefKey.LICENCE_LEGACY) ||
+                            key == prefHandler.getKey(PrefKey.FIRST_INSTALL_VERSION) ||
+                            key == prefHandler.getKey(PrefKey.UI_WEB)
+                        ) {
+                            return@forEach
+                        }
+                        val value = it.value
+                        if (value == null) {
+                            Timber.i("Found: %s null", key)
+                            return@forEach
+                        }
+                        when (value) {
+                            is Long -> {
+                                edit.putLong(key, backupPref.getLong(key, 0))
+                            }
+
+                            is Int -> {
+                                edit.putInt(key, backupPref.getInt(key, 0))
+                            }
+
+                            is String -> {
+                                edit.putString(key, backupPref.getString(key, ""))
+                            }
+
+                            is Boolean -> {
+                                edit.putBoolean(key, backupPref.getBoolean(key, false))
+                            }
+
+                            else -> {
+                                Timber.i("Found: %s of type %s", key, value.javaClass.name)
+                            }
+                        }
+                    }
+                    if (currentPlannerId != null) {
+                        edit.putString(
+                            prefHandler.getKey(PrefKey.PLANNER_CALENDAR_PATH),
+                            currentPlannerPath
+                        )
+                        edit.putString(
+                            prefHandler.getKey(PrefKey.PLANNER_CALENDAR_ID),
+                            currentPlannerId
+                        )
+                    }
+                    edit.putBoolean(prefHandler.getKey(PrefKey.ENCRYPT_DATABASE), encrypt)
+                    edit.apply()
+                    if (isEncrypted && !password.isNullOrEmpty()) {
+                        application.appComponent.securePreferenceDataStore()
+                            .putString(prefHandler.getKey(PrefKey.EXPORT_PASSWORD), password)
+                    } else {
+                        application.appComponent.securePreferenceDataStore()
+                            .putString(prefHandler.getKey(PrefKey.EXPORT_PASSWORD), null)
+                    }
+                    tempPrefFile.delete()
+                    publishProgress(R.string.restore_preferences_success)
+                    // if a user restores a backup we do not want past plan instances to flood the database
+                    prefHandler.putLong(
+                        PrefKey.PLANNER_LAST_EXECUTION_TIMESTAMP,
+                        System.currentTimeMillis()
+                    )
+                    publishProgress(
+                        R.string.restore_calendar_success,
+                        plannerUtils.restorePlanner()
+                    )
+                    application.settings
+                        .registerOnSharedPreferenceChangeListener(application)
+                    Timber.i("now emptying event cache")
+                    contentResolver.delete(
+                        TransactionProvider.EVENT_CACHE_URI,
+                        null,
+                        null
+                    )
+
+                    // now handling pictures
+                    // 1.stale uris in the backup can be ignored1
+                    // delete from db
+                    contentResolver.delete(
+                        TransactionProvider.STALE_IMAGES_URI,
+                        null,
+                        null
+                    )
+                    // 2. all images that are left over in external and
+                    // internal picture dir are now stale
+                    registerAsStale(false)
+                    registerAsStale(true)
+
+                    // 3. move pictures home and update uri
+                    val backupPictureDir = File(workingDir, ZipUtils.PICTURES)
+                    val backupFiles = backupPictureDir.listFiles() ?: emptyArray()
+                    contentResolver.query(
+                        TransactionProvider.ATTACHMENTS_URI,
+                        arrayOf(KEY_ROWID, KEY_URI),
+                        null,
+                        null,
+                        null
+                    )!!.use { c ->
+                        c.asSequence.forEach { cursor ->
+                            val uriValues = ContentValues(1)
+                            val rowId = cursor.getLong(0)
+                            val fromBackup = cursor.getString(1)
+                            val selection = "$KEY_URI = ?"
+                            val selectionArguments = arrayOf(fromBackup)
+                            val restored = (
+                                backupFiles.firstOrNull { file ->
+                                    file.name.startsWith("${rowId}_")
+                                }?.let {
+                                    it to it.nameWithoutExtension.substringAfter('_')
+                                } ?: Uri.parse(fromBackup).lastPathSegment?.let { fileName ->
+                                    // legacy backups
+                                    backupFiles.firstOrNull { it.name == fileName }
+                                        ?.let { it to it.nameWithoutExtension }
+                                }
+                                )?.let { (image, fileName) ->
+                                val restoredImage = PictureDirHelper.getOutputMediaFile(
+                                    fileName = fileName,
+                                    temp = false,
+                                    checkUnique = true,
+                                    application = getApplication(),
+                                    extension = image.extension
+                                )
+                                if (FileCopyUtils.copy(image, restoredImage)) {
+                                    val restored =
+                                        AppDirHelper.getContentUriForFile(
+                                            application,
+                                            restoredImage
+                                        )
+                                    uriValues.put(KEY_URI, restored.toString())
+                                    contentResolver.update(
+                                        TransactionProvider.ATTACHMENTS_URI,
+                                        uriValues,
+                                        selection,
+                                        selectionArguments
+                                    )
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            if (restored != true) {
+                                CrashHandler.report(
+                                    Exception("Could not restore file $fromBackup from backup")
+                                )
+                            }
+                        }
+                    }
+
+                    restoreSyncState().takeIf { it.isNotEmpty() }?.let { publishProgress(it) }
+                    updateTransferShortcut()
+                    _result.update { Result.success(Unit) }
+                } else {
+                    failureResult(R.string.restore_db_failure)
+                }
+            } catch (e: Exception) {
+                CrashHandler.report(
+                    e,
+                    mapOf(
+                        "fileUri" to (fileUri?.toString() ?: "null"),
+                        "syncAccountName" to (syncAccountName ?: "null"),
+                        "backupFromSync" to (backupFromSync ?: "null")
+                    )
+                )
+                failureResult(e)
+                return@launch
+            } finally {
+                workingDir.deleteRecursively()
+            }
+        }
+    }
+
+    private fun restoreSyncState(): String {
+        var message = ""
+        val application = getApplication<MyApplication>()
+        val accountManager = AccountManager.get(application)
+        val accounts = listOf(*GenericAccountService.getAccountNames(application))
+        val activeAccounts = mutableSetOf<String>()
+        val projection =
+            arrayOf(KEY_ROWID, KEY_SYNC_ACCOUNT_NAME)
+        contentResolver.query(
+            TransactionProvider.ACCOUNTS_URI,
+            projection,
+            "$KEY_SYNC_ACCOUNT_NAME IS NOT null",
+            null,
+            null
+        )?.use {
+            val sharedPreferences = application.settings
+            val editor = sharedPreferences.edit()
+            if (it.moveToFirst()) {
+                var restored = 0
+                var failed = 0
+                do {
+                    val accountId = it.getLong(0)
+                    val accountName = it.getString(1)
+                    val localKey = SyncAdapter.keyLastSyncedLocal(accountId)
+                    val remoteKey = SyncAdapter.keyLastSyncedRemote(accountId)
+                    if (accounts.contains(accountName)) {
+                        val account = GenericAccountService.getAccount(accountName)
+                        accountManager.setUserData(
+                            account,
+                            localKey,
+                            sharedPreferences.getString(localKey, null)
+                        )
+                        accountManager.setUserData(
+                            account,
+                            remoteKey,
+                            sharedPreferences.getString(remoteKey, null)
+                        )
+                        activeAccounts.add(accountName)
+                        restored++
+                    } else {
+                        failed++
+                    }
+                    editor.remove(localKey)
+                    editor.remove(remoteKey)
+                } while (it.moveToNext())
+                editor.apply()
+                if (restored > 0) {
+                    message += getString(R.string.sync_state_restored, restored)
+                    activeAccounts.forEach { account ->
+                        GenericAccountService.activateSync(account, prefHandler)
+                    }
+                }
+                if (failed > 0) {
+                    message += getString(
+                        R.string.sync_state_could_not_be_restored,
+                        failed
+                    )
+                }
+                checkSyncAccounts(application)
+            }
+        }
+        return message
+    }
+
+    private fun registerAsStale(secure: Boolean) {
+        val dir = PictureDirHelper.getPictureDir(getApplication(), secure)
+        val files = dir.listFiles() ?: return
+        val values = ContentValues(1)
+        for (file: File in files) {
+            values.put(
+                KEY_URI,
+                AppDirHelper.getContentUriForFile(getApplication(), file).toString()
+            )
+            contentResolver.insert(TransactionProvider.ATTACHMENTS_URI, values)
+        }
+    }
+
+    companion object {
+        const val KEY_BACKUP_FROM_SYNC = "backupFromSync"
+        const val KEY_PASSWORD = "passwordEncryption"
+        const val KEY_FILE_PATH = "filePath"
+        const val KEY_ENCRYPT = "encrypt"
+    }
+}

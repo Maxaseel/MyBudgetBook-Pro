@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_382">%1$s-funktionen kan användas från widget %2$s.</string>
+    <string name="whats_new_384">Förenklad inställning av molnbackup</string>
+    <string name="whats_new_386">Fördelning per utgift och fördelning per inkomst kan visas tillsammans i dubbelringat ringdiagram.</string>
+    <string name="whats_new_395">Exporterade filer (PDF, backup, QIF, CSV, JSON) kan laddas ner via webbgränssnittet.</string>
+    <string name="whats_new_401">Teansaktionslistan visar nu mer detaljer för uppdelade transaktioner.</string>
+    <string name="whats_new_399">Förbättrad layout av exporterade PDF:er, fullt anpassningsbar med drag-och-släpp.</string>
+    <string name="whats_new_400_1">Cirkeldiagram som visar fördelningen av pengar mellan konton</string>
+    <string name="whats_new_402">Kontotyper kan anpassas</string>
+    <string name="whats_new_396">Förbättrad hantering av valutakonton med automatiska valutakursuppdateringar och värdeuppföljning i realtid.</string>
+    <string name="whats_new_398">Se dina tillgångar, skulder och nettoförmögenhet – allt på ett och samma ställe.</string>
+    <string name="whats_new_403">Kontoflaggor utökar möjligheterna att anpassa kontons synlighet och prioritet.</string>
+    <string name="whats_new_407">Naturlig sortering av etiketter, kategorier, konton och parter.</string>
+    <string name="whats_new_400_2">Prishistorik: Massnedladdning av saknade poster</string>
+    <string name="whats_new_411_1">Dela upp överföringar</string>
+    <string name="whats_new_415">Veckonumrering för veckovis transaktionsgruppering följer nu regionala standarder (t.ex. ISO 8601).</string>
+    <string name="whats_new_416">Anpassat startdatum för årlig gruppering (t.ex. för räkenskapsår).</string>
+    <string name="whats_new_417_1">Förbättrad krypteringssäkerhet för lösenordsskyddade säkerhetskopior och molnsynkronisering.</string>
+    <string name="whats_new_417_2">PDF-export använder nu Androids inbyggda PDF-motor för fullt stöd för teckensnitt, komplexa skriftsystem och emojis.</string>
+    <string name="encryption_remediation_notice_title">Säkerhetsuppdatering för kryptering</string>
+    <string name="encryption_remediation_notice_summary">Krypteringen för lösenordsskyddade säkerhetskopior och molnsynkronisering förstärktes i version 4.1.7. Befintliga säkerhetskopior och synkroniseringstjänster fortsätter att fungera smidigt — se bara till att alla synkroniserade enheter kör version 4.1.7 eller senare. Om du har förhöjda säkerhetskrav eller tidigare använt ett svagt lösenord kan du valfritt ersätta säkerhetskopior från före 4.1.7 och konfigurera en ny krypterad synkroniseringstjänst innan du tar bort de gamla.</string>
+    <string name="whats_new_419_1">Massuppdatering av status: markera flera valda transaktioner som avstämda eller ej kontrollerade på en gång.</string>
+    <string name="whats_new_419_2">Massändring av summa: uppdatera summan för flera valda transaktioner på en gång, med valfri kloning.</string>
+</resources>

@@ -1,0 +1,17 @@
+apply plugin: 'com.android.library'
+
+android {
+
+    defaultConfig {
+        minSdkVersion project.minSdkVersion
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+    }
+    namespace 'com.maxaseel.mybudgetpro.contract'
+}
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+    implementation libs.androidx.annotation
+}

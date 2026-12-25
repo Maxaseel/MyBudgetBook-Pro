@@ -1,0 +1,536 @@
+package com.maxaseel.mybudgetpro.repository
+
+import android.content.ContentUris
+import com.google.common.truth.Truth
+import com.google.common.truth.Truth.assertThat
+import java.time.LocalDate
+import java.time.LocalDateTime
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import com.maxaseel.mybudgetpro.BaseTestWithRepository
+import com.maxaseel.mybudgetpro.db2.RepositoryTemplate
+import com.maxaseel.mybudgetpro.db2.createTemplate
+import com.maxaseel.mybudgetpro.db2.deleteAccount
+import com.maxaseel.mybudgetpro.db2.deleteTemplate
+import com.maxaseel.mybudgetpro.db2.entities.Template
+import com.maxaseel.mybudgetpro.db2.findPaymentMethod
+import com.maxaseel.mybudgetpro.db2.getTransactionSum
+import com.maxaseel.mybudgetpro.db2.insertTemplate
+import com.maxaseel.mybudgetpro.db2.insertTransaction
+import com.maxaseel.mybudgetpro.db2.instantiateTemplate
+import com.maxaseel.mybudgetpro.db2.loadSplitParts
+import com.maxaseel.mybudgetpro.db2.loadTemplate
+import com.maxaseel.mybudgetpro.db2.loadTemplateForPlanIfInstanceIsOpen
+import com.maxaseel.mybudgetpro.db2.loadTemplateIfInstanceIsOpen
+import com.maxaseel.mybudgetpro.db2.loadTransaction
+import com.maxaseel.mybudgetpro.db2.loadTransactions
+import com.maxaseel.mybudgetpro.db2.requireParty
+import com.maxaseel.mybudgetpro.db2.writeTag
+import com.maxaseel.mybudgetpro.model.CurrencyUnit
+import com.maxaseel.mybudgetpro.model.PreDefinedPaymentMethod
+import com.maxaseel.mybudgetpro.model.generateUuid
+import com.maxaseel.mybudgetpro.provider.CalendarProviderProxy.calculateId
+import com.maxaseel.mybudgetpro.provider.SPLIT_CATID
+import com.maxaseel.mybudgetpro.provider.TransactionProvider.TEMPLATES_URI
+import com.maxaseel.mybudgetpro.util.toEpoch
+import com.maxaseel.mybudgetpro.util.toEpochMillis
+import com.maxaseel.mybudgetpro.viewmodel.PlanInstanceInfo
+import org.totschnig.shared_test.TransactionData
+import org.totschnig.shared_test.assertTransaction
+
+@RunWith(RobolectricTestRunner::class)
+class TemplateTest : BaseTestWithRepository() {
+
+    private var account1: Long = 0
+    private var account2: Long = 0
+    private var categoryId: Long = 0
+    private var payeeId: Long = 0
+    private var tagId: Long = 0
+
+    @Before
+    fun setUp() {
+        account1 = insertAccount(
+            label = "TestAccount 1",
+            openingBalance = 100,
+            currency = CurrencyUnit.DebugInstance.code
+        )
+        account2 = insertAccount(
+            label = "TestAccount 2",
+            currency = CurrencyUnit.DebugInstance.code,
+            openingBalance = 100,
+            description = "Secondary account"
+        )
+        categoryId = writeCategory("TestCategory", null)
+        payeeId = repository.requireParty("N.N")!!
+        tagId = repository.writeTag("Tag")
+    }
+
+    private fun RepositoryTemplate.instantiate(date: Long? = null) = runBlocking {
+        repository.instantiateTemplate(
+            exchangeRateHandler,
+            PlanInstanceInfo(templateId = data.id, date = date),
+            currencyContext
+        ).getOrThrow()
+    }
+
+    @Test
+    fun testTemplateFromTransaction() {
+        val start = repository.getTransactionSum(account1)
+        val amount = 100.toLong()
+        val op1 = repository.insertTransaction(
+            accountId = account1,
+            amount = amount,
+            comment = "test transaction"
+        )
+        assertThat(repository.getTransactionSum(account1)).isEqualTo(start + amount)
+        val t =
+            repository.createTemplate(RepositoryTemplate.fromTransaction(op1, "Test Transaction"))
+        runBlocking {
+        }
+        t.instantiate()
+        assertThat(repository.getTransactionSum(account1)).isEqualTo(start + 2 * amount)
+        repository.deleteTemplate(t.id)
+        Truth.assertWithMessage("Template deleted, but can still be retrieved")
+            .that(repository.loadTemplate(t.id, require = false)).isNull()
+    }
+
+    @Test
+    fun testTemplate() {
+        val template = buildTransactionTemplate()
+        with(repository.loadTemplate(template.id)!!) {
+            assertThat(title).isEqualTo(template.title)
+            assertThat(data.categoryId).isEqualTo(template.data.categoryId)
+            assertThat(data.accountId).isEqualTo(template.data.accountId)
+            assertThat(data.payeeId).isEqualTo(template.data.payeeId)
+            assertThat(data.methodId).isEqualTo(template.data.methodId)
+            assertThat(data.comment).isEqualTo(template.data.comment)
+            assertThat(data.isSplit).isFalse()
+            assertThat(data.isTransfer).isFalse()
+        }
+    }
+
+    @Test
+    fun testSplitTemplate() {
+        val template = buildSplitTemplateCategory()
+        with(repository.loadTemplate(template.id)!!) {
+            assertThat(title).isEqualTo(template.title)
+            assertThat(data.comment).isEqualTo("Some comment parent")
+            assertThat(splitParts).hasSize(1)
+            assertThat(splitParts!!.first().data.comment).isEqualTo("Some comment part 0")
+        }
+    }
+
+    @Test
+    fun testTransactionFromTemplate() {
+        val template = buildTransactionTemplate()
+        val transaction = template.instantiate().id
+        with(repository.loadTransaction(transaction).data) {
+            assertThat(categoryId).isEqualTo(template.data.categoryId)
+            assertThat(accountId).isEqualTo(template.data.accountId)
+            assertThat(payeeId).isEqualTo(template.data.payeeId)
+            assertThat(methodId).isEqualTo(template.data.methodId)
+            assertThat(comment).isEqualTo(template.data.comment)
+        }
+    }
+
+    @Test
+    fun testTransferFromTemplate() {
+        val template = buildTransferTemplate()
+        val transaction = template.instantiate().id
+        with(repository.loadTransaction(transaction)) {
+            assertThat(isTransfer).isTrue()
+            assertThat(data.accountId).isEqualTo(template.data.accountId)
+            assertThat(data.comment).isEqualTo(template.data.comment)
+            assertThat(data.transferAccountId).isEqualTo(template.data.transferAccountId)
+            assertThat(data.tagList).containsExactly(tagId)
+            assertThat(transferPeer!!.tagList).containsExactly(tagId)
+        }
+    }
+
+    @Test
+    fun testSplitFromTemplate() {
+        val template = buildSplitTemplateCategory()
+        val transaction = template.instantiate().id
+        repository.assertTransaction(
+            transaction,
+            TransactionData(
+                accountId = template.data.accountId,
+                amount = template.data.amount,
+                comment = template.data.comment,
+                splitParts = listOf(
+                    TransactionData(
+                        comment = template.splitParts!!.first().data.comment,
+                        category = template.splitParts.first().data.categoryId,
+                        tags = listOf(tagId),
+                        accountId = template.data.accountId,
+                        amount = template.splitParts.first().data.amount
+                    )
+                )
+            )
+        )
+    }
+
+    @Test
+    fun testSplitFromTemplateWithCategoryAndTransferPart() = runTest {
+        val template = buildSplitTemplateCategoryAndTransfer()
+        val transaction = template.instantiate().id
+        val peers = repository.loadTransactions(account2).sortedBy { it.id }
+        val transferPart = template.splitParts!![0]
+        val categoryPart = template.splitParts[1]
+        repository.assertTransaction(
+            transaction,
+            TransactionData(
+                accountId = template.data.accountId,
+                amount = template.data.amount,
+                comment = template.data.comment,
+                splitParts = listOf(
+                    TransactionData(
+                        comment = categoryPart.data.comment,
+                        category = categoryPart.data.categoryId,
+                        tags = listOf(tagId),
+                        accountId = template.data.accountId,
+                        amount = categoryPart.data.amount,
+                        transferAccount = null,
+                        transferPeer = null
+                    ),
+                    TransactionData(
+                        comment = transferPart.data.comment,
+                        category = transferPart.data.categoryId,
+                        tags = listOf(tagId),
+                        accountId = transferPart.data.accountId,
+                        amount = transferPart.data.amount,
+                        transferAccount = account2,
+                        transferPeer = peers[0].id
+                    )
+                )
+            )
+        )
+    }
+
+    @Test
+    fun testSplitFromTemplateWithTransferPartDualSplit() = runTest {
+        val template = buildSplitTemplateDualSplitTransfer()
+        val transaction = template.instantiate().id
+        val peers = repository.loadTransactions(account2).sortedBy { it.id }
+        assertThat(peers).hasSize(1)
+        val peerParts = repository.loadSplitParts(peers.first().id)
+        assertThat(peerParts).hasSize(2)
+        repository.assertTransaction(
+            transaction,
+            TransactionData(
+                accountId = template.data.accountId,
+                amount = template.data.amount,
+                comment = template.data.comment,
+                splitParts = List(2) {
+                    val templatePart = template.splitParts!![it]
+                    TransactionData(
+                        comment = templatePart.data.comment,
+                        category = templatePart.data.categoryId,
+                        tags = listOf(tagId),
+                        accountId = template.data.accountId,
+                        amount = templatePart.data.amount,
+                        transferAccount = account2,
+                        transferPeer = peerParts.first {
+                            it.comment == templatePart.data.comment
+                        }.id
+                    )
+                }
+            )
+        )
+    }
+
+    @Test
+    fun instantiateWithDate() {
+        val template = buildTransactionTemplate()
+        val dateInThePast = LocalDateTime.now().minusDays(30)
+        val transaction = template.instantiate(dateInThePast.toEpochMillis()).data
+        assertThat(transaction.date).isEqualTo(dateInThePast.toEpoch())
+    }
+
+    @Test
+    fun instantiateTransferWithDate() {
+        val template = buildTransferTemplate()
+        val dateInThePast = LocalDateTime.now().minusDays(30)
+        val transaction = template.instantiate(dateInThePast.toEpochMillis()).data
+        assertThat(transaction.date).isEqualTo(dateInThePast.toEpoch())
+    }
+
+    @Test
+    fun instantiateSplitWithDate() {
+        val template = buildSplitTemplateCategory()
+        val dateInThePast = LocalDateTime.now().minusDays(30)
+        val transaction = template.instantiate(dateInThePast.toEpochMillis()).data
+        assertThat(transaction.date).isEqualTo(dateInThePast.toEpoch())
+    }
+
+    @Test
+    fun instantiateCorruptedSplitTemplateReturnsFailure() = runTest {
+        val template = buildSplitTemplateCategory(splitPartCount = 2)
+        // Corrupt the template by deleting one split part so the sum no longer matches parent amount
+        val partId = template.splitParts!!.first().id
+        assertThat(
+            repository.contentResolver.delete(
+                ContentUris.withAppendedId(TEMPLATES_URI, partId),
+                null,
+                null
+            )
+        ).isEqualTo(1)
+
+        val result = repository.instantiateTemplate(
+            exchangeRateHandler,
+            PlanInstanceInfo(templateId = template.id),
+            currencyContext
+        )
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()).isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun deleteTransferAccountPreservesSplitTemplateParts() = runTest {
+        val splitTemplate = buildSplitTemplateCategoryAndTransfer()
+        val standaloneTransferTemplate = buildTransferTemplate()
+
+        repository.deleteAccount(account2)
+
+        assertThat(repository.loadTemplate(standaloneTransferTemplate.id, require = false)).isNull()
+
+        val reloadedSplitTemplate = repository.loadTemplate(splitTemplate.id, require = false)
+        assertThat(reloadedSplitTemplate).isNotNull()
+        val splitParts = reloadedSplitTemplate!!.splitParts!!
+        assertThat(splitParts).hasSize(2)
+        assertThat(splitParts.all { it.data.transferAccountId == null }).isTrue()
+        assertThat(splitParts.sumOf { it.data.amount })
+            .isEqualTo(reloadedSplitTemplate.data.amount)
+
+        val result = repository.instantiateTemplate(
+            exchangeRateHandler,
+            PlanInstanceInfo(templateId = splitTemplate.id),
+            currencyContext
+        )
+        assertThat(result.isSuccess).isTrue()
+        val instantiated = result.getOrThrow()
+        assertThat(instantiated.splitParts).hasSize(2)
+        assertThat(instantiated.splitParts!!.all { it.transferPeer == null }).isTrue()
+    }
+
+    @Test
+    fun returnNullIfInstanceExists() = runTest {
+        val templateWithPlan = repository.createTemplate(
+            Template(
+                title = "Mock plan",
+                accountId = account1,
+                amount = 1234,
+                categoryId = categoryId,
+                uuid = generateUuid(),
+                payeeId = payeeId,
+                planId = 1001
+            )
+        )
+        val date = LocalDate.now().toEpoch()
+        val instanceId = calculateId(date * 1000)
+        repository.instantiateTemplate(
+            exchangeRateHandler,
+            PlanInstanceInfo(
+                templateId = templateWithPlan.id,
+                date = date,
+                instanceId = instanceId
+            ),
+            currencyContext
+        )
+        assertThat(
+            repository.loadTemplateIfInstanceIsOpen(
+                templateWithPlan.id,
+                instanceId
+            )
+        ).isNull()
+    }
+
+    @Test
+    fun returnInstanceIfOpen() = runTest {
+        val templateWithPlan = repository.createTemplate(
+            Template(
+                title = "Mock plan",
+                accountId = account1,
+                amount = 1234,
+                categoryId = categoryId,
+                uuid = generateUuid(),
+                payeeId = payeeId,
+                planId = 1001
+            )
+        )
+        val date = LocalDate.now().toEpoch()
+        val instanceId = calculateId(date * 1000)
+        assertThat(
+            repository.loadTemplateIfInstanceIsOpen(
+                templateWithPlan.id,
+                instanceId
+            )
+        ).isNotNull()
+    }
+
+    @Test
+    fun returnNullForPlanIfExists() = runTest {
+        val planId = 1001L
+        val templateWithPlan = repository.createTemplate(
+            Template(
+                title = "Mock plan",
+                accountId = account1,
+                amount = 1234,
+                categoryId = categoryId,
+                uuid = generateUuid(),
+                payeeId = payeeId,
+                planId = planId
+            )
+        )
+
+        val date = LocalDate.now().toEpoch()
+        val instanceId = calculateId(date * 1000)
+        repository.instantiateTemplate(
+            exchangeRateHandler,
+            PlanInstanceInfo(
+                templateId = templateWithPlan.id,
+                date = date,
+                instanceId = instanceId
+            ),
+            currencyContext
+        )
+        val template = repository.loadTemplateForPlanIfInstanceIsOpen(planId, instanceId)
+        assertThat(template).isNull()
+    }
+
+    @Test
+    fun loadTemplateForPlanIfOpenWithTags() = runTest {
+        val planId = 1001L
+        repository.createTemplate(
+            Template(
+                title = "Mock plan",
+                accountId = account1,
+                amount = 1234,
+                categoryId = categoryId,
+                uuid = generateUuid(),
+                payeeId = payeeId,
+                planId = planId,
+                tagList = listOf(tagId)
+            )
+        )
+        val date = LocalDate.now().toEpoch()
+        val instanceId = calculateId(date * 1000)
+        val template = repository.loadTemplateForPlanIfInstanceIsOpen(planId, instanceId)
+        assertThat(template).isNotNull()
+        assertThat(template!!.tags!!.map { it.id }).containsExactly(tagId)
+    }
+
+    private fun buildTransactionTemplate() = repository.insertTemplate(
+        accountId = account1,
+        categoryId = categoryId,
+        payeeId = payeeId,
+        comment = "Some comment",
+        methodId = repository.findPaymentMethod(PreDefinedPaymentMethod.CHEQUE.name).also {
+            assertThat(it).isGreaterThan(-1L)
+        },
+        title = "Template"
+    )
+
+    private fun buildTransferTemplate() = repository.insertTemplate(
+        accountId = account1,
+        transferAccountId = account2,
+        comment = "Some comment",
+        title = "Template",
+        tagList = listOf(tagId)
+    )
+
+    private fun buildSplitTemplateCategory(
+        splitPartCount: Int = 1
+    ) = repository.createTemplate(
+        RepositoryTemplate(
+            data = Template(
+                amount = splitPartCount * 50L,
+                accountId = account1,
+                comment = "Some comment parent",
+                title = "Template",
+                categoryId = SPLIT_CATID,
+                uuid = generateUuid()
+            ),
+            splitParts = List(splitPartCount) { index ->
+                RepositoryTemplate(
+                    data = Template(
+                        amount = 50L,
+                        accountId = account1,
+                        comment = "Some comment part $index",
+                        title = "",
+                        categoryId = categoryId,
+                        transferAccountId = null,
+                        uuid = generateUuid(),
+                        tagList = listOf(tagId)
+                    )
+                )
+            }
+        )
+    )
+
+    private fun buildSplitTemplateCategoryAndTransfer(): RepositoryTemplate =
+        repository.createTemplate(
+            RepositoryTemplate(
+                data = Template(
+                    amount = 100,
+                    accountId = account1,
+                    comment = "Some comment parent",
+                    title = "Template",
+                    categoryId = SPLIT_CATID,
+                    uuid = generateUuid()
+                ),
+                splitParts = List(2) { index ->
+                    RepositoryTemplate(
+                        data = Template(
+                            amount = 50L,
+                            accountId = account1,
+                            comment = "Some comment part $index",
+                            title = "",
+                            categoryId = if (index ==
+                                0
+                            ) {
+                                prefHandler.defaultTransferCategory
+                            } else {
+                                categoryId
+                            },
+                            transferAccountId = if (index == 0) account2 else null,
+                            uuid = generateUuid(),
+                            tagList = listOf(tagId)
+                        )
+                    )
+                }
+            )
+        )
+
+    private fun buildSplitTemplateDualSplitTransfer(): RepositoryTemplate =
+        repository.createTemplate(
+            RepositoryTemplate(
+                data = Template(
+                    amount = 100,
+                    accountId = account1,
+                    comment = "Some comment parent",
+                    title = "Template",
+                    categoryId = SPLIT_CATID,
+                    uuid = generateUuid()
+                ),
+                splitParts = List(2) { index ->
+                    RepositoryTemplate(
+                        data = Template(
+                            amount = 50L,
+                            accountId = account1,
+                            comment = "Some comment part $index",
+                            title = "",
+                            categoryId = prefHandler.defaultTransferCategory,
+                            transferAccountId = account2,
+                            uuid = generateUuid(),
+                            tagList = listOf(tagId)
+                        )
+                    )
+                }
+            )
+        )
+}

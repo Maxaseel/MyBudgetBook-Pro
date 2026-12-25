@@ -1,0 +1,216 @@
+package com.maxaseel.mybudgetpro.test.espresso
+
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Intent
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
+import org.hamcrest.CoreMatchers.allOf
+import org.hamcrest.CoreMatchers.containsString
+import org.junit.After
+import org.junit.Test
+import com.maxaseel.mybudgetpro.activity.BudgetActivity
+import com.maxaseel.mybudgetpro.compose.TestTags
+import com.maxaseel.mybudgetpro.db2.deleteAccount
+import com.maxaseel.mybudgetpro.db2.deleteCategory
+import com.maxaseel.mybudgetpro.db2.insertTransaction
+import com.maxaseel.mybudgetpro.model.Grouping
+import com.maxaseel.mybudgetpro.model2.Account
+import com.maxaseel.mybudgetpro.provider.BaseTransactionProvider
+import com.maxaseel.mybudgetpro.provider.KEY_BUDGET
+import com.maxaseel.mybudgetpro.provider.KEY_ROWID
+import com.maxaseel.mybudgetpro.provider.KEY_SECOND_GROUP
+import com.maxaseel.mybudgetpro.provider.KEY_YEAR
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import com.maxaseel.mybudgetpro.provider.filter.CategoryCriterion
+import com.maxaseel.mybudgetpro.provider.filter.FilterPersistence
+import com.maxaseel.mybudgetpro.test.R
+import com.maxaseel.mybudgetpro.testutils.BaseComposeTest
+import com.maxaseel.mybudgetpro.testutils.TestShard1
+import com.maxaseel.mybudgetpro.testutils.cleanup
+import com.maxaseel.mybudgetpro.viewmodel.BudgetViewModel
+import timber.log.Timber
+
+@TestShard1
+class BudgetActivityTest : BaseComposeTest<BudgetActivity>() {
+
+    lateinit var account: Account
+    var catIgnore: Long = 0
+    var mainCat1: Long = 0
+    var mainCat2: Long = 0
+
+    fun setup(withFilter: Boolean) {
+        account = buildAccount("Account")
+        // we write first a category to force category's id to be different from account id
+        // in order to verify fix for https://github.com/mtotschnig/MyExpenses/issues/1189
+        catIgnore = writeCategory("ignore")
+        mainCat1 = writeCategory("A", null)
+        mainCat2 = writeCategory("B", null)
+        repository.insertTransaction(account.id, -12300L, categoryId = mainCat1)
+
+        val budgetId = createBudget(account)
+
+        testContext.getString(R.string.testData_transaction1MainCat)
+        setCategoryBudget(budgetId, mainCat1, 23000)
+        if (withFilter) {
+            saveBudgetFilter(budgetId, mainCat1)
+        } else {
+            setCategoryBudget(budgetId, mainCat2, 12000)
+        }
+
+        testScenario = ActivityScenario.launch(
+            Intent(
+                targetContext,
+                BudgetActivity::class.java
+            ).apply {
+                putExtra(KEY_ROWID, budgetId)
+            }
+        )
+    }
+
+    @After
+    fun clearDb() {
+        cleanup {
+            repository.deleteAccount(account.id)
+            repository.deleteCategory(catIgnore)
+            repository.deleteCategory(mainCat1)
+            repository.deleteCategory(mainCat2)
+        }
+    }
+
+    private fun createBudget(account: Account) = ContentUris.parseId(
+        repository.contentResolver.insert(
+            TransactionProvider.BUDGETS_URI,
+            com.maxaseel.mybudgetpro.viewmodel.data.Budget(
+                0L,
+                account.id,
+                "TestBudget",
+                "DESCRIPTION",
+                homeCurrency.code,
+                Grouping.MONTH,
+                -1,
+                null as LocalDate?,
+                null as LocalDate?,
+                account.label,
+                true
+            ).toContentValues(200000L)
+        )!!
+    )
+
+    private fun saveBudgetFilter(budgetId: Long, categoryId: Long) {
+        val filterPersistence =
+            FilterPersistence(dataStore, BudgetViewModel.prefNameForCriteria(budgetId))
+        runBlocking {
+            filterPersistence.addCriterion(CategoryCriterion("A", categoryId))
+        }
+    }
+
+    private fun setCategoryBudget(budgetId: Long, categoryId: Long, amount: Long) {
+        val contentValues = ContentValues(1)
+        contentValues.put(KEY_BUDGET, amount)
+        val now = LocalDate.now()
+        contentValues.put(KEY_YEAR, now.year)
+        contentValues.put(KEY_SECOND_GROUP, now.monthValue - 1)
+        val budgetUri = BaseTransactionProvider.budgetUri(budgetId)
+        val result = repository.contentResolver.update(
+            ContentUris.withAppendedId(budgetUri, categoryId),
+            contentValues,
+            null,
+            null
+        )
+        Timber.d("Insert category budget: %d", result)
+    }
+
+    @Test
+    fun testBudgetLoadWithFilter() {
+        setup(true)
+        doTheTest(23000)
+    }
+
+    @Test
+    fun testBudgetLoadWithoutFilter() {
+        setup(false)
+        doTheTest(35000)
+    }
+
+    private fun doTheTest(allocation: Long) {
+        composeTestRule.waitUntilAtLeastOneExists(
+            hasTestTag(TestTags.Budget.ROOT),
+            timeoutMillis = 5_000
+        )
+        composeTestRule.waitUntilAtLeastOneExists(
+            hasAnyAncestor(hasTestTag(TestTags.HEADER)) and
+                hasTestTag(TestTags.Budget.SPENT) and
+                hasAmount(0L).not(),
+            timeoutMillis = 5_000
+        )
+        val onChildren = listNode.onChildren()
+        testBudgetNumbers(
+            onChildren.filterToOne(hasTestTag(TestTags.HEADER)),
+            200000,
+            allocation,
+            -12300,
+            "Account" to "123"
+        )
+        testBudgetNumbers(
+            onChildren.filter(hasTestTag(TestTags.ROW)).onFirst(),
+            23000,
+            null,
+            -12300,
+            "A" to "123"
+        )
+    }
+
+    private fun testBudgetNumbers(
+        node: SemanticsNodeInteraction,
+        budget: Long,
+        allocation: Long?,
+        spent: Long,
+        dialogTitle: Pair<String, String>
+    ) {
+        // Hack: we scroll by large amount to make sure all numbers are visible
+        composeTestRule
+            .onNodeWithTag(TestTags.Budget.ROOT)
+            .performTouchInput {
+                swipeLeft()
+            }
+        node.onChildren().filterToOne(hasTestTag(TestTags.Budget.BUDGET))
+            .assert(hasAmount(budget))
+        allocation?.let {
+            node.onChildren().filterToOne(hasTestTag(TestTags.Budget.ALLOCATION))
+                .assert(hasAmount(it))
+        }
+        node.onChildren().filterToOne(hasTestTag(TestTags.Budget.SPENT)).also {
+            it.assert(hasAmount(spent))
+            it.performClick()
+        }
+        onView(
+            allOf(
+                withText(containsString(dialogTitle.first)),
+                withText(containsString(dialogTitle.second))
+            )
+        )
+            .inRoot(isDialog())
+            .check(matches(isDisplayed()))
+        onView(withText(android.R.string.ok)).perform(click())
+    }
+}
