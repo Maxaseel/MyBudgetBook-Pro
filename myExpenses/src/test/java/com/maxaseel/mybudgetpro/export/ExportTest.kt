@@ -829,6 +829,16 @@ class ExportTest : BaseTestWithRepository() {
             '.',
             encoding
         )
+
+        ExportFormat.HTML -> HtmlExporter(
+            account,
+            currencyContext,
+            filter,
+            notYetExportedP,
+            "dd/MM/yyyy",
+            '.',
+            encoding
+        )
     }.export(
         context,
         lazyFile,
@@ -840,4 +850,24 @@ class ExportTest : BaseTestWithRepository() {
     companion object {
         private const val FILE_NAME = "TEST"
     }
+    @Test
+    fun exportHtml() {
+        val exporter = HtmlExporter(
+            account,
+            currencyContext,
+            null,
+            false,
+            "dd/MM/yyyy",
+            '.',
+            AbstractExporter.ENCODING_UTF_8
+        )
+        val file = File(context.filesDir, "export.html")
+        file.delete()
+        val result = exporter.export(context, lazy { Result.success(DocumentFile.fromFile(file)) }, false)
+        assertThat(result.isSuccess).isTrue()
+        val content = file.readText()
+        assertThat(content).contains("<!DOCTYPE html>")
+        assertThat(content).contains("</table>")
+    }
+
 }

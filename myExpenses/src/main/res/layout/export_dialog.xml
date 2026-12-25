@@ -118,6 +118,11 @@
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text="JSON"
                             tools:ignore="HardcodedText" />
+                        <Button
+                            android:id="@+id/html"
+                            style="@style/Widget.Material3.Button.OutlinedButton.Dense"
+                            android:text="@string/html"
+                            android:contentDescription="@string/html" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
                 </HorizontalScrollView>
 

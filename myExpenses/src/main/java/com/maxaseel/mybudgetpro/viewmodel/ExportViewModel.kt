@@ -22,6 +22,7 @@ import com.maxaseel.mybudgetpro.db2.checkSealedStatus
 import com.maxaseel.mybudgetpro.db2.loadAccount
 import com.maxaseel.mybudgetpro.db2.markAsExported
 import com.maxaseel.mybudgetpro.export.CsvExporter
+import com.maxaseel.mybudgetpro.export.HtmlExporter
 import com.maxaseel.mybudgetpro.export.JSONExporter
 import com.maxaseel.mybudgetpro.export.QifExporter
 import com.maxaseel.mybudgetpro.export.createFileFailure
@@ -238,6 +239,16 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                             } else {
                                                 ""
                                             }
+                                        )
+
+                                        ExportFormat.HTML -> HtmlExporter(
+                                            account,
+                                            currencyContext,
+                                            filter,
+                                            notYetExportedP,
+                                            dateFormat,
+                                            decimalSeparator,
+                                            encoding
                                         )
                                     }
                                     val result = exporter.export(
