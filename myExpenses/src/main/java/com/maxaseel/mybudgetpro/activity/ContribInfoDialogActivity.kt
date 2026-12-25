@@ -43,6 +43,10 @@ class ContribInfoDialogActivity : IapActivity() {
     var purchaseStarted = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (licenceHandler.featuresAreFree) {
+            finish(false)
+            return
+        }
         if (savedInstanceState == null) {
             packageFromExtra?.also {
                 if (isGithub) {
@@ -61,7 +65,7 @@ class ContribInfoDialogActivity : IapActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (purchaseStarted) {
+        if (!licenceHandler.featuresAreFree && purchaseStarted) {
             if (intent.action == ACTION_FINISH) {
                 showMessage(
                     "${getString(
@@ -162,15 +166,16 @@ class ContribInfoDialogActivity : IapActivity() {
     }
 
     fun finish(canceled: Boolean) {
-        val featureStringFromExtra = intent.getStringExtra(KEY_FEATURE)
-        if (featureStringFromExtra != null) {
-            val feature = ContribFeature.valueOf(featureStringFromExtra)
+        val feature = ContribFeature.entries.firstOrNull {
+            it.name == intent.getStringExtra(KEY_FEATURE)
+        }
+        if (feature != null) {
             val shouldCallFeature =
                 licenceHandler.hasAccessTo(feature) ||
                     (!canceled && licenceHandler.usagesLeft(feature))
             if (callerIsContribIface()) {
                 val i = Intent()
-                i.putExtra(KEY_FEATURE, featureStringFromExtra)
+                i.putExtra(KEY_FEATURE, feature.name)
                 i.putExtra(
                     KEY_TAG,
                     IntentCompat.getParcelableExtra(intent, KEY_TAG, ContribPayload::class.java)

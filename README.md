@@ -19,16 +19,25 @@
 
 ## البناء
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1f9dfa1acb04e784c5ace5dc05b7b4ee17cb87cc7d37ba8598242c1a1aff5c31 -->
+
 ### عبر GitHub Actions
 
-رفع الشيفرة إلى `main` يشغّل تلقائيًا سير العمل **Build MyBudgetBook Pro APK** (أو يدويًا عبر `workflow_dispatch`)، ثم تُنزّل الحزمة من **Artifacts** باسم `MyBudgetBook-Pro-extern-release-universal-apk`.
+الرفع إلى `main` يشغّل **Build MyBudgetBook Pro APK**، ويمكن أيضًا تشغيله يدويًا عبر `workflow_dispatch`. ينشر سير العمل حزمة موقعة لكل معمارية، ويتحقق من ألا تتجاوز كل حزمة 15 ميغابايت ويشغّل اختبارات JVM.
+
+من **Artifacts** اختر `MyBudgetBook-Pro-arm64-v8a-apk` لمعظم الهواتف الحديثة. تتوفر أيضًا حزم `armeabi-v7a` و`x86_64` و`x86` للأجهزة المطابقة.
 
 ### محليًا
 
-يتطلب Java 21 و Android SDK (platform 37.2):
+يتطلب Java 21 وAndroid SDK (platform 37.2). اختر المعمارية التي يستعملها جهازك:
 ```sh
-./gradlew myExpenses:packageExternReleaseUniversalApk
+./gradlew -PreleaseAbi=arm64-v8a myExpenses:packageExternReleaseUniversalApk
+./gradlew myExpenses:testExternDebugUnitTest
 ```
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## الرخصة
 

@@ -1,22 +1,13 @@
 package com.maxaseel.mybudgetpro.activity
 
 import android.annotation.SuppressLint
-import android.os.Bundle
-import android.text.format.DateUtils
-import androidx.lifecycle.lifecycleScope
 import com.vmadalin.easypermissions.EasyPermissions.somePermissionPermanentlyDenied
-import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.launch
 import com.maxaseel.mybudgetpro.R
-import com.maxaseel.mybudgetpro.dialog.ExtendProLicenceDialogFragment
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.model.ContribFeature
-import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.provider.PlannerUtils
 import com.maxaseel.mybudgetpro.util.PermissionHelper
-import com.maxaseel.mybudgetpro.util.distrib.DistributionHelper.isGithub
 import com.maxaseel.mybudgetpro.util.licence.LicenceHandler.Companion.log
-import com.maxaseel.mybudgetpro.util.licence.LicenceStatus
 
 @SuppressLint("CustomSplashScreen")
 abstract class LaunchActivity : IapActivity() {
@@ -24,59 +15,7 @@ abstract class LaunchActivity : IapActivity() {
     private val plannerUtils: PlannerUtils get() = injector.plannerUtils()
 
     override val shouldQueryIap: Boolean
-        get() = true
-
-    override fun onPostCreate(savedInstanceState: Bundle?) {
-        super.onPostCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            if (isGithub) {
-                if (licenceHandler.licenceStatus != null) {
-                    val now = System.currentTimeMillis()
-                    if (licenceHandler.licenceStatus === LicenceStatus.PROFESSIONAL) {
-                        val licenceValidity = licenceHandler.validUntilMillis
-                        if (licenceValidity != 0L) {
-                            val daysToGo = TimeUnit.MILLISECONDS.toDays(licenceValidity - now)
-                            if (daysToGo <= 7 && (
-                                    now -
-                                        prefHandler.getLong(
-                                            PrefKey.PROFESSIONAL_EXPIRATION_REMINDER_LAST_SHOWN,
-                                            0
-                                        )
-                                        > DateUtils.DAY_IN_MILLIS
-                                    )
-                            ) {
-                                val message: String = if (daysToGo > 1) {
-                                    getString(R.string.licence_expires_n_days, daysToGo)
-                                } else if (daysToGo == 1L) {
-                                    getString(R.string.licence_expires_tomorrow)
-                                } else if (daysToGo == 0L) {
-                                    getString(R.string.licence_expires_today)
-                                } else if (daysToGo == -1L) {
-                                    getString(R.string.licence_expired_yesterday)
-                                } else {
-                                    if (daysToGo < -7) { // grace period is over,
-                                        lifecycleScope.launch {
-                                            licenceHandler.handleExpiration()
-                                        }
-                                    }
-                                    getString(R.string.licence_has_expired_n_days, -daysToGo)
-                                }
-                                prefHandler.putLong(
-                                    PrefKey.PROFESSIONAL_EXPIRATION_REMINDER_LAST_SHOWN,
-                                    now
-                                )
-                                ExtendProLicenceDialogFragment.newInstance(message)
-                                    .show(
-                                        supportFragmentManager,
-                                        "UP_SELL"
-                                    )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+        get() = false
 
     override fun onPermissionsDenied(requestCode: Int, perms: List<String>) {
         super.onPermissionsDenied(requestCode, perms)

@@ -582,7 +582,7 @@ class UpgradeHandlerViewModel(application: Application) :
 
                 if (fromVersion < 604) {
                     prefHandler.getString(PrefKey.UI_LANGUAGE)
-                        .takeIf { it != MyApplication.DEFAULT_LANGUAGE }
+                        .takeIf { it in setOf("ar", "en-US", "en-GB") }
                         ?.let {
                             withContext(Dispatchers.Main) {
                                 AppCompatDelegate.setApplicationLocales(

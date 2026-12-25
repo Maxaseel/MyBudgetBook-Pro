@@ -33,7 +33,8 @@ open class LicenceModule {
         crashHandler,
         prefHandler,
         repository,
-        currencyFormatter
+        currencyFormatter,
+        featuresAreFree = true
     )
 
     @Provides

@@ -16,6 +16,7 @@ package com.maxaseel.mybudgetpro
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.NotificationManager
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
@@ -196,6 +197,11 @@ open class MyApplication :
             prefHandler.isOnboardingCompleted = false
         }
         NotificationBuilderWrapper.createChannels(this)
+        if (!syncService && licenceHandler.featuresAreFree) {
+            licenceHandler.update()
+            getSystemService(NotificationManager::class.java)
+                ?.cancel(NotificationBuilderWrapper.NOTIFICATION_CONTRIB)
+        }
         if (BuildConfig.DEBUG) {
             contentResolver.persistedUriPermissions.forEach(
                 Consumer { uriPermission: UriPermission? ->

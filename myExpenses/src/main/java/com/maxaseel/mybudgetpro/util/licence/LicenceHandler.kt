@@ -60,7 +60,8 @@ open class LicenceHandler(
     protected val prefHandler: PrefHandler,
     private val repository: Repository,
     private val currencyFormatter: ICurrencyFormatter,
-    private val clock: Clock = Clock.systemUTC()
+    private val clock: Clock = Clock.systemUTC(),
+    val featuresAreFree: Boolean = false
 ) {
     private var hasOurLicence = false
     private val isSandbox = BuildConfig.DEBUG
@@ -110,7 +111,7 @@ open class LicenceHandler(
     }
 
     val isContribEnabled: Boolean
-        get() = isEnabledFor(LicenceStatus.CONTRIB)
+        get() = featuresAreFree || isEnabledFor(LicenceStatus.CONTRIB)
 
     @get:VisibleForTesting
     val isExtendedEnabled: Boolean
@@ -125,7 +126,7 @@ open class LicenceHandler(
         hasAccessTo(feature) || usagesLeft(feature)
 
     fun hasAccessTo(feature: ContribFeature) =
-        isEnabledFor(feature.licenceStatus) || addOnFeatures.contains(feature)
+        featuresAreFree || isEnabledFor(feature.licenceStatus) || addOnFeatures.contains(feature)
 
     open fun isEnabledFor(licenceStatus: LicenceStatus) =
         (this.licenceStatus?.compareTo(licenceStatus) ?: -1) >= 0

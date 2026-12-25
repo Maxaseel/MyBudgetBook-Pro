@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mockito
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.db2.Repository
+import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.util.CurrencyFormatter
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
@@ -22,14 +23,29 @@ class LicenceHandlerTest {
 
     @Before
     fun setUp() {
-        licenceHandler = LicenceHandler(
+        licenceHandler = createHandler(false)
+    }
+
+    private fun createHandler(featuresAreFree: Boolean) =
+        LicenceHandler(
             Mockito.mock(MyApplication::class.java),
             Mockito.mock(PreferenceObfuscator::class.java),
             Mockito.mock(CrashHandler::class.java),
             Mockito.mock(PrefHandler::class.java),
             Mockito.mock(Repository::class.java),
-            Mockito.mock(CurrencyFormatter::class.java)
+            Mockito.mock(CurrencyFormatter::class.java),
+            featuresAreFree = featuresAreFree
         )
+
+    @Test
+    fun freeEditionGrantsEveryFeatureWithoutGrantingALicence() {
+        val handler = createHandler(true)
+        assertThat(handler.hasAnyLicence).isFalse()
+        assertThat(handler.isEnabledFor(LicenceStatus.PROFESSIONAL)).isFalse()
+        ContribFeature.entries.forEach { feature ->
+            assertThat(handler.hasAccessTo(feature)).isTrue()
+            assertThat(handler.hasTrialAccessTo(feature)).isTrue()
+        }
     }
 
     @Test

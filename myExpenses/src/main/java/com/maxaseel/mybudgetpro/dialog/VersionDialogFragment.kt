@@ -14,7 +14,6 @@
 */
 package com.maxaseel.mybudgetpro.dialog
 
-import android.content.DialogInterface
 import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.foundation.Image
@@ -52,14 +51,13 @@ import javax.inject.Inject
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.BaseActivity
-import com.maxaseel.mybudgetpro.dialog.MessageDialogFragment.MessageDialogListener
 import com.maxaseel.mybudgetpro.util.distrib.DistributionHelper
 import com.maxaseel.mybudgetpro.util.distrib.DistributionHelper.versionNumber
 import com.maxaseel.mybudgetpro.util.licence.LicenceHandler
 import com.maxaseel.mybudgetpro.viewmodel.UpgradeHandlerViewModel
 import com.maxaseel.mybudgetpro.viewmodel.data.VersionInfo
 
-class VersionDialogFragment : ComposeBaseDialogFragment(), DialogInterface.OnClickListener {
+class VersionDialogFragment : ComposeBaseDialogFragment() {
 
     @Inject
     lateinit var licenceHandler: LicenceHandler
@@ -265,17 +263,6 @@ class VersionDialogFragment : ComposeBaseDialogFragment(), DialogInterface.OnCli
 
     private fun showMoreInfo(uri: String) {
         (requireActivity() as BaseActivity).startActionView(uri)
-    }
-
-    override fun onClick(dialog: DialogInterface, which: Int) {
-        if (which ==
-            AlertDialog.BUTTON_POSITIVE
-        ) {
-            (activity as? MessageDialogListener)?.dispatchCommand(
-                R.id.CONTRIB_INFO_COMMAND,
-                null
-            )
-        }
     }
 
     companion object {
