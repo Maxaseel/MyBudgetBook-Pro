@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.CropLandscape
@@ -60,6 +61,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -250,10 +252,33 @@ fun MainScreenAdaptive(
 
     val intentEvents by viewModel.intentEvents.collectAsStateWithLifecycle(null)
 
+    var showDashboard by rememberSaveable { mutableStateOf(viewModel.startScreen == StartScreen.Home) }
+
     LaunchedEffect(intentEvents) {
         if (intentEvents != null) {
+            showDashboard = false
             navigator.navigateToRoot(ListDetailPaneScaffoldRole.Detail)
         }
+    }
+
+    if (showDashboard) {
+        LaunchedEffect(Unit) { viewModel.setLastVisited(StartScreen.Home) }
+        BudgetDashboard(
+            viewModel = viewModel,
+            accounts = accounts,
+            onAppEvent = onAppEvent,
+            onAccounts = {
+                showDashboard = false
+                scope.launch { navigator.navigateToRoot(ListDetailPaneScaffoldRole.List) }
+            },
+            onTransactions = { accountId, search ->
+                viewModel.selectAccount(accountId ?: 0L)
+                showDashboard = false
+                scope.launch { navigator.navigateToRoot(ListDetailPaneScaffoldRole.Detail) }
+                if (search) onAppEvent(AppEvent.MenuItemClicked(MenuItem.Search.id))
+            }
+        )
+        return
     }
 
     val menuConfig = mainMenuLoadingState.value
@@ -380,6 +405,12 @@ fun MainScreenAdaptive(
         NavigationSuiteScaffold(
             layoutType = layoutType,
             navigationSuiteItems = {
+                item(
+                    selected = false,
+                    onClick = { showDashboard = true },
+                    icon = { Icon(Icons.Default.Home, null) },
+                    label = { NavigationItem(stringResource(R.string.dashboard_home)) }
+                )
                 if (canTogglePane) {
                     item(
                         icon = {

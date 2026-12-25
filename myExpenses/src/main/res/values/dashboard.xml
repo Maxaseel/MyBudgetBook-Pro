@@ -1,0 +1,36 @@
+<resources>
+    <string name="dashboard_home">Home</string>
+    <string name="dashboard_overview">Overview</string>
+    <string name="dashboard_statistics">Statistics</string>
+    <string name="dashboard_diagram">Diagram</string>
+    <string name="dashboard_calendar">Calendar</string>
+    <string name="dashboard_savings">Savings goals</string>
+    <string name="dashboard_management">Management</string>
+    <string name="dashboard_utilities">Useful functions</string>
+    <string name="dashboard_accounts">All accounts</string>
+    <string name="dashboard_cash_flow">Cash flow</string>
+    <string name="dashboard_current_balance">Current balance</string>
+    <string name="dashboard_cash_flow_chart">Cash flow pie chart</string>
+    <string name="dashboard_development">Cash flow development</string>
+    <string name="dashboard_last_seven_days">Cash flow of the last 7 days</string>
+    <string name="dashboard_average">Average values</string>
+    <string name="dashboard_activity_count">%1$d income entries, %2$d expenses</string>
+    <string name="dashboard_empty">There is no data available</string>
+    <string name="dashboard_configure">Configure home</string>
+    <string name="dashboard_previous_month">Previous month</string>
+    <string name="dashboard_next_month">Next month</string>
+    <string name="dashboard_today">Today</string>
+    <string name="dashboard_view_options">View options</string>
+    <string name="dashboard_hide_amounts">Hide amounts</string>
+    <string name="dashboard_show_amounts">Show amounts</string>
+    <string name="dashboard_budget_management">Budget management</string>
+    <string name="dashboard_category_management">Category management</string>
+    <string name="dashboard_csv_import">CSV import</string>
+    <string name="dashboard_calculator">Calculator</string>
+    <string name="dashboard_previous_year">Previous year</string>
+    <string name="dashboard_next_year">Next year</string>
+    <string name="dashboard_top_expenses">Top 5 expenses by category</string>
+    <string name="dashboard_recent">Transactions of the last 7 days</string>
+    <string name="dashboard_move_up">Move up</string>
+    <string name="dashboard_move_down">Move down</string>
+</resources>

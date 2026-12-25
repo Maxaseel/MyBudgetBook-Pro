@@ -82,7 +82,8 @@ enum class StartScreen {
     LastVisited,
     Accounts,
     Transactions,
-    BalanceSheet
+    BalanceSheet,
+    Home
 }
 
 const val HELP_VARIANT_ACCOUNTS = "accounts"

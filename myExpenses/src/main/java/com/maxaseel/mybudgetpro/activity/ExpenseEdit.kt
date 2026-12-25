@@ -185,6 +185,10 @@ open class ExpenseEdit :
     ExchangeRateEdit.Host,
     OnCriterionDialogDismissedListener {
     private lateinit var rootBinding: OneExpenseBinding
+    private var updatingTypeButtons = false
+
+    @State
+    var pendingIncomeSelection = -1
     private lateinit var dateEditBinding: DateEditBinding
     private lateinit var methodRowBinding: MethodRowBinding
     override val amountLabel: TextView
@@ -308,9 +312,6 @@ open class ExpenseEdit :
 
     fun updateContentColor(color: Int) {
         this.color = color
-        if (!canUseContentColor) {
-            tintFab(color)
-        }
     }
 
     private val createAccountForTransfer =
@@ -401,7 +402,21 @@ open class ExpenseEdit :
         dateEditBinding = DateEditBinding.bind(rootBinding.root)
         methodRowBinding = MethodRowBinding.bind(rootBinding.root)
         setContentView(rootBinding.root)
-        floatingActionButton = rootBinding.fab.CREATECOMMAND
+        rootBinding.fab.isEnabled = false
+        rootBinding.saveAndNew.isEnabled = false
+        rootBinding.fab.setOnClickListener { onFabClicked() }
+        rootBinding.saveAndNew.setOnClickListener {
+            if (::delegate.isInitialized && !isSaving) {
+                createNew = !createNew
+                configureSaveBar()
+                onFabClicked()
+            }
+        }
+        rootBinding.transactionTypes.addOnButtonCheckedListener { _, checkedId, checked ->
+            if (checked && !updatingTypeButtons && ::delegate.isInitialized) {
+                selectTransactionType(checkedId)
+            }
+        }
         setupToolbarWithClose()
         mManager = LoaderManager.getInstance(this)
         val viewModelProvider = ViewModelProvider(this)
@@ -452,7 +467,7 @@ open class ExpenseEdit :
                     refreshPlanData(planId, false)
                 }
             }
-            floatingActionButton.show()
+            configureSaveBar()
             updateOnBackPressedCallbackEnabled()
         } else {
             areDatesLinked = prefHandler.getBoolean(PrefKey.DATES_ARE_LINKED, false)
@@ -1026,8 +1041,8 @@ open class ExpenseEdit :
         shouldShowCreateTemplate = transaction.originTemplate == null
         if (!isTemplate) {
             createNew = newInstance && prefHandler.getBoolean(saveAndNewPrefKey, false)
-            configureFloatingActionButton()
         }
+        configureSaveBar()
         viewModel.updateTags(transaction.tags, false)
         invalidateOptionsMenu()
     }
@@ -1039,7 +1054,58 @@ open class ExpenseEdit :
             PrefKey.EXPENSE_EDIT_SAVE_AND_NEW
         }
 
+    private fun selectTransactionType(checkedId: Int) {
+        val spinner = rootBinding.toolbar.OperationType
+        when (checkedId) {
+            R.id.typeTransfer -> if (operationType != TYPE_TRANSFER) {
+                // Use the existing spinner path for account checks and transfer state.
+                spinner.setSelection(1)
+                updateTypeButtons()
+            }
+            R.id.typeIncome, R.id.typeExpense -> {
+                val income = checkedId == R.id.typeIncome
+                if (operationType == TYPE_TRANSACTION) {
+                    amountInput.type = income
+                    updateTypeButtons()
+                } else {
+                    pendingIncomeSelection = if (income) 1 else 0
+                    spinner.setSelection(0)
+                    updateTypeButtons()
+                }
+            }
+        }
+    }
+
+    private fun updateTypeButtons() {
+        updatingTypeButtons = true
+        val group = rootBinding.transactionTypes
+        group.visibility = if (withTypeSpinner && !isSplitPartOrTemplate) View.VISIBLE else View.GONE
+        when (operationType) {
+            TYPE_TRANSFER -> group.check(R.id.typeTransfer)
+            TYPE_TRANSACTION -> group.check(if (amountInput.type) R.id.typeIncome else R.id.typeExpense)
+            else -> group.clearChecked()
+        }
+        updatingTypeButtons = false
+    }
+
+    private fun configureSaveBar() {
+        rootBinding.fab.isEnabled = true
+        rootBinding.saveAndNew.isEnabled = true
+        val saveAndNew = createNew && delegate.createNewOverride
+        rootBinding.fab.setText(if (saveAndNew) R.string.menu_save_and_new else R.string.menu_save)
+        rootBinding.fab.contentDescription = getString(
+            if (saveAndNew) R.string.menu_save_and_new_content_description else R.string.menu_save_help_text
+        )
+        rootBinding.saveAndNew.setText(if (saveAndNew) R.string.menu_save else R.string.menu_save_and_new)
+        rootBinding.saveAndNew.visibility = if (isTemplate) View.GONE else View.VISIBLE
+    }
+
     private fun setTitle() {
+        if (pendingIncomeSelection >= 0 && operationType == TYPE_TRANSACTION) {
+            amountInput.type = pendingIncomeSelection == 1
+            pendingIncomeSelection = -1
+        }
+        updateTypeButtons()
         if (withTypeSpinner) {
             supportActionBar!!.setDisplayShowTitleEnabled(false)
         } else {
@@ -1099,6 +1165,7 @@ open class ExpenseEdit :
 
     override fun onTypeChanged(isChecked: Boolean) {
         super.onTypeChanged(isChecked)
+        if (::rootBinding.isInitialized && ::delegate.isInitialized) updateTypeButtons()
         if (shouldLoadMethods) {
             loadMethods(currentAccount)
         }
@@ -1265,7 +1332,7 @@ open class ExpenseEdit :
             R.id.SAVE_AND_NEW_COMMAND -> {
                 createNew = !createNew
                 prefHandler.putBoolean(saveAndNewPrefKey, createNew)
-                configureFloatingActionButton()
+                configureSaveBar()
                 invalidateOptionsMenu()
                 return true
             }
@@ -1767,23 +1834,6 @@ open class ExpenseEdit :
             delegate.setCreateTemplate(createTemplate)
         }
     }
-
-    override val fabIcon: Int
-        get() = if (createNew &&
-            delegate.createNewOverride
-        ) {
-            R.drawable.ic_action_save_new
-        } else {
-            super.fabIcon
-        }
-    override val fabDescription: Int
-        get() = if (createNew &&
-            delegate.createNewOverride
-        ) {
-            R.string.menu_save_and_new_content_description
-        } else {
-            super.fabDescription
-        }
 
     fun showPlanMonthFragment(originTemplate: TemplateEditData, color: Int) {
         PlanMonthFragment.newInstance(

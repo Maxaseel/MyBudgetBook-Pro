@@ -1,0 +1,36 @@
+<resources>
+    <string name="dashboard_home">الرئيسية</string>
+    <string name="dashboard_overview">نظرة عامة</string>
+    <string name="dashboard_statistics">الإحصائيات</string>
+    <string name="dashboard_diagram">الرسوم البيانية</string>
+    <string name="dashboard_calendar">التقويم</string>
+    <string name="dashboard_savings">أهداف الادخار</string>
+    <string name="dashboard_management">الإدارة</string>
+    <string name="dashboard_utilities">وظائف مفيدة</string>
+    <string name="dashboard_accounts">كل الحسابات</string>
+    <string name="dashboard_cash_flow">التدفق النقدي</string>
+    <string name="dashboard_current_balance">الرصيد الحالي</string>
+    <string name="dashboard_cash_flow_chart">مخطط التدفق النقدي</string>
+    <string name="dashboard_development">تطوّر التدفق النقدي</string>
+    <string name="dashboard_last_seven_days">التدفق النقدي في آخر ٧ أيام</string>
+    <string name="dashboard_average">المتوسطات</string>
+    <string name="dashboard_activity_count">قيود الدخل: %1$d، قيود المصروف: %2$d</string>
+    <string name="dashboard_empty">لا توجد بيانات متاحة</string>
+    <string name="dashboard_configure">تخصيص الرئيسية</string>
+    <string name="dashboard_previous_month">الشهر السابق</string>
+    <string name="dashboard_next_month">الشهر التالي</string>
+    <string name="dashboard_today">اليوم</string>
+    <string name="dashboard_view_options">خيارات العرض</string>
+    <string name="dashboard_hide_amounts">إخفاء المبالغ</string>
+    <string name="dashboard_show_amounts">إظهار المبالغ</string>
+    <string name="dashboard_budget_management">إدارة الميزانيات</string>
+    <string name="dashboard_category_management">إدارة التصنيفات</string>
+    <string name="dashboard_csv_import">استيراد CSV</string>
+    <string name="dashboard_calculator">الآلة الحاسبة</string>
+    <string name="dashboard_previous_year">السنة السابقة</string>
+    <string name="dashboard_next_year">السنة التالية</string>
+    <string name="dashboard_top_expenses">أعلى ٥ مصروفات حسب التصنيف</string>
+    <string name="dashboard_recent">معاملات آخر ٧ أيام</string>
+    <string name="dashboard_move_up">نقل لأعلى</string>
+    <string name="dashboard_move_down">نقل لأسفل</string>
+</resources>

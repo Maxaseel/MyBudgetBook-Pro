@@ -7,6 +7,7 @@ import androidx.annotation.OpenForTesting
 import androidx.annotation.StringRes
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -18,6 +19,7 @@ import app.cash.copper.flow.observeQuery
 import arrow.core.Tuple4
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,14 +85,22 @@ import com.maxaseel.mybudgetpro.preference.isWebUiActive
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.GROUPING_AGGREGATE
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.HOME_AGGREGATE_ID
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.SORT_BY_AGGREGATE
+import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.uriBuilderForTransactionList
 import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
+import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
+import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT_HOME_EQUIVALENT
+import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COLOR
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
+import com.maxaseel.mybudgetpro.provider.KEY_CR_STATUS
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
 import com.maxaseel.mybudgetpro.provider.KEY_DISPLAY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_DYNAMIC
 import com.maxaseel.mybudgetpro.provider.KEY_LABEL
 import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
+import com.maxaseel.mybudgetpro.provider.KEY_PATH
+import com.maxaseel.mybudgetpro.provider.KEY_PAYEE_NAME
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.provider.KEY_TRANSFER_PEER
 import com.maxaseel.mybudgetpro.provider.KEY_UUID
@@ -105,7 +115,9 @@ import com.maxaseel.mybudgetpro.provider.mapToListCatching
 import com.maxaseel.mybudgetpro.provider.triggerAccountListRefresh
 import com.maxaseel.mybudgetpro.retrofit.ExchangeRateSource
 import com.maxaseel.mybudgetpro.util.enumValueOrDefault
+import com.maxaseel.mybudgetpro.util.epoch2LocalDate
 import com.maxaseel.mybudgetpro.util.toEpoch
+import com.maxaseel.mybudgetpro.util.toStartOfDayEpoch
 import com.maxaseel.mybudgetpro.viewmodel.data.AggregateAccount
 import com.maxaseel.mybudgetpro.viewmodel.data.CategoryRef
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
@@ -599,13 +611,88 @@ open class MyExpensesV2ViewModel(
             if (preference == StartScreen.LastVisited) {
                 prefHandler.enumValueOrDefault(
                     PrefKey.UI_SCREEN_LAST_VISITED,
-                    StartScreen.Transactions
+                    StartScreen.Home
                 )
             } else {
                 preference
             }
         }
     }
+
+    private val dashboardCardsKey = stringSetPreferencesKey("dashboard_visible_cards")
+    private val dashboardOrderKey = stringPreferencesKey("dashboard_card_order")
+    private val defaultDashboardOrder = listOf(
+        "CashFlow", "TopExpenses", "Development", "Average", "Recent", "Week"
+    )
+
+    val dashboardCards by lazy {
+        dataStore.data.map { it[dashboardCardsKey] ?: defaultDashboardOrder.toSet() }
+    }
+    val dashboardCardOrder by lazy {
+        dataStore.data.map { prefs -> dashboardOrder(prefs[dashboardOrderKey]) }
+    }
+
+    private fun dashboardOrder(value: String?) =
+        (value.orEmpty().split(",").filter { it in defaultDashboardOrder } +
+            defaultDashboardOrder).distinct()
+
+    fun moveDashboardCard(name: String, offset: Int) {
+        viewModelScope.launch {
+            dataStore.edit { prefs ->
+                val order = dashboardOrder(prefs[dashboardOrderKey]).toMutableList()
+                val from = order.indexOf(name)
+                val to = from + offset
+                if (from >= 0 && to in order.indices) {
+                    order.removeAt(from)
+                    order.add(to, name)
+                    prefs[dashboardOrderKey] = order.joinToString(",")
+                }
+            }
+        }
+    }
+
+    fun setDashboardCardVisible(name: String, visible: Boolean) {
+        viewModelScope.launch {
+            dataStore.edit { prefs ->
+                val current = prefs[dashboardCardsKey]
+                    ?: defaultDashboardOrder.toSet()
+                prefs[dashboardCardsKey] = if (visible) current + name else current - name
+            }
+        }
+    }
+
+    val dashboardCurrency: CurrencyUnit
+        get() = currencyContext.homeCurrencyUnit
+
+    fun dashboardEntries(accountId: Long?, first: LocalDate, endExclusive: LocalDate) =
+        contentResolver.observeQuery(
+            uriBuilderForTransactionList(accountId = accountId ?: HOME_AGGREGATE_ID).build(),
+            projection = arrayOf(
+                KEY_DATE,
+                if (accountId == null) KEY_AMOUNT_HOME_EQUIVALENT else KEY_AMOUNT,
+                KEY_PATH,
+                KEY_PAYEE_NAME,
+                KEY_COMMENT,
+                KEY_PARENTID,
+                KEY_CATID
+            ),
+            selection = "$KEY_TRANSFER_PEER IS NULL AND " +
+                "$KEY_CR_STATUS != ? AND $KEY_DATE >= ? AND $KEY_DATE < ?",
+            selectionArgs = arrayOf(
+                "VOID",
+                first.toStartOfDayEpoch().toString(),
+                endExclusive.toStartOfDayEpoch().toString()
+            )
+        ).mapToList { cursor ->
+            DashboardEntry(
+                date = epoch2LocalDate(cursor.getLong(0)),
+                amount = cursor.getLong(1),
+                category = cursor.getString(2),
+                title = cursor.getString(3) ?: cursor.getString(4),
+                isPart = !cursor.isNull(5),
+                isSplit = !cursor.isNull(6) && cursor.getLong(6) == SPLIT_CATID
+            )
+        }
 
     val startFilter by lazy {
         prefHandler.getString(PrefKey.UI_SCREEN_LAST_ACCOUNT_GROUP_FILTER)

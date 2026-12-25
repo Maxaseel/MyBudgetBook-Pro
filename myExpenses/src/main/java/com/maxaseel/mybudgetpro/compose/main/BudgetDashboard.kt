@@ -1,0 +1,709 @@
+package com.maxaseel.mybudgetpro.compose.main
+
+import android.content.Intent
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.ManageSearch
+import androidx.compose.material.icons.filled.Payment
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.DrawerValue
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.activity.CalculatorInput
+import com.maxaseel.mybudgetpro.activity.CsvImportActivity
+import com.maxaseel.mybudgetpro.activity.ManageBudgets
+import com.maxaseel.mybudgetpro.activity.ManageCategories
+import com.maxaseel.mybudgetpro.activity.ManageMethods
+import com.maxaseel.mybudgetpro.compose.LocalColors
+import com.maxaseel.mybudgetpro.compose.transactions.Action
+import com.maxaseel.mybudgetpro.dialog.MenuItem
+import com.maxaseel.mybudgetpro.injector
+import com.maxaseel.mybudgetpro.util.convAmount
+import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
+import com.maxaseel.mybudgetpro.viewmodel.DashboardTotals
+import com.maxaseel.mybudgetpro.viewmodel.MyExpensesV2ViewModel
+import com.maxaseel.mybudgetpro.viewmodel.dashboardTotals
+import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+private enum class DashboardTab(@param:StringRes val label: Int, val icon: ImageVector) {
+    Home(R.string.dashboard_home, Icons.Default.Home),
+    Transactions(R.string.import_select_transactions, Icons.Default.Receipt),
+    Overview(R.string.dashboard_overview, Icons.Default.BarChart),
+    Statistics(R.string.dashboard_statistics, Icons.Default.ShowChart),
+    Diagram(R.string.dashboard_diagram, Icons.Default.PieChart),
+    Calendar(R.string.dashboard_calendar, Icons.Default.CalendarMonth),
+    Budgets(R.string.menu_budget, Icons.Default.BarChart),
+    Savings(R.string.dashboard_savings, Icons.Default.Savings)
+}
+
+private enum class DashboardCard(@param:StringRes val label: Int) {
+    CashFlow(R.string.dashboard_cash_flow_chart),
+    TopExpenses(R.string.dashboard_top_expenses),
+    Development(R.string.dashboard_development),
+    Average(R.string.dashboard_average),
+    Recent(R.string.dashboard_recent),
+    Week(R.string.dashboard_last_seven_days)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BudgetDashboard(
+    viewModel: MyExpensesV2ViewModel,
+    accounts: List<FullAccount>,
+    onAppEvent: AppEventHandler,
+    onAccounts: () -> Unit,
+    onTransactions: (Long?, Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    val locale = context.resources.configuration.locales[0].let {
+        if (it.language == "ar" || it.language == "en") it else Locale.US
+    }
+    val formatter = context.injector.currencyFormatter()
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    var tab by rememberSaveable { mutableStateOf(DashboardTab.Home) }
+    var monthKey by rememberSaveable { mutableStateOf(LocalDate.now().withDayOfMonth(1).toString()) }
+    var accountId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showAccountPicker by rememberSaveable { mutableStateOf(false) }
+    var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
+    var showCardPicker by rememberSaveable { mutableStateOf(false) }
+    var showViewOptions by rememberSaveable { mutableStateOf(false) }
+    var showActions by rememberSaveable { mutableStateOf(false) }
+    var amountsVisible by rememberSaveable { mutableStateOf(true) }
+    val account = accounts.firstOrNull { it.id == accountId }
+    val visibleAccounts = accounts.filter { it.isVisible && !it.isPortfolioAsset }
+    val month = LocalDate.parse(monthKey)
+    val last = minOf(month.plusMonths(1).minusDays(1), LocalDate.now())
+    val weekStart = last.minusDays(6)
+    val currency = account?.currencyUnit ?: viewModel.dashboardCurrency
+    val accountTitle = account?.label ?: stringResource(R.string.dashboard_accounts)
+    val enabledCardNames by viewModel.dashboardCards.collectAsStateWithLifecycle(
+        initialValue = DashboardCard.entries.map { it.name }.toSet()
+    )
+    val activeCardOrder by viewModel.dashboardCardOrder.collectAsStateWithLifecycle(
+        initialValue = DashboardCard.entries.map { it.name }
+    )
+    val orderedCards = activeCardOrder.mapNotNull { name -> DashboardCard.entries.find { it.name == name } }
+    val flow = remember(viewModel, account?.id, month, weekStart) {
+        viewModel.dashboardEntries(account?.id, minOf(month, weekStart), month.plusMonths(1))
+    }
+    val entries = key(flow) {
+        flow.collectAsStateWithLifecycle(initialValue = emptyList()).value
+    }
+    val transactions = remember(entries) { entries.filterNot { it.isPart } }
+    val inMonth = remember(transactions, month) { transactions.filter { it.date >= month } }
+    val topExpenses = remember(entries, month) {
+        entries.asSequence()
+            .filter { it.date >= month && it.amount < 0 && !it.isSplit }
+            .groupBy { it.category }
+            .mapValues { (_, rows) -> rows.sumOf { it.amount } }
+            .toList()
+            .sortedBy { (_, amount) -> amount }
+            .take(5)
+    }
+    val totals = remember(inMonth) { inMonth.dashboardTotals() }
+    val currentBalance = account?.effectiveBalance ?: visibleAccounts
+        .filterNot { it.excludeFromTotals }
+        .sumOf { it.equivalentEffectiveBalance }
+
+    fun format(amount: Long) = if (amountsVisible) formatter.convAmount(amount, currency) else "•••"
+    fun command(item: MenuItem) {
+        if (item == MenuItem.Budget || item == MenuItem.History || item == MenuItem.Distribution) {
+            viewModel.selectAccount(account?.id ?: 0L)
+        }
+        onAppEvent(AppEvent.MenuItemClicked(item.id))
+    }
+    fun closeDrawerAnd(action: () -> Unit) {
+        scope.launch {
+            drawer.close()
+            action()
+        }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+                    DrawerSection(R.string.dashboard_management)
+                    DashboardDrawerItem(R.string.accounts, Icons.Default.AccountBalance) { closeDrawerAnd(onAccounts) }
+                    DashboardDrawerItem(R.string.dashboard_category_management, Icons.Default.Category) {
+                        closeDrawerAnd { context.startActivity(Intent(context, ManageCategories::class.java)) }
+                    }
+                    DashboardDrawerItem(R.string.pref_manage_methods_title, Icons.Default.Payment) {
+                        closeDrawerAnd { context.startActivity(Intent(context, ManageMethods::class.java)) }
+                    }
+                    DashboardDrawerItem(R.string.menu_manage_plans, Icons.Default.Sync) {
+                        closeDrawerAnd { command(MenuItem.Templates) }
+                    }
+                    DashboardDrawerItem(R.string.dashboard_budget_management, Icons.Default.BarChart) {
+                        closeDrawerAnd { context.startActivity(Intent(context, ManageBudgets::class.java)) }
+                    }
+                    DashboardDrawerItem(R.string.pref_manage_parties_title, Icons.Default.Receipt) {
+                        closeDrawerAnd { command(MenuItem.Parties) }
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    DrawerSection(R.string.dashboard_utilities)
+                    DashboardDrawerItem(R.string.menu_search, Icons.Default.ManageSearch) {
+                        closeDrawerAnd { onTransactions(account?.id, true) }
+                    }
+                    DashboardDrawerItem(R.string.dashboard_calculator, Icons.Default.Calculate) {
+                        closeDrawerAnd { context.startActivity(Intent(context, CalculatorInput::class.java)) }
+                    }
+                    DashboardDrawerItem(R.string.menu_backup, Icons.Default.Save) { closeDrawerAnd { command(MenuItem.Backup) } }
+                    DashboardDrawerItem(R.string.pref_restore_title, Icons.Default.Restore) {
+                        closeDrawerAnd { command(MenuItem.Restore) }
+                    }
+                    DashboardDrawerItem(R.string.dashboard_csv_import, Icons.Default.Receipt) {
+                        closeDrawerAnd { context.startActivity(Intent(context, CsvImportActivity::class.java)) }
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    DashboardDrawerItem(R.string.settings_label, Icons.Default.Settings) {
+                        closeDrawerAnd { command(MenuItem.Settings) }
+                    }
+                    DashboardDrawerItem(R.string.menu_help, Icons.Default.HelpOutline) {
+                        closeDrawerAnd { command(MenuItem.Help) }
+                    }
+                }
+            }
+        }
+    ) {
+        Scaffold(
+            topBar = {
+                Column {
+                    TopAppBar(
+                        title = { Text(stringResource(tab.label)) },
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawer.open() } }) {
+                                Icon(Icons.Default.Menu, stringResource(R.string.drawer_open))
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = { showViewOptions = true }) {
+                                Icon(Icons.Default.Visibility, stringResource(R.string.dashboard_view_options))
+                            }
+                            IconButton(onClick = { showCardPicker = true }) {
+                                Icon(Icons.Default.Settings, stringResource(R.string.dashboard_configure))
+                            }
+                        }
+                    )
+                    SecondaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 0.dp) {
+                        DashboardTab.entries.forEach { item ->
+                            Tab(
+                                selected = item == tab,
+                                text = { Text(stringResource(item.label), maxLines = 1) },
+                                icon = { Icon(item.icon, null) },
+                                onClick = {
+                                    when (item) {
+                                        DashboardTab.Transactions -> onTransactions(account?.id, false)
+                                        DashboardTab.Budgets -> command(MenuItem.Budget)
+                                        else -> tab = item
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                stringResource(R.string.dashboard_previous_month)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { showPeriodPicker = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(month.format(DateTimeFormatter.ofPattern("LLLL", locale)))
+                        }
+                        OutlinedButton(onClick = { showPeriodPicker = true }) {
+                            Text(month.format(DateTimeFormatter.ofPattern("uuuu", locale)))
+                        }
+                        IconButton(onClick = { onTransactions(account?.id, true) }) {
+                            Icon(Icons.Default.FilterList, stringResource(R.string.menu_search))
+                        }
+                        IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                stringResource(R.string.dashboard_next_month)
+                            )
+                        }
+                    }
+                    HorizontalDivider()
+                }
+            },
+            bottomBar = {
+                Surface(tonalElevation = 3.dp) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BalanceLabel(
+                                Modifier.weight(1f),
+                                format(totals.balance),
+                                R.string.dashboard_cash_flow
+                            )
+                            FilledTonalIconButton(onClick = { showActions = true }) {
+                                Icon(Icons.Default.Add, stringResource(R.string.menu_create_transaction))
+                            }
+                            BalanceLabel(
+                                Modifier.weight(1f),
+                                format(currentBalance),
+                                R.string.dashboard_current_balance
+                            )
+                        }
+                        TextButton(onClick = { showAccountPicker = true }) { Text(accountTitle) }
+                    }
+                }
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (tab) {
+                    DashboardTab.Home -> {
+                        orderedCards.filter { it.name in enabledCardNames }.forEach { card ->
+                            DashboardPanel(card.label) {
+                                when (card) {
+                                    DashboardCard.CashFlow -> CashFlowPie(totals)
+                                    DashboardCard.Development -> DailyChart(month, month.lengthOfMonth(), inMonth)
+                                    DashboardCard.Average -> IncomeSummary(totals, ::format, average = true)
+                                    DashboardCard.TopExpenses -> {
+                                        if (topExpenses.isEmpty()) Text(stringResource(R.string.dashboard_empty))
+                                        topExpenses.forEach { (category, amount) ->
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(category ?: stringResource(R.string.unmapped), Modifier.weight(1f))
+                                                Text(format(amount), color = LocalColors.current.expense)
+                                            }
+                                        }
+                                    }
+                                    DashboardCard.Recent -> {
+                                        val recent = transactions.filter { it.date in weekStart..last }
+                                            .sortedByDescending { it.date }.take(7)
+                                        if (recent.isEmpty()) Text(stringResource(R.string.dashboard_empty))
+                                        recent.forEach { item ->
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(
+                                                    item.title ?: item.category ?: stringResource(R.string.unmapped),
+                                                    Modifier.weight(1f)
+                                                )
+                                                Text(format(item.amount))
+                                            }
+                                        }
+                                    }
+                                    DashboardCard.Week -> DailyChart(weekStart, 7, transactions)
+                                }
+                            }
+                        }
+                        Button(onClick = { showCardPicker = true }) {
+                            Text(stringResource(R.string.dashboard_configure))
+                        }
+                    }
+
+                    DashboardTab.Overview -> DashboardPanel(R.string.dashboard_overview) {
+                        IncomeSummary(totals, ::format)
+                        DailyChart(month, month.lengthOfMonth(), inMonth)
+                        TextButton(onClick = { command(MenuItem.History) }) {
+                            Text(stringResource(R.string.menu_history))
+                        }
+                    }
+
+                    DashboardTab.Statistics -> DashboardPanel(R.string.dashboard_statistics) {
+                        IncomeSummary(totals, ::format)
+                        TextButton(onClick = { command(MenuItem.Distribution) }) {
+                            Text(stringResource(R.string.menu_distribution))
+                        }
+                    }
+
+                    DashboardTab.Diagram -> DashboardPanel(R.string.dashboard_diagram) {
+                        CashFlowPie(totals)
+                        DailyChart(month, month.lengthOfMonth(), inMonth)
+                    }
+
+                    DashboardTab.Calendar -> DashboardPanel(R.string.dashboard_calendar) {
+                        CalendarTotals(month, inMonth, locale, ::format)
+                    }
+
+                    DashboardTab.Savings -> DashboardPanel(R.string.dashboard_savings) {
+                        val goals = visibleAccounts.filter { (it.criterion ?: 0L) > 0L }
+                        if (goals.isEmpty()) Text(stringResource(R.string.dashboard_empty))
+                        goals.forEach { goal ->
+                            Text(goal.label, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (amountsVisible) {
+                                    formatter.convAmount(goal.effectiveBalance, goal.currencyUnit) + " / " +
+                                        formatter.convAmount(goal.criterion ?: 0L, goal.currencyUnit)
+                                } else "•••"
+                            )
+                            LinearProgressIndicator(
+                                progress = { (goal.effectiveBalance.toDouble() / (goal.criterion ?: 1L))
+                                    .toFloat().coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        TextButton(onClick = onAccounts) { Text(stringResource(R.string.accounts)) }
+                    }
+
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    if (showAccountPicker) {
+        AlertDialog(
+            onDismissRequest = { showAccountPicker = false },
+            title = { Text(stringResource(R.string.accounts)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TextButton(onClick = { accountId = null; showAccountPicker = false }) {
+                        Text(stringResource(R.string.dashboard_accounts))
+                    }
+                    visibleAccounts.forEach { item ->
+                        TextButton(onClick = { accountId = item.id; showAccountPicker = false }) {
+                            Text(item.label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAccountPicker = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+    if (showPeriodPicker) {
+        PeriodPicker(month, locale, onDismiss = { showPeriodPicker = false }) {
+            monthKey = it.toString()
+            showPeriodPicker = false
+        }
+    }
+    if (showActions) {
+        AlertDialog(
+            onDismissRequest = { showActions = false },
+            title = { Text(stringResource(R.string.menu_create_transaction)) },
+            text = {
+                Column {
+                    Action.STANDARD_ACTIONS.forEach { action ->
+                        TextButton(onClick = {
+                            showActions = false
+                            viewModel.selectAccount(account?.id ?: 0L)
+                            onAppEvent(AppEvent.CreateTransaction(action, visibleAccounts.size > 1))
+                        }) { Text(stringResource(action.label)) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showActions = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+    if (showCardPicker) {
+        AlertDialog(
+            onDismissRequest = { showCardPicker = false },
+            title = { Text(stringResource(R.string.dashboard_configure)) },
+            text = {
+                Column {
+                    orderedCards.forEachIndexed { index, card ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = card.name in enabledCardNames,
+                                onCheckedChange = { viewModel.setDashboardCardVisible(card.name, it) }
+                            )
+                            Text(stringResource(card.label), Modifier.weight(1f))
+                            IconButton(
+                                onClick = { viewModel.moveDashboardCard(card.name, -1) },
+                                enabled = index > 0
+                            ) { Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.dashboard_move_up)) }
+                            IconButton(
+                                onClick = { viewModel.moveDashboardCard(card.name, 1) },
+                                enabled = index < orderedCards.lastIndex
+                            ) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.dashboard_move_down)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCardPicker = false }) { Text(stringResource(android.R.string.ok)) }
+            }
+        )
+    }
+    if (showViewOptions) {
+        AlertDialog(
+            onDismissRequest = { showViewOptions = false },
+            title = { Text(stringResource(R.string.dashboard_view_options)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    amountsVisible = !amountsVisible
+                    showViewOptions = false
+                }) {
+                    Text(stringResource(
+                        if (amountsVisible) R.string.dashboard_hide_amounts else R.string.dashboard_show_amounts
+                    ))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DrawerSection(@StringRes label: Int) {
+    Text(
+        stringResource(label),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        style = MaterialTheme.typography.titleSmall
+    )
+}
+
+@Composable
+private fun DashboardDrawerItem(
+    @StringRes label: Int,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    NavigationDrawerItem(
+        label = { Text(stringResource(label)) },
+        icon = { Icon(icon, null) },
+        selected = false,
+        onClick = onClick
+    )
+}
+
+@Composable
+private fun BalanceLabel(modifier: Modifier, value: String, @StringRes label: Int) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun DashboardPanel(@StringRes title: Int, content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun CashFlowPie(totals: DashboardTotals) {
+    val combined = totals.income.toDouble() - totals.expenses
+    val income = LocalColors.current.income
+    val expense = LocalColors.current.expense
+    if (combined == 0.0) {
+        Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.dashboard_empty))
+        }
+    } else {
+        Canvas(Modifier.fillMaxWidth().height(148.dp)) {
+            val diameter = size.minDimension
+            val origin = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+            val angle = (totals.income / combined * 360).toFloat()
+            val bounds = androidx.compose.ui.geometry.Size(diameter, diameter)
+            drawArc(income, -90f, angle, true, origin, bounds)
+            drawArc(expense, -90f + angle, 360f - angle, true, origin, bounds)
+        }
+    }
+}
+
+@Composable
+private fun DailyChart(first: LocalDate, days: Int, entries: List<DashboardEntry>) {
+    val byDate = remember(first, days, entries) {
+        val sums = entries.groupBy { it.date }.mapValues { (_, values) -> values.sumOf { it.amount } }
+        List(days) { sums[first.plusDays(it.toLong())]?.toDouble() ?: 0.0 }
+    }
+    val plotColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val min = minOf(byDate.minOrNull() ?: 0.0, 0.0)
+    val max = maxOf(byDate.maxOrNull() ?: 0.0, 0.0)
+    Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+        val range = max - min
+        fun height(value: Double) = if (range == 0.0) size.height / 2 else {
+            (size.height * (1 - (value - min) / range)).toFloat()
+        }
+        val step = size.width / (byDate.size - 1).coerceAtLeast(1)
+        repeat(5) { i ->
+            val y = i * size.height / 4
+            drawLine(gridColor, Offset(0f, y), Offset(size.width, y))
+        }
+        byDate.zipWithNext().forEachIndexed { index, pair ->
+            drawLine(
+                color = plotColor,
+                start = Offset(index * step, height(pair.first)),
+                end = Offset((index + 1) * step, height(pair.second)),
+                strokeWidth = 2.dp.toPx()
+            )
+        }
+    }
+}
+
+@Composable
+private fun IncomeSummary(
+    totals: DashboardTotals,
+    format: (Long) -> String,
+    average: Boolean = false
+) {
+    val income = if (average) totals.income / totals.incomeCount.coerceAtLeast(1) else totals.income
+    val expenses = if (average) totals.expenses / totals.expenseCount.coerceAtLeast(1) else totals.expenses
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(format(income), color = LocalColors.current.income)
+            Text(stringResource(R.string.income))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(format(expenses), color = LocalColors.current.expense)
+            Text(stringResource(R.string.expense))
+        }
+    }
+    Text(stringResource(R.string.dashboard_activity_count, totals.incomeCount, totals.expenseCount))
+}
+
+@Composable
+private fun CalendarTotals(
+    month: LocalDate,
+    entries: List<DashboardEntry>,
+    locale: Locale,
+    format: (Long) -> String
+) {
+    val days = remember(entries) { entries.groupBy { it.date } }
+    val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM", locale) }
+    repeat(month.lengthOfMonth()) { offset ->
+        val date = month.plusDays(offset.toLong())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(date.format(dateFormatter))
+            Text(format(days[date].orEmpty().dashboardTotals().balance))
+        }
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun PeriodPicker(
+    month: LocalDate,
+    locale: Locale,
+    onDismiss: () -> Unit,
+    onSelected: (LocalDate) -> Unit
+) {
+    var year by remember(month) { mutableStateOf(month.year) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { year-- }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.dashboard_previous_year))
+                }
+                Text(year.toString())
+                IconButton(onClick = { year++ }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.dashboard_next_year))
+                }
+            }
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                repeat(12) { index ->
+                    val date = LocalDate.of(year, index + 1, 1)
+                    TextButton(onClick = { onSelected(date) }) {
+                        Text(date.format(DateTimeFormatter.ofPattern("LLLL", locale)))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSelected(LocalDate.now().withDayOfMonth(1)) }) {
+                Text(stringResource(R.string.dashboard_today))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        }
+    )
+}
