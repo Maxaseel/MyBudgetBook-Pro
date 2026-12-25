@@ -21,7 +21,6 @@ import com.maxaseel.mybudgetpro.compose.TestTags
 import com.maxaseel.mybudgetpro.compose.transactions.Action.Expense
 import com.maxaseel.mybudgetpro.contract.TransactionsContract.Transactions
 import com.maxaseel.mybudgetpro.db2.deleteAccount
-import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.preference.EnumPreferenceAccessor
 import com.maxaseel.mybudgetpro.testutils.BaseMyExpensesTest
@@ -114,9 +113,9 @@ class FloatingActionButtonTest : BaseMyExpensesTest() {
 
     @Test
     fun extendedMenuSplitActionOpensForm() {
+        unlock()
         expandMenu()
         composeTestRule.onNodeWithText(getString(R.string.split_transaction)).performClick()
-        handleContribDialog(ContribFeature.SPLIT_TRANSACTION)
         intended(
             allOf(
                 hasComponent(ExpenseEdit::class.java.name),

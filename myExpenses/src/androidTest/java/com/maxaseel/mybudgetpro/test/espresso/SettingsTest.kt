@@ -35,7 +35,6 @@ import com.maxaseel.mybudgetpro.activity.PreferenceActivity
 import com.maxaseel.mybudgetpro.activity.QifImport
 import com.maxaseel.mybudgetpro.activity.RoadmapVoteActivity
 import com.maxaseel.mybudgetpro.model.CommodityType
-import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.testutils.BaseUiTest
 import com.maxaseel.mybudgetpro.testutils.TestShard5
 import com.maxaseel.mybudgetpro.testutils.childAtPosition
@@ -97,8 +96,8 @@ class SettingsTest : BaseUiTest<PreferenceActivity>() {
 
     @Test
     fun importCsv() {
+        unlock()
         navigateTo(withText(ioTitle), withText(getString(R.string.pref_import_title, "CSV")))
-        handleContribDialog(ContribFeature.CSV_IMPORT)
         intended(CsvImportActivity::class)
     }
 

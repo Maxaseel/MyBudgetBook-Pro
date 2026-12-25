@@ -82,7 +82,6 @@ import com.maxaseel.mybudgetpro.db2.loadTemplate
 import com.maxaseel.mybudgetpro.db2.loadTransaction
 import com.maxaseel.mybudgetpro.db2.saveCategory
 import com.maxaseel.mybudgetpro.model.AccountType
-import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.model.CurrencyContext
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.model.Money
@@ -104,7 +103,6 @@ import com.maxaseel.mybudgetpro.provider.TransactionProvider.TEMPLATES_URI
 import com.maxaseel.mybudgetpro.test.R as RT
 import com.maxaseel.mybudgetpro.ui.AmountEditText
 import com.maxaseel.mybudgetpro.util.ICurrencyFormatter
-import com.maxaseel.mybudgetpro.util.distrib.DistributionHelper
 import com.maxaseel.mybudgetpro.util.toEpoch
 import com.maxaseel.mybudgetpro.viewmodel.data.compileDescription
 import org.totschnig.shared_test.CursorSubject.Companion.useAndAssert
@@ -328,24 +326,6 @@ abstract class BaseUiTest<A : ProtectedFragmentActivity> {
             }
             return activity[0]
         }
-
-    protected fun handleContribDialog(contribFeature: ContribFeature?) {
-        if (!app.appComponent.licenceHandler().hasAccessTo(contribFeature!!)) {
-            if (DistributionHelper.isPlay) {
-                try {
-                    // without play service a billing setup error dialog is displayed
-                    onView(withText(android.R.string.ok)).perform(click())
-                } catch (_: Exception) {
-                }
-            }
-            onView(
-                ViewMatchers.withSubstring(getString(R.string.dialog_title_contrib_feature))
-            ).check(
-                matches(isDisplayed())
-            )
-            onView(withText(R.string.button_try)).perform(scrollTo(), click())
-        }
-    }
 
     lateinit var testScenario: ActivityScenario<A>
 

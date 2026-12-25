@@ -41,7 +41,6 @@ import com.maxaseel.mybudgetpro.db2.loadTransactions
 import com.maxaseel.mybudgetpro.db2.saveTagsForTransaction
 import com.maxaseel.mybudgetpro.db2.writeTag
 import com.maxaseel.mybudgetpro.model.AccountType
-import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.model.CrStatus
 import com.maxaseel.mybudgetpro.model.generateUuid
 import com.maxaseel.mybudgetpro.model2.Account
@@ -322,12 +321,12 @@ class MyExpensesCabTest : BaseMyExpensesTest() {
         doSplitCommandTest(true)
 
     private fun doSplitCommandTest(excludeFromTotals: Boolean) = runTest {
+        unlock()
         val partCount = 5
         doLaunch(excludeFromTotals, initialOpCount = partCount)
         assertListSize(partCount)
         openCab(SelectionAction.SelectAll)
         clickMenuItemOverflowCompose(SelectionAction.Split)
-        handleContribDialog(ContribFeature.SPLIT_TRANSACTION)
         onView(withText(R.string.menu_split_transaction))
             .perform(click())
         assertListSize(1)

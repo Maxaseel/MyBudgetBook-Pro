@@ -98,7 +98,7 @@ jobs:
           # Preserve names used by help, version history, resource lookup and app metadata.
           "$tools/aapt2" dump resources "$unsigned" |
             awk '$1 == "resource" && $3 ~ /^(array|attr|drawable|id|mipmap|raw|string|xml)\// {print $3 "#no_collapse"}' > "$names"
-          "$tools/aapt2" optimize --collapse-resource-names --deduplicate-entry-values \
+          "$tools/aapt2" optimize -c ar,en,en-rGB --collapse-resource-names --deduplicate-entry-values \
             --shorten-resource-paths --resources-config-path "$names" -o "$optimized" "$unsigned"
           "$tools/zipalign" -f -P 16 -z 4 "$optimized" "$aligned"
           "$tools/zipalign" -c -P 16 4 "$aligned"
@@ -107,7 +107,7 @@ jobs:
           "$apksigner" verify --print-certs "$signed" | head -n 3
           echo "path=$signed" >> "$GITHUB_OUTPUT"
 
-      - name: Verify APK architecture and size
+      - name: Verify APK languages, architecture, and size
         env:
           APK_PATH: ${{ steps.sign.outputs.path }}
           RELEASE_ABI: ${{ matrix.abi }}
@@ -115,6 +115,8 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
+          import shlex
+          import subprocess
           from pathlib import Path
           from zipfile import ZipFile
 
@@ -125,6 +127,18 @@ jobs:
               abis = {name.split("/")[1] for name in native_libraries}
               if abis != {expected_abi} or f"lib/{expected_abi}/libsqlcipher.so" not in native_libraries:
                   raise SystemExit(f"Unexpected native libraries for {expected_abi}: {sorted(abis)}")
+
+          aapt2 = Path(os.environ["ANDROID_HOME"]) / "build-tools/37.0.0/aapt2"
+          badging = subprocess.check_output([aapt2, "dump", "badging", apk], text=True)
+          locales = next((shlex.split(line)[1:] for line in badging.splitlines() if line.startswith("locales:")), [])
+          if "--_--" not in locales or "ar" not in locales:
+              raise SystemExit(f"Expected default English and Arabic resources: {locales}")
+          unsupported = [
+              locale for locale in locales
+              if locale not in {"--_--", "ar", "en"} and not locale.startswith(("ar-", "en-"))
+          ]
+          if unsupported:
+              raise SystemExit(f"Unexpected resource languages: {unsupported}")
 
           size = apk.stat().st_size
           print(f"{expected_abi} APK: {size:,} bytes")
