@@ -8,10 +8,14 @@ import com.maxaseel.mybudgetpro.db2.entities.Transaction
 import com.maxaseel.mybudgetpro.db2.loadTransaction
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.uriBuilderForTransactionList
 import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
+import com.maxaseel.mybudgetpro.provider.KEY_ROWID
+import com.maxaseel.mybudgetpro.provider.KEY_STATUS
+import com.maxaseel.mybudgetpro.provider.STATUS_ARCHIVE
+import com.maxaseel.mybudgetpro.provider.TABLE_TRANSACTIONS
 import com.maxaseel.mybudgetpro.util.epoch2LocalDate
 import java.time.LocalDate
 
-/** Index only parent transactions for one account, independent of the user's current list filter. */
+/** Include archived transactions, but exclude archive summaries and split parts. */
 internal class CsvDuplicateIndex(
     resolver: ContentResolver,
     private val repository: Repository,
@@ -24,7 +28,8 @@ internal class CsvDuplicateIndex(
         val cursor = requireNotNull(resolver.query(
             uriBuilderForTransactionList(accountId).build(),
             Transaction.projection,
-            "$KEY_PARENTID IS NULL",
+            "(($KEY_PARENTID IS NULL AND $KEY_STATUS != $STATUS_ARCHIVE) OR " +
+                "$KEY_PARENTID IN (SELECT $KEY_ROWID FROM $TABLE_TRANSACTIONS WHERE $KEY_STATUS = $STATUS_ARCHIVE))",
             null,
             null
         ))

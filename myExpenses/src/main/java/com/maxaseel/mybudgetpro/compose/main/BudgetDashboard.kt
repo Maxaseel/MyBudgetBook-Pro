@@ -197,6 +197,7 @@ fun BudgetDashboard(
     var showCardPicker by rememberSaveable { mutableStateOf(false) }
     var showViewOptions by rememberSaveable { mutableStateOf(false) }
     var amountsVisible by rememberSaveable { mutableStateOf(true) }
+    var selectedCategory by rememberSaveable { mutableStateOf<DashboardCategorySelection?>(null) }
     val account = accounts.firstOrNull { it.id == accountId }
     val pageAccounts by viewModel.accountList.collectAsStateWithLifecycle()
     val currentPageAccount = pageAccounts.firstOrNull { it.id == selectedAccountId } ?: pageAccounts.firstOrNull()
@@ -298,6 +299,16 @@ fun BudgetDashboard(
             drawer.close()
             action()
         }
+    }
+
+    selectedCategory?.let { selection ->
+        BackHandler { selectedCategory = null }
+        DashboardCategoryTransactions(
+            selection, month, entries, accounts, accountTitle, locale, ::formatCalendar,
+            onClose = { selectedCategory = null },
+            onTransaction = { entry -> onAppEvent(AppEvent.ShowTransactionDetails(entry.detailTransactionId)) }
+        )
+        return
     }
 
     ModalNavigationDrawer(
@@ -709,26 +720,40 @@ fun BudgetDashboard(
                         }
                         categoryGroups.forEach { group ->
                             val categoryKey = group.label?.let { "category:$it" } ?: "unassigned"
+                            val rootTitle = group.label ?: stringResource(R.string.unmapped)
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(horizontal = 12.dp)) {
-                                    StatisticsLine(
-                                        group.label ?: stringResource(R.string.unmapped),
-                                        group.amount,
-                                        ::format,
-                                        Modifier.clickable {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        StatisticsLine(rootTitle, group.amount, ::format,
+                                            Modifier.weight(1f).clickable {
+                                                selectedCategory = DashboardCategorySelection(group.label, rootTitle, true)
+                                            }, heading = true)
+                                        IconButton(onClick = {
                                             collapsedCategories = if (categoryKey in collapsedCategories) {
                                                 collapsedCategories - categoryKey
                                             } else collapsedCategories + categoryKey
-                                        },
-                                        heading = true
-                                    )
+                                        }) {
+                                            Icon(
+                                                if (categoryKey in collapsedCategories) Icons.Default.KeyboardArrowDown
+                                                else Icons.Default.KeyboardArrowUp,
+                                                stringResource(if (categoryKey in collapsedCategories)
+                                                    R.string.dashboard_expand_category else R.string.dashboard_collapse_category)
+                                            )
+                                        }
+                                    }
                                     if (categoryKey !in collapsedCategories) {
                                         HorizontalDivider()
                                         group.children.forEach { child ->
+                                            val childTitle = child.label ?: stringResource(R.string.unmapped)
                                             StatisticsLine(
-                                                child.label ?: stringResource(R.string.unmapped),
+                                                childTitle,
                                                 child.amount,
-                                                ::format
+                                                ::format,
+                                                Modifier.clickable {
+                                                    val title = if (child.path != group.label && group.label != null)
+                                                        "$childTitle (${group.label})" else childTitle
+                                                    selectedCategory = DashboardCategorySelection(child.path, title, false)
+                                                }
                                             )
                                         }
                                     }

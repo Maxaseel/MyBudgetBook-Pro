@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.db2.findAnyOpenByLabel
+import com.maxaseel.mybudgetpro.db2.archive
 import com.maxaseel.mybudgetpro.db2.findCategory
 import com.maxaseel.mybudgetpro.db2.findParty
 import com.maxaseel.mybudgetpro.db2.loadTransaction
@@ -218,6 +219,13 @@ class ImportDataViewModelTest : BaseViewModelTest() {
             assertThat(transaction.crStatus).isEqualTo(CrStatus.RECONCILED)
             assertThat(epoch2LocalDate(transaction.date)).isEqualTo(LocalDate.now())
             assertThat(transaction.referenceNumber).isEqualTo("1")
+            repository.archive(account, LocalDate.now() to LocalDate.now())
+            val repeated = viewModel.insertTransactions(importAccounts, testCurrency, false,
+                skipExisting = true, mappedFields = setOf(R.string.date, R.string.amount,
+                    R.string.payer_or_payee, R.string.reference_number, R.string.notes, R.string.category))
+                .filterNotNull()
+            assertThat(repeated.sumOf { it.successCount }).isEqualTo(0)
+            assertThat(repeated.sumOf { it.skippedCount }).isEqualTo(1)
         }
     }
 
@@ -421,6 +429,13 @@ class ImportDataViewModelTest : BaseViewModelTest() {
                 .filterNotNull()
             assertThat(repeated.sumOf { it.successCount }).isEqualTo(0)
             assertThat(repeated.sumOf { it.skippedCount }).isEqualTo(1)
+            repository.archive(account, LocalDate.now() to LocalDate.now())
+            val archived = viewModel.insertTransactions(importAccounts, testCurrency, false,
+                skipExisting = true, mappedFields = setOf(R.string.date, R.string.amount,
+                    R.string.payer_or_payee, R.string.reference_number, R.string.notes, R.string.category))
+                .filterNotNull()
+            assertThat(archived.sumOf { it.successCount }).isEqualTo(0)
+            assertThat(archived.sumOf { it.skippedCount }).isEqualTo(1)
         }
     }
 }

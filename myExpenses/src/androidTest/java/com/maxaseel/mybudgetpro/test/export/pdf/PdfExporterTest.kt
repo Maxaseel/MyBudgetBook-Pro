@@ -19,6 +19,86 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PdfExporterTest {
     @Test
+    fun hidingAmountColumnAlsoHidesAmountSummaries() {
+        val context = ApplicationProvider.getApplicationContext<MyApplication>()
+        val rows = File.createTempFile("pdf-hidden-amount", ".jsonl", context.cacheDir)
+        val output = File.createTempFile("pdf-hidden-amount", ".pdf", context.cacheDir)
+        try {
+            rows.writeText(JSONObject().put("name", "Alice").put("amount", "123456.78")
+                .put("amountDisplay", "123456.78").put("currency", "USD")
+                .put("part", false).put("summary", true).toString() + "\n")
+            PdfExporter.writePdf(context, lazy { Result.success(DocumentFile.fromFile(output)) },
+                listOf(rows), false, listOf(PdfColumn.NAME)).getOrThrow()
+            ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                PdfRenderer(descriptor).use { pdf ->
+                    pdf.openPage(0).use { page ->
+                        val method = page.javaClass.methods.firstOrNull { it.name == "getTextContents" && it.parameterCount == 0 }
+                        val contents = method?.invoke(page) as? List<*>
+                        if (contents != null) {
+                            val text = contents.joinToString(" ") { item ->
+                                item?.javaClass?.getMethod("getText")?.invoke(item)?.toString().orEmpty()
+                            }
+                            assertThat(text).contains("Alice")
+                            assertThat(text).doesNotContain("123456.78")
+                            assertThat(text).doesNotContain(context.getString(com.maxaseel.mybudgetpro.R.string.export_pdf_page_total))
+                            assertThat(text).doesNotContain(context.getString(com.maxaseel.mybudgetpro.R.string.export_pdf_period_summary))
+                        }
+                    }
+                }
+            }
+        } finally {
+            rows.delete()
+            output.delete()
+        }
+    }
+
+    @Test
+    fun multiPageExportIncludesPageAndPeriodTotalsForEachCurrency() {
+        val context = ApplicationProvider.getApplicationContext<MyApplication>()
+        val rows = File.createTempFile("pdf-totals-test", ".jsonl", context.cacheDir)
+        val output = File.createTempFile("pdf-totals-test", ".pdf", context.cacheDir)
+        fun entry(name: String, currency: String, amount: String, part: Boolean = false, void: Boolean = false) =
+            JSONObject().put("name", name).put("date", "26/12/2026").put("amount", amount)
+                .put("amountDisplay", amount).put("currency", currency).put("part", part)
+                .put("void", void).put("summary", !part && !void).toString()
+        try {
+            val lines = (1..50).map { entry("USD $it", "USD", "-1.00") } +
+                (1..50).map { entry("EUR $it", "EUR", "2.00") } +
+                listOf(entry("Split", "USD", "-3.00"), entry("Part 1", "USD", "-1.00", part = true),
+                    entry("Part 2", "USD", "-2.00", part = true), entry("Void", "USD", "-99.00", void = true))
+            rows.writeText(lines.joinToString("\n", postfix = "\n"))
+            PdfExporter.writePdf(context, lazy { Result.success(DocumentFile.fromFile(output)) },
+                listOf(rows), false, listOf(PdfColumn.NAME, PdfColumn.DATE, PdfColumn.AMOUNT)).getOrThrow()
+            ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                PdfRenderer(descriptor).use { pdf ->
+                    assertThat(pdf.pageCount).isGreaterThan(1)
+                    val pages = (0 until pdf.pageCount).map { index ->
+                        pdf.openPage(index).use { page ->
+                            val method = page.javaClass.methods.firstOrNull { it.name == "getTextContents" && it.parameterCount == 0 }
+                            (method?.invoke(page) as? List<*>)?.joinToString(" ") { item ->
+                                item?.javaClass?.getMethod("getText")?.invoke(item)?.toString().orEmpty()
+                            }
+                        }
+                    }
+                    if (pages.all { it != null }) {
+                        val text = pages.filterNotNull().joinToString(" ")
+                        assertThat(pages.count { it!!.contains(context.getString(com.maxaseel.mybudgetpro.R.string.export_pdf_page_total)) })
+                            .isAtLeast(2)
+                        assertThat(text).contains(context.getString(com.maxaseel.mybudgetpro.R.string.export_pdf_period_total))
+                        assertThat(text).contains("USD")
+                        assertThat(text).contains("EUR")
+                        assertThat(text).contains("53.00")
+                        assertThat(text).contains("100.00")
+                    }
+                }
+            }
+        } finally {
+            rows.delete()
+            output.delete()
+        }
+    }
+
+    @Test
     fun pdfContainsOnlyTheSelectedColumns() {
         val context = ApplicationProvider.getApplicationContext<MyApplication>()
         val rows = File.createTempFile("pdf-private-test", ".jsonl", context.cacheDir)

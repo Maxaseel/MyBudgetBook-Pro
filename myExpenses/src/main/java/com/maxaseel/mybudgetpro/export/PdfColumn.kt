@@ -35,6 +35,8 @@ internal val defaultPdfColumns = listOf(
 internal fun pdfRowValues(entry: JSONObject, columns: List<PdfColumn>): List<String> =
     columns.map { entry.optString(it.key, "") }
 
+internal fun pdfIncludesTotals(columns: Collection<PdfColumn>): Boolean = PdfColumn.AMOUNT in columns
+
 internal fun pdfColumnsAreValid(columns: Collection<PdfColumn>, summary: Boolean): Boolean =
     columns.isNotEmpty() && (!summary || (PdfColumn.AMOUNT in columns &&
         (PdfColumn.MAIN_CATEGORY in columns || PdfColumn.SUBCATEGORY in columns)))

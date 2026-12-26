@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import com.maxaseel.mybudgetpro.db2.DEFAULT_CATEGORY_PATH_SEPARATOR
+import com.maxaseel.mybudgetpro.provider.STATUS_ARCHIVE
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
 
@@ -13,8 +14,14 @@ data class DashboardEntry(
     val category: String?,
     val title: String?,
     val isPart: Boolean,
-    val isSplit: Boolean
-)
+    val isSplit: Boolean,
+    val transactionId: Long = 0,
+    val accountId: Long = 0,
+    val parentId: Long? = null,
+    val status: Int = 0
+) {
+    val detailTransactionId: Long get() = if (isPart) parentId ?: transactionId else transactionId
+}
 
 data class DashboardTotals(
     val income: Long = 0,
@@ -33,10 +40,10 @@ data class DashboardTotals(
 
 fun Iterable<DashboardEntry>.dashboardTotals() =
     fold(DashboardTotals()) { totals, entry ->
-        if (entry.isPart) totals else totals.plus(entry.amount)
+        if (entry.isPart || entry.status == STATUS_ARCHIVE) totals else totals.plus(entry.amount)
     }
 
-data class DashboardCategoryAmount(val label: String?, val amount: Long)
+data class DashboardCategoryAmount(val label: String?, val amount: Long, val path: String? = label)
 
 data class DashboardCategoryGroup(
     val label: String?,
@@ -47,16 +54,27 @@ data class DashboardCategoryGroup(
 /** Split parents are excluded because their parts already carry the category amounts. */
 fun Iterable<DashboardEntry>.dashboardCategoryGroups(month: LocalDate): List<DashboardCategoryGroup> =
     asSequence()
-        .filter { it.date >= month && it.date < month.plusMonths(1) && !it.isSplit }
+        .filter { it.date >= month && it.date < month.plusMonths(1) && !it.isSplit && it.status != STATUS_ARCHIVE }
         .groupBy { it.category?.substringBefore(DEFAULT_CATEGORY_PATH_SEPARATOR) }
         .map { (root, entries) ->
-            val children = entries.groupBy { entry ->
-                entry.category?.substringAfter(DEFAULT_CATEGORY_PATH_SEPARATOR, entry.category)
-            }.map { (label, rows) -> DashboardCategoryAmount(label, rows.sumOf { it.amount }) }
+            val children = entries.groupBy { it.category }.map { (path, rows) ->
+                DashboardCategoryAmount(
+                    path?.substringAfter(DEFAULT_CATEGORY_PATH_SEPARATOR, path), rows.sumOf { it.amount }, path
+                )
+            }
                 .sortedByDescending { kotlin.math.abs(it.amount.toDouble()) }
             DashboardCategoryGroup(root, entries.sumOf { it.amount }, children)
         }
         .sortedByDescending { kotlin.math.abs(it.amount.toDouble()) }
+
+fun Iterable<DashboardEntry>.dashboardCategoryEntries(
+    month: LocalDate, path: String?, includeDescendants: Boolean
+): List<DashboardEntry> = filter { entry ->
+    entry.date >= month && entry.date < month.plusMonths(1) && !entry.isSplit &&
+        entry.status != STATUS_ARCHIVE &&
+        (entry.category == path || (path != null && includeDescendants &&
+            entry.category?.startsWith(path + DEFAULT_CATEGORY_PATH_SEPARATOR) == true))
+}
 
 fun List<FullAccount>.dashboardCombinedBalance(avoidDoubleCountingChildren: Boolean): Long {
     val selectedIds = map { it.id }.toSet()

@@ -1,0 +1,204 @@
+package com.maxaseel.mybudgetpro.compose.main
+
+import android.os.Parcelable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.compose.LocalColors
+import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
+import com.maxaseel.mybudgetpro.viewmodel.dashboardCategoryEntries
+import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
+import java.util.Locale
+import kotlinx.parcelize.Parcelize
+
+@Parcelize
+internal data class DashboardCategorySelection(
+    val path: String?, val title: String, val includeDescendants: Boolean
+) : Parcelable
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DashboardCategoryTransactions(
+    selection: DashboardCategorySelection,
+    month: LocalDate,
+    entries: List<DashboardEntry>,
+    accounts: List<FullAccount>,
+    accountTitle: String,
+    locale: Locale,
+    format: (Long) -> String,
+    onClose: () -> Unit,
+    onTransaction: (DashboardEntry) -> Unit
+) {
+    var kind by rememberSaveable(selection) { mutableIntStateOf(0) }
+    var newestFirst by rememberSaveable(selection) { mutableStateOf(false) }
+    var showSort by remember { mutableStateOf(false) }
+    val visible = remember(entries, selection, month, kind) {
+        entries.dashboardCategoryEntries(month, selection.path, selection.includeDescendants)
+            .filter { kind == 0 || (kind == 1 && it.amount < 0) || (kind == 2 && it.amount > 0) }
+    }
+    val groups = remember(visible, accounts, newestFirst) {
+        val order = accounts.mapIndexed { index, account -> account.id to index }.toMap()
+        visible.groupBy { it.accountId }.entries.sortedBy { order[it.key] ?: Int.MAX_VALUE }
+            .map { (id, rows) ->
+                val sorted = rows.sortedWith(compareBy<DashboardEntry> { it.date }.thenBy { it.transactionId })
+                id to if (newestFirst) sorted.reversed() else sorted
+            }
+    }
+    val accountNames = remember(accounts) { accounts.associate { it.id to it.label } }
+    val dateFormat = remember(locale) {
+        DateTimeFormatter.ofPattern("EEEE, uuuu/MM/dd", locale).withDecimalStyle(DecimalStyle.of(locale))
+    }
+    val monthLabel = remember(month, locale) {
+        month.format(DateTimeFormatter.ofPattern("LLLL uuuu", locale).withDecimalStyle(DecimalStyle.of(locale)))
+    }
+    val colors = LocalColors.current
+    val total = visible.sumOf { it.amount }
+    val surface = MaterialTheme.colorScheme.surfaceContainer
+    val unassigned = stringResource(R.string.unmapped)
+
+    Scaffold(
+        topBar = {
+            Column {
+                TopAppBar(
+                    navigationIcon = { IconButton(onClick = onClose) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.menu_close))
+                    } },
+                    title = {
+                        Column {
+                            Text("${selection.title} $monthLabel", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.dashboard_statistics), style = MaterialTheme.typography.labelMedium)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showSort = true }) {
+                            Icon(Icons.Default.Sort, stringResource(R.string.sort_order))
+                        }
+                        DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.export_date_oldest)) }, onClick = {
+                                newestFirst = false; showSort = false
+                            })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.export_date_newest)) }, onClick = {
+                                newestFirst = true; showSort = false
+                            })
+                        }
+                    }
+                )
+                TabRow(selectedTabIndex = kind) {
+                    listOf(R.string.dashboard_category_all, R.string.dashboard_category_expenses,
+                        R.string.dashboard_category_income).forEachIndexed { index, label ->
+                        Tab(selected = kind == index, onClick = { kind = index }, text = { Text(stringResource(label)) })
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            Surface(Modifier.fillMaxWidth().navigationBarsPadding(), tonalElevation = 3.dp) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(format(total), Modifier.testTag("category_transaction_total"), fontWeight = FontWeight.Bold,
+                        color = if (total < 0) colors.expense else colors.income,
+                        style = MaterialTheme.typography.titleMedium)
+                    Text(accountTitle, style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    ) { padding ->
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
+                if (groups.isEmpty()) {
+                    item { Text(stringResource(R.string.dashboard_empty), Modifier.padding(16.dp)) }
+                }
+                groups.forEach { (accountId, rows) ->
+                    val name = accountNames[accountId] ?: unassigned
+                    item(key = "account:$accountId") {
+                        Surface(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp), color = surface) {
+                            Column(Modifier.padding(horizontal = 12.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                    val amount = rows.sumOf { it.amount }
+                                    Text(format(amount), color = if (amount < 0) colors.expense else colors.income,
+                                        fontWeight = FontWeight.Bold)
+                                }
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                    itemsIndexed(rows, key = { _, entry -> "transaction:${entry.transactionId}" }) { index, entry ->
+                        Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                            shape = if (index == rows.lastIndex) RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
+                                else RoundedCornerShape(0.dp), color = surface) {
+                            Row(Modifier.fillMaxWidth().clickable { onTransaction(entry) }.padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.title ?: entry.category ?: unassigned,
+                                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(listOfNotNull(entry.category, name).joinToString(", "),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(entry.date.format(dateFormat), textAlign = TextAlign.End,
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(format(entry.amount), color = if (entry.amount < 0) colors.expense else colors.income,
+                                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -148,6 +148,7 @@ sealed class AppEvent {
     data class MenuItemClicked(@param:IdRes val itemId: Int, val tag: Any? = null) : AppEvent()
     object Sort : AppEvent()
     data class CopyToClipBoard(val text: String) : AppEvent()
+    data class ShowTransactionDetails(val transactionId: Long) : AppEvent()
     object ToggleNavigation : AppEvent()
     data class SaveTrade(val portfolio: FullAccount, val intent: TradeIntent) : AppEvent()
     data class ShowUpgrade(val feature: ContribFeature) : AppEvent()

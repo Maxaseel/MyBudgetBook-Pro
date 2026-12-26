@@ -39,6 +39,7 @@ import com.maxaseel.mybudgetpro.export.pdf.PdfPadding
 import com.maxaseel.mybudgetpro.export.pdf.PdfPageConfig
 import com.maxaseel.mybudgetpro.export.pdf.PdfPrinter
 import com.maxaseel.mybudgetpro.export.pdf.PdfTextStyle
+import com.maxaseel.mybudgetpro.export.pdf.PdfTablePageFooter
 import com.maxaseel.mybudgetpro.export.pdf.buildStyledText
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.model.AccountType
@@ -67,6 +68,44 @@ import com.maxaseel.mybudgetpro.viewmodel.data.PageAccount
  */
 @RunWith(AndroidJUnit4::class)
 class NativePdfWriterTest {
+
+    @Test
+    fun pageFootersCountEachRowOnceIncludingRowsSplitAcrossPages() = withOutputDir("pdf_page_totals") { outDir ->
+        val file = File(outDir, "totals.pdf")
+        var page = 0
+        var subtotal = 0
+        var pending = 0
+        val observed = mutableListOf<Pair<Int, Int>>()
+        val footer = PdfTablePageFooter(
+            preview = { listOf(PdfCell.text("Page total"), PdfCell.text((subtotal + pending).toString())) },
+            onRowStart = { subtotal += pending; pending = 0 },
+            finishPage = {
+                observed.add(page to subtotal)
+                listOf(PdfCell.text("Page total"), PdfCell.text(subtotal.toString())).also { subtotal = 0 }
+            }
+        )
+        NativePdfWriter(
+            PdfPageConfig(220, 160, 15f, 15f, 15f, 15f, 10f, false),
+            onDrawPageChrome = { _, number -> page = number }
+        ).use { writer ->
+            writer.table(floatArrayOf(3f, 1f), header = listOf(PdfCell.text("Name"), PdfCell.text("Amount")),
+                pageFooter = footer) {
+                repeat(30) { index ->
+                    pending = 1
+                    row(PdfCell.text("Entry $index"), PdfCell.text("1"))
+                }
+                pending = 100
+                row(PdfCell.text("Long note ".repeat(250)), PdfCell.text("100"))
+            }
+            FileOutputStream(file).use(writer::writeTo)
+        }
+        assertThat(observed.size).isGreaterThan(1)
+        assertThat(observed.map { it.first }.distinct()).hasSize(observed.size)
+        assertThat(observed.sumOf { it.second }).isEqualTo(130)
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { pdf -> assertThat(pdf.pageCount).isEqualTo(observed.size) }
+        }
+    }
 
     private val targetContext: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext

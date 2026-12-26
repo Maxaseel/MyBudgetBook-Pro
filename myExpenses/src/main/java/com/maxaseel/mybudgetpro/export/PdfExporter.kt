@@ -2,6 +2,7 @@ package com.maxaseel.mybudgetpro.export
 
 import android.content.Context
 import androidx.documentfile.provider.DocumentFile
+import android.graphics.Color
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.export.pdf.NativePdfWriter
 import com.maxaseel.mybudgetpro.export.pdf.PdfAlign
@@ -9,6 +10,7 @@ import com.maxaseel.mybudgetpro.export.pdf.PdfBorders
 import com.maxaseel.mybudgetpro.export.pdf.PdfCell
 import com.maxaseel.mybudgetpro.export.pdf.PdfPadding
 import com.maxaseel.mybudgetpro.export.pdf.PdfTextStyle
+import com.maxaseel.mybudgetpro.export.pdf.PdfTablePageFooter
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.model.CrStatus
 import com.maxaseel.mybudgetpro.model.CurrencyContext
@@ -68,6 +70,7 @@ class PdfExporter(
                 put("attachments", dto.attachmentFileNames?.joinToString(", ").orEmpty())
                 put("tags", dto.tagList?.joinToString(", ").orEmpty())
                 put("part", part)
+                put("void", void)
                 put("summary", !void && dto.splits == null && dto.transferAccount == null)
             }.toString()).append('\n')
             dto.splits?.forEach { row(it, true, void) }
@@ -106,6 +109,13 @@ class PdfExporter(
         ): Result<DocumentFile> = runCatching {
             require(pdfColumnsAreValid(columns, withSummary)) { context.getString(R.string.export_pdf_columns_error) }
             val summaries = linkedMapOf<Pair<String, String>, Pair<BigDecimal, BigDecimal>>()
+            val periodTotals = linkedMapOf<String, PdfAmountTotals>()
+            val includeTotals = pdfIncludesTotals(columns)
+            if (includeTotals) {
+                files.forEach { file -> file.useLines { lines -> lines.forEach { line ->
+                    periodTotals.addPdfContribution(pdfAmountContribution(JSONObject(line)))
+                } } }
+            }
             var rowNumber = 0L
             val staged = File.createTempFile("export-pdf-", ".pdf", context.cacheDir)
             try {
@@ -117,13 +127,48 @@ class PdfExporter(
                         headerStyle.styledText(text, writer.baseFontSizePt), PdfTextStyle.BOLD,
                         PdfAlign.CENTER, padding = padding, borders = borders, backgroundColor = headerStyle.color
                     )
+                    val formats = mutableMapOf<String, DecimalFormat>()
+                    fun formatAmount(currency: String, amount: BigDecimal): String = formats.getOrPut(currency) {
+                        Utils.getDecimalFormat(context.injector.currencyContext()[currency], decimalSeparator).apply {
+                            isGroupingUsed = true
+                            decimalFormatSymbols = decimalFormatSymbols.apply {
+                                groupingSeparator = if (decimalSeparator == '.') ',' else '.'
+                            }
+                        }
+                    }.format(amount)
+                    val showCurrency = periodTotals.size > 1
+                    fun amountsText(totals: Map<String, PdfAmountTotals>): String =
+                        if (totals.isEmpty()) "0" else totals.entries.joinToString("\n") { (currency, total) ->
+                            formatAmount(currency, total.balance) + if (showCurrency) " $currency" else ""
+                        }
+                    fun pageFooterCells(totals: Map<String, PdfAmountTotals>): List<PdfCell> {
+                        val label = context.getString(R.string.export_pdf_page_total)
+                        val value = amountsText(totals)
+                        val background = Color.rgb(232, 245, 233)
+                        fun cell(text: String) = PdfCell.text(text, PdfTextStyle.BOLD, PdfAlign.CENTER,
+                            padding = padding, borders = borders, backgroundColor = background)
+                        if (columns.size == 1) return listOf(cell("$label: $value"))
+                        val amountIndex = columns.indexOf(PdfColumn.AMOUNT).takeIf { it >= 0 } ?: columns.lastIndex
+                        val labelIndex = columns.indices.first { it != amountIndex }
+                        return columns.indices.map { index ->
+                            cell(when (index) { labelIndex -> label; amountIndex -> value; else -> "" })
+                        }
+                    }
+                    val pageTotals = PdfPageTotals()
+                    val pageFooter = PdfTablePageFooter(
+                        preview = { pageFooterCells(pageTotals.preview()) },
+                        onRowStart = pageTotals::startRow,
+                        finishPage = { pageFooterCells(pageTotals.finishPage()) }
+                    )
                     writer.table(
                         weights = columns.map { it.weight }.toFloatArray(),
-                        header = columns.map { heading(context.getString(it.label)) }
+                        header = columns.map { heading(context.getString(it.label)) },
+                        pageFooter = pageFooter.takeIf { includeTotals }
                     ) {
                         files.forEach { file -> file.useLines { lines -> lines.forEach { line ->
                             val entry = JSONObject(line).put("rowNumber", ++rowNumber)
                             val amount = BigDecimal(entry.getString("amount"))
+                            if (includeTotals) pageTotals.stage(pdfAmountContribution(entry))
                             val values = pdfRowValues(entry, columns)
                             row(columns.zip(values).map { (column, value) ->
                                 val display = if (column == PdfColumn.STATUS && value.isNotEmpty()) {
@@ -156,6 +201,36 @@ class PdfExporter(
                                 }.format(total)
                                 row(PdfCell.text(key.first, align = PdfAlign.CENTER, padding = padding, borders = borders),
                                     PdfCell.text(formatted + if (PdfColumn.CURRENCY in columns) " ${key.second}" else "", if (total.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME, PdfAlign.CENTER, padding = padding, borders = borders))
+                            }
+                        }
+                    }
+                    if (includeTotals) {
+                        writer.addParagraph(context.getString(R.string.export_pdf_period_summary), PdfTextStyle.HEADER, spacingBefore = 12f)
+                        writer.table(floatArrayOf(4f, 2f, 2f, 2f), header = listOf(
+                            heading(context.getString(R.string.export_pdf_description)),
+                            heading(context.getString(R.string.export_pdf_debit)),
+                            heading(context.getString(R.string.export_pdf_credit)),
+                            heading(context.getString(R.string.export_pdf_balance))
+                        )) {
+                            fun summaryRow(label: String, debit: String = "", credit: String = "", balance: String = "") {
+                                row(
+                                    PdfCell.text(label, PdfTextStyle.BOLD, PdfAlign.CENTER, padding = padding, borders = borders),
+                                    PdfCell.text(debit, align = PdfAlign.CENTER, padding = padding, borders = borders),
+                                    PdfCell.text(credit, align = PdfAlign.CENTER, padding = padding, borders = borders),
+                                    PdfCell.text(balance, align = PdfAlign.CENTER, padding = padding, borders = borders)
+                                )
+                            }
+                            if (periodTotals.isEmpty()) {
+                                summaryRow(context.getString(R.string.export_pdf_period_total), debit = "0", credit = "0")
+                                summaryRow(context.getString(R.string.export_pdf_period_balance), balance = "0")
+                            }
+                            periodTotals.forEach { (currency, total) ->
+                                val suffix = if (showCurrency) " ($currency)" else ""
+                                summaryRow(context.getString(R.string.export_pdf_period_total) + suffix,
+                                    debit = formatAmount(currency, total.expenses.abs()),
+                                    credit = formatAmount(currency, total.income))
+                                summaryRow(context.getString(R.string.export_pdf_period_balance) + suffix,
+                                    balance = formatAmount(currency, total.balance))
                             }
                         }
                     }

@@ -90,6 +90,10 @@ import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.HOME_AGGREGAT
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.SORT_BY_AGGREGATE
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.uriBuilderForTransactionList
 import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
+import com.maxaseel.mybudgetpro.provider.CTE_SEARCH
+import com.maxaseel.mybudgetpro.provider.KEY_STATUS
+import com.maxaseel.mybudgetpro.provider.STATUS_ARCHIVE
+import com.maxaseel.mybudgetpro.provider.TABLE_TRANSACTIONS
 import com.maxaseel.mybudgetpro.provider.QUERY_PARAMETER_INCLUDE_SUBACCOUNTS
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT_HOME_EQUIVALENT
@@ -742,7 +746,11 @@ open class MyExpensesV2ViewModel(
                 KEY_PAYEE_NAME,
                 KEY_COMMENT,
                 KEY_PARENTID,
-                KEY_CATID
+                KEY_CATID,
+                KEY_ROWID,
+                KEY_ACCOUNTID,
+                KEY_STATUS,
+                "(SELECT parent.$KEY_STATUS FROM $TABLE_TRANSACTIONS parent WHERE parent.$KEY_ROWID = $CTE_SEARCH.$KEY_PARENTID) AS dashboard_parent_status"
             ),
             selection = "$KEY_TRANSFER_PEER IS NULL AND " +
                 "$KEY_CR_STATUS != ? AND $KEY_DATE >= ? AND $KEY_DATE < ?" +
@@ -758,8 +766,12 @@ open class MyExpensesV2ViewModel(
                 amount = cursor.getLong(1),
                 category = cursor.getString(2),
                 title = cursor.getString(3) ?: cursor.getString(4),
-                isPart = !cursor.isNull(5),
-                isSplit = !cursor.isNull(6) && cursor.getLong(6) == SPLIT_CATID
+                isPart = !cursor.isNull(5) && (cursor.isNull(10) || cursor.getInt(10) != STATUS_ARCHIVE),
+                isSplit = !cursor.isNull(6) && cursor.getLong(6) == SPLIT_CATID,
+                transactionId = cursor.getLong(7),
+                accountId = cursor.getLong(8),
+                parentId = if (cursor.isNull(5)) null else cursor.getLong(5),
+                status = cursor.getInt(9)
             )
         }
 

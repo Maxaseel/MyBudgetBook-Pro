@@ -2,6 +2,11 @@
     <string name="dashboard_home">Home</string>
     <string name="dashboard_overview">Overview</string>
     <string name="dashboard_statistics">Statistics</string>
+    <string name="dashboard_category_all">All</string>
+    <string name="dashboard_category_expenses">Expenses</string>
+    <string name="dashboard_category_income">Income</string>
+    <string name="dashboard_expand_category">Expand category</string>
+    <string name="dashboard_collapse_category">Collapse category</string>
     <string name="dashboard_diagram">Diagram</string>
     <string name="dashboard_calendar">Calendar</string>
     <string name="dashboard_savings">Savings goals</string>
@@ -34,6 +39,11 @@
     <string name="dashboard_move_up">Move up</string>
     <string name="dashboard_move_down">Move down</string>
     <string name="csv_browse_folder">Choose CSV folder</string>
+    <string name="csv_selected_folder">Folder: %1$s</string>
+    <string name="csv_selected_file">Selected file: %1$s</string>
+    <string name="csv_import_options">Import options and individual file</string>
+    <string name="csv_refresh_files">Refresh</string>
+    <string name="csv_folder_permission_error">Could not retain access to this folder. Choose it again.</string>
     <string name="csv_folder_unavailable">Unable to open this folder or file.</string>
     <string name="csv_folder_empty">There are no CSV files in this folder.</string>
     <string name="csv_sort_by_date">Newest first</string>

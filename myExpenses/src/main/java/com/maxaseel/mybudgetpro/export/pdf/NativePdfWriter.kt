@@ -217,6 +217,13 @@ data class PdfPageConfig(
     val isRtl: Boolean
 )
 
+/** Callbacks keep a table's page subtotal in sync with the first slice of each row. */
+class PdfTablePageFooter(
+    val preview: () -> List<PdfCell>,
+    val onRowStart: () -> Unit,
+    val finishPage: () -> List<PdfCell>
+)
+
 private data class MeasuredCell(
     val cell: PdfCell,
     val widthPt: Float,
@@ -525,12 +532,35 @@ class NativePdfWriter(
 
     private var activeTableHeader: List<MeasuredCell>? = null
     private var pendingTableHeader: List<MeasuredCell>? = null
+    private var activeTableFooter: PdfTablePageFooter? = null
+    private var activeTableWeights: FloatArray? = null
+    private var tablePageHasRows = false
+
+    private val tableContentBottomPt: Float
+        get() {
+            val footer = activeTableFooter ?: return contentBottomPt
+            val weights = checkNotNull(activeTableWeights)
+            val height = measureRow(weights, footer.preview(), contentWidthPt).maxOfOrNull { it.totalHeightPt } ?: 0f
+            return contentBottomPt - height
+        }
+
+    private fun finishTablePage() {
+        val footer = activeTableFooter ?: return
+        if (!tablePageHasRows) return
+        val measured = measureRow(checkNotNull(activeTableWeights), footer.finishPage(), contentWidthPt)
+        check(cursorY + (measured.maxOfOrNull { it.totalHeightPt } ?: 0f) <= contentBottomPt + .01f) {
+            "Table page total does not fit"
+        }
+        renderMeasuredRow(measured, strikeThrough = false, insetPt = 0f, centerVertically = true)
+        tablePageHasRows = false
+    }
 
     init {
         startNewPage()
     }
 
     private fun startNewPage() {
+        if (currentPage != null) finishTablePage()
         currentPage?.let { pdf.finishPage(it) }
         currentPage = null
         pageNumber++
@@ -559,7 +589,7 @@ class NativePdfWriter(
     }
 
     private fun ensureSpace(heightPt: Float) {
-        if (cursorY + heightPt > contentBottomPt && cursorY > pageContentStartY) {
+        if (cursorY + heightPt > tableContentBottomPt && cursorY > pageContentStartY) {
             startNewPage()
         }
     }
@@ -648,6 +678,7 @@ class NativePdfWriter(
         header: List<PdfCell>? = null,
         spacingBefore: Float = 0f,
         spacingAfter: Float = 0f,
+        pageFooter: PdfTablePageFooter? = null,
         block: TableScope.() -> Unit
     ) {
         if (cursorY > pageContentStartY) {
@@ -660,12 +691,25 @@ class NativePdfWriter(
             }
         }
         pendingTableHeader = measuredHeader
+        check(activeTableFooter == null) { "Nested tables with page totals are not supported" }
+        activeTableFooter = pageFooter
+        activeTableWeights = weights
+        tablePageHasRows = false
+        var complete = false
         try {
             TableScope(weights).block()
+            complete = true
         } finally {
-            pendingTableHeader = null
-            activeTableHeader = null
-            cursorY += spacingAfter
+            try {
+                if (complete) finishTablePage()
+            } finally {
+                activeTableFooter = null
+                activeTableWeights = null
+                tablePageHasRows = false
+                pendingTableHeader = null
+                activeTableHeader = null
+                cursorY += spacingAfter
+            }
         }
     }
 
@@ -676,7 +720,7 @@ class NativePdfWriter(
         val wasAtFreshPageTop = cursorY <= pageContentStartY
         val headerHeightPt = header.maxOfOrNull { it.totalHeightPt } ?: 0f
         val firstRowHeightPt = firstRow.maxOfOrNull { it.totalHeightPt } ?: 0f
-        val spaceAfterHeader = contentBottomPt - cursorY - headerHeightPt
+        val spaceAfterHeader = tableContentBottomPt - cursorY - headerHeightPt
         val fitsOnCurrentPage = wasAtFreshPageTop ||
             firstRowHeightPt <= spaceAfterHeader ||
             splitRow(
@@ -718,7 +762,8 @@ class NativePdfWriter(
                 strikeThrough,
                 allowPageBreak = true,
                 allowSplit = true,
-                insetPt = 0f
+                insetPt = 0f,
+                isTableRow = true
             )
         }
 
@@ -809,12 +854,22 @@ class NativePdfWriter(
         strikeThrough: Boolean,
         allowPageBreak: Boolean,
         allowSplit: Boolean = false,
-        insetPt: Float
+        insetPt: Float,
+        isTableRow: Boolean = false
     ) {
+        var firstSlice = true
+        fun markSlice() {
+            if (isTableRow) {
+                if (firstSlice) activeTableFooter?.onRowStart?.invoke()
+                if (activeTableFooter != null) tablePageHasRows = true
+                firstSlice = false
+            }
+        }
         if (!allowPageBreak || !allowSplit) {
             if (allowPageBreak) {
                 ensureSpace(measured.maxOfOrNull { it.totalHeightPt } ?: 0f)
             }
+            markSlice()
             renderMeasuredRow(measured, strikeThrough, insetPt, centerVertically = true)
             return
         }
@@ -822,11 +877,14 @@ class NativePdfWriter(
         var remaining = measured
         var isFirstSlice = true
 
-        while ((remaining.maxOfOrNull { it.totalHeightPt } ?: 0f) > contentBottomPt - cursorY) {
+        while ((remaining.maxOfOrNull { it.totalHeightPt } ?: 0f) > tableContentBottomPt - cursorY) {
             val atFreshPageTop = cursorY <= pageContentStartY
+            if (activeTableFooter != null) {
+                check(!atFreshPageTop || tableContentBottomPt > cursorY) { "Table page total leaves no room for a row" }
+            }
             val splitResult = splitRow(
                 measured = remaining,
-                maxHeightPt = contentBottomPt - cursorY,
+                maxHeightPt = tableContentBottomPt - cursorY,
                 isFirstSlice = isFirstSlice,
                 forceAtLeastOneLine = atFreshPageTop
             )
@@ -834,6 +892,7 @@ class NativePdfWriter(
                 if (atFreshPageTop) break
                 startNewPage()
             } else {
+                markSlice()
                 renderMeasuredRow(
                     splitResult.head,
                     strikeThrough = strikeThrough,
@@ -847,6 +906,7 @@ class NativePdfWriter(
         }
 
         val finalRow = if (isFirstSlice) remaining else remaining.map { it.withoutTopBorder() }
+        markSlice()
         renderMeasuredRow(
             finalRow,
             strikeThrough = strikeThrough,

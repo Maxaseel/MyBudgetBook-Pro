@@ -8,13 +8,19 @@ import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import com.maxaseel.mybudgetpro.db2.insertTransaction
 import com.maxaseel.mybudgetpro.db2.insertTransfer
 import com.maxaseel.mybudgetpro.db2.createAccount
+import com.maxaseel.mybudgetpro.db2.archive
+import com.maxaseel.mybudgetpro.db2.createSplitTransaction
+import com.maxaseel.mybudgetpro.db2.entities.Transaction
 import com.maxaseel.mybudgetpro.db2.findAccountType
 import com.maxaseel.mybudgetpro.model.CrStatus
+import com.maxaseel.mybudgetpro.model.generateUuid
 import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_CASH
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import com.maxaseel.mybudgetpro.provider.SPLIT_CATID
 import com.maxaseel.mybudgetpro.provider.filter.AmountCriterion
 import com.maxaseel.mybudgetpro.provider.filter.Operation
+import com.maxaseel.mybudgetpro.util.toEpoch
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -131,24 +137,44 @@ class DashboardDataTest : BaseTestWithRepository() {
         val second = writeCategory("المعلومات", root)
         val otherRoot = writeCategory("Other")
         val otherChild = writeCategory("العمليات", otherRoot)
+        val anotherAccount = insertAccount("Statistics extra")
+        val outsideAccount = insertAccount("Statistics excluded")
         repository.insertTransaction(account, 1000, categoryId = root, date = month.atStartOfDay())
-        repository.insertTransaction(account, -200, categoryId = first, comment = "First name", date = month.atStartOfDay())
-        repository.insertTransaction(account, -300, categoryId = first, comment = "Second name", date = month.atStartOfDay())
+        val firstRow = repository.insertTransaction(account, -200, categoryId = first, comment = "First name", date = month.atStartOfDay())
+        val secondRow = repository.insertTransaction(account, -300, categoryId = first, comment = "Second name", date = month.atStartOfDay())
         repository.insertTransaction(account, -100, categoryId = second, date = month.atStartOfDay())
         repository.insertTransaction(account, -50, categoryId = otherChild, date = month.atStartOfDay())
+        val anotherRow = repository.insertTransaction(anotherAccount, -75, categoryId = first, date = month.atStartOfDay())
+        repository.insertTransaction(outsideAccount, -900, categoryId = first, date = month.atStartOfDay())
         repository.insertTransaction(account, -999, categoryId = first, date = month.plusMonths(1).atStartOfDay())
         val model = MyExpensesV2ViewModel(application, SavedStateHandle())
         application.appComponent.inject(model)
-        val groups = model.dashboardEntries(account, month, month.plusMonths(1)).first().dashboardCategoryGroups(month)
+        val entries = model.dashboardEntries(account, month, month.plusMonths(1)).first()
+        val groups = entries.dashboardCategoryGroups(month)
         val transport = groups.single { it.label == "النقل" }
         assertThat(transport.amount).isEqualTo(400)
         assertThat(transport.children).containsExactly(
             DashboardCategoryAmount("النقل", 1000),
-            DashboardCategoryAmount("العمليات", -500),
-            DashboardCategoryAmount("المعلومات", -100)
+            DashboardCategoryAmount("العمليات", -500, "النقل > العمليات"),
+            DashboardCategoryAmount("المعلومات", -100, "النقل > المعلومات")
         )
         assertThat(groups.single { it.label == "Other" }.children)
-            .containsExactly(DashboardCategoryAmount("العمليات", -50))
+            .containsExactly(DashboardCategoryAmount("العمليات", -50, "Other > العمليات"))
+        val categoryRows = entries.dashboardCategoryEntries(month, "النقل > العمليات", false)
+        assertThat(categoryRows.map { it.transactionId }).containsExactly(firstRow.id, secondRow.id)
+        assertThat(categoryRows.map { it.accountId }).containsExactly(account, account)
+        assertThat(entries.dashboardCategoryEntries(month, "النقل", true).sumOf { it.amount }).isEqualTo(400)
+        val selectedEntries = model.dashboardEntries(null, month, month.plusMonths(1),
+            listOf(account, anotherAccount)).first()
+        assertThat(selectedEntries.dashboardCategoryEntries(month, "النقل > العمليات", false)
+            .map { it.transactionId }).containsExactly(firstRow.id, secondRow.id, anotherRow.id)
+        repository.archive(account, month to month.plusMonths(1).minusDays(1))
+        val archivedEntries = model.dashboardEntries(account, month, month.plusMonths(1)).first()
+        assertThat(archivedEntries.dashboardCategoryEntries(month, "النقل > العمليات", false)
+            .map { it.detailTransactionId }).containsExactly(firstRow.id, secondRow.id)
+        assertThat(archivedEntries.dashboardCategoryGroups(month).single { it.label == "النقل" }.amount)
+            .isEqualTo(400)
+        assertThat(archivedEntries.dashboardTotals()).isEqualTo(DashboardTotals(1000, -650, 1, 4))
         Unit
     }
 
@@ -165,8 +191,51 @@ class DashboardDataTest : BaseTestWithRepository() {
         val groups = entries.dashboardCategoryGroups(month)
         assertThat(groups.sumOf { it.amount }).isEqualTo(-1000)
         assertThat(groups.single { it.label == "Root" }.children)
-            .containsExactly(DashboardCategoryAmount("Child", -400))
+            .containsExactly(DashboardCategoryAmount("Child", -400, "Root > Child"))
         assertThat(groups.single { it.label == null }.amount).isEqualTo(-600)
+        assertThat(entries.dashboardCategoryEntries(month, "Root", true).map { it.amount }).containsExactly(-400L)
+        assertThat(entries.dashboardCategoryEntries(month, null, false).map { it.amount }).containsExactly(-600L)
+    }
+
+    @Test
+    fun categoryDetailsDistinguishDirectRowsFromSameNamedSubcategory() {
+        val month = LocalDate.of(2026, 12, 1)
+        val entries = listOf(
+            DashboardEntry(month, -100, "Root", "Direct", false, false, transactionId = 1),
+            DashboardEntry(month, -200, "Root > Root", "Child", false, false, transactionId = 2),
+            DashboardEntry(month, -300, "Other > Root", "Other", false, false, transactionId = 3),
+            DashboardEntry(month.plusMonths(1), -400, "Root", "Later", false, false, transactionId = 4)
+        )
+        val group = entries.dashboardCategoryGroups(month).single { it.label == "Root" }
+        assertThat(group.children.map { it.path }).containsExactly("Root", "Root > Root")
+        assertThat(entries.dashboardCategoryEntries(month, "Root", false).map { it.transactionId }).containsExactly(1L)
+        assertThat(entries.dashboardCategoryEntries(month, "Root > Root", false).map { it.transactionId }).containsExactly(2L)
+        assertThat(entries.dashboardCategoryEntries(month, "Root", true).map { it.transactionId }).containsExactly(1L, 2L)
+    }
+
+    @Test
+    fun categoryDetailsOpenSplitParentBeforeAndAfterArchiving() = runTest {
+        val month = LocalDate.of(2026, 12, 1)
+        val account = insertAccount("Split details")
+        val root = writeCategory("Root")
+        val child = writeCategory("Child", root)
+        val epoch = month.atStartOfDay().toEpoch()
+        val split = repository.createSplitTransaction(
+            Transaction(accountId = account, amount = -1000, date = epoch, categoryId = SPLIT_CATID, uuid = generateUuid()),
+            listOf(
+                Transaction(accountId = account, amount = -400, date = epoch, categoryId = child, uuid = generateUuid()),
+                Transaction(accountId = account, amount = -600, date = epoch, categoryId = root, uuid = generateUuid())
+            )
+        )
+        val model = MyExpensesV2ViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        suspend fun childRow() = model.dashboardEntries(account, month, month.plusMonths(1)).first()
+            .dashboardCategoryEntries(month, "Root > Child", false).single()
+        assertThat(childRow().detailTransactionId).isEqualTo(split.id)
+        repository.archive(account, month to month)
+        assertThat(childRow().detailTransactionId).isEqualTo(split.id)
+        val groups = model.dashboardEntries(account, month, month.plusMonths(1)).first().dashboardCategoryGroups(month)
+        assertThat(groups.single { it.label == "Root" }.amount).isEqualTo(-1000)
     }
 
 }

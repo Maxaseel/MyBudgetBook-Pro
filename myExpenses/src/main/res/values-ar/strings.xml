@@ -1223,6 +1223,14 @@
     <string name="pdf_main_category">الفئة الرئيسية</string>
     <string name="export_pdf_columns">أعمدة PDF</string>
     <string name="export_pdf_columns_error">اختر عمودًا واحدًا على الأقل. يتطلب ملخص الفئات أيضًا اختيار المبلغ وعمود للفئة.</string>
+    <string name="export_pdf_page_total">إجمالي الصفحة</string>
+    <string name="export_pdf_period_summary">ملخص الفترة</string>
+    <string name="export_pdf_description">البيان</string>
+    <string name="export_pdf_debit">مدين</string>
+    <string name="export_pdf_credit">دائن</string>
+    <string name="export_pdf_balance">الرصيد</string>
+    <string name="export_pdf_period_total">إجمالي الفترة المحددة</string>
+    <string name="export_pdf_period_balance">الرصيد النهائي للفترة</string>
     <string name="export_pdf_summary_currency_required">اختر عمود العملة عند تلخيص أكثر من عملة.</string>
     <string name="pdf_transfer_account">حساب التحويل</string>
     <string name="pdf_original_currency">العملة الأصلية</string>

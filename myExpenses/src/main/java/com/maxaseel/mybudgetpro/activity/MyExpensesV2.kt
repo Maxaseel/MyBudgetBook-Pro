@@ -429,6 +429,8 @@ class MyExpensesV2 :
 
                                         is AppEvent.CopyToClipBoard -> copyToClipboard(event.text)
 
+                                        is AppEvent.ShowTransactionDetails -> showDetails(event.transactionId)
+
                                         AppEvent.ToggleNavigation ->
                                             isNavigationVisible =
                                                 !isNavigationVisible
