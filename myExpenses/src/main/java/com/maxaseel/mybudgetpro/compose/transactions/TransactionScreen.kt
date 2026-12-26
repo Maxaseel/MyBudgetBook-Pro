@@ -26,6 +26,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -118,7 +119,6 @@ import com.maxaseel.mybudgetpro.compose.main.rememberCollapsingTabRowState
 import com.maxaseel.mybudgetpro.compose.main.validatedBalanceType
 import com.maxaseel.mybudgetpro.compose.optional
 import com.maxaseel.mybudgetpro.compose.transactions.Action.Companion.PORTFOLIO_ACTIONS
-import com.maxaseel.mybudgetpro.compose.transactions.Action.Companion.STANDARD_ACTIONS
 import com.maxaseel.mybudgetpro.dialog.MenuItem
 import com.maxaseel.mybudgetpro.model.AccountGroupingKey
 import com.maxaseel.mybudgetpro.model.AccountType
@@ -128,7 +128,6 @@ import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.preference.PreferenceState
 import com.maxaseel.mybudgetpro.util.convAmount
-import com.maxaseel.mybudgetpro.util.enumValueOrDefault
 import com.maxaseel.mybudgetpro.viewmodel.MyExpensesV2ViewModel
 import com.maxaseel.mybudgetpro.viewmodel.data.BaseAccount
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
@@ -385,65 +384,33 @@ fun TransactionScreen(
                 }
             } else {
                 val portfolioAccount = (currentAccount as? FullAccount)?.takeIf { it.isPortfolio }
-                val isPortfolio = portfolioAccount != null
-                val fabStyleState = viewModel.fabStyle.collectAsState(null).value
-                val defaultActionPref = viewModel.defaultAction.collectAsState(null).value
-                val lastStandardActionState = viewModel.lastAction.statefulFlow
-                    .collectAsState(PreferenceState.Loading).value
-                val lastPortfolioActionState = viewModel.lastActionPortfolio.statefulFlow
-                    .collectAsState(PreferenceState.Loading).value
-
-                if (fabStyleState != null) {
-                    val staticAction = if (isPortfolio) {
-                        null
-                    } else {
-                        defaultActionPref
-                            ?.takeIf { it != "LastVisited" }
-                            ?.let {
-                                enumValueOrDefault(it, Action.Expense)
-                                    .takeIf { action -> action in STANDARD_ACTIONS }
-                                    ?: Action.Expense
-                            }
+                if (portfolioAccount == null) {
+                    FloatingActionButton(
+                        modifier = Modifier.testTag(TestTags.Transactions.FAB),
+                        onClick = {
+                            onEvent(AppEvent.CreateTransaction(Action.Expense, accountList.size > 1))
+                        },
+                        containerColor = accountColor
+                    ) {
+                        Icon(Icons.Default.Add, stringResource(R.string.menu_create_transaction))
                     }
-                    val lastAction =
-                        if (isPortfolio) viewModel.lastActionPortfolio else viewModel.lastAction
-                    val lastActionLoadingState = if (isPortfolio) {
-                        lastPortfolioActionState
-                    } else {
-                        lastStandardActionState
-                    }
-                    val lastActionState = when (lastActionLoadingState) {
-                        is PreferenceState.Loaded -> lastActionLoadingState.value
-                        PreferenceState.Loading -> null
-                    }
-                    val primaryAction = staticAction ?: lastActionState
-                    val expectedActions = if (isPortfolio) PORTFOLIO_ACTIONS else STANDARD_ACTIONS
-
-                    if (primaryAction != null) {
+                } else {
+                    val fabStyleState = viewModel.fabStyle.collectAsState(null).value
+                    val lastAction = viewModel.lastActionPortfolio
+                    val lastActionState = lastAction.statefulFlow
+                        .collectAsState(PreferenceState.Loading).value
+                    val primaryAction = (lastActionState as? PreferenceState.Loaded)?.value
+                    if (fabStyleState != null && primaryAction != null) {
                         FloatingActionButtonMenu(
                             modifier = Modifier.testTag(TestTags.Transactions.FAB),
                             primaryAction = primaryAction,
                             isStandard = fabStyleState == FabStyle.Standard,
                             containerColor = accountColor,
-                            actions = expectedActions
+                            actions = PORTFOLIO_ACTIONS
                         ) { action ->
-                            if (action in expectedActions) {
-                                if (staticAction == null) {
-                                    scope.launch {
-                                        lastAction.set(action)
-                                    }
-                                }
-
-                                if (portfolioAccount != null) {
-                                    showTradeScreen = TradeScreenState(portfolioAccount.id, action)
-                                } else {
-                                    onEvent(
-                                        AppEvent.CreateTransaction(
-                                            action = action,
-                                            transferEnabled = accountList.size > 1
-                                        )
-                                    )
-                                }
+                            if (action in PORTFOLIO_ACTIONS) {
+                                scope.launch { lastAction.set(action) }
+                                showTradeScreen = TradeScreenState(portfolioAccount.id, action)
                             }
                         }
                     }

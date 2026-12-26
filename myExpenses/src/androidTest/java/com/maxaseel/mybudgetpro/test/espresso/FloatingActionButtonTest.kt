@@ -1,12 +1,15 @@
 package com.maxaseel.mybudgetpro.test.espresso
 
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isChecked
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
@@ -18,7 +21,7 @@ import org.junit.Test
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.ExpenseEdit
 import com.maxaseel.mybudgetpro.compose.TestTags
-import com.maxaseel.mybudgetpro.compose.transactions.Action.Expense
+import com.maxaseel.mybudgetpro.compose.transactions.Action.Income
 import com.maxaseel.mybudgetpro.contract.TransactionsContract.Transactions
 import com.maxaseel.mybudgetpro.db2.deleteAccount
 import com.maxaseel.mybudgetpro.model2.Account
@@ -40,8 +43,8 @@ class FloatingActionButtonTest : BaseMyExpensesTest() {
             EnumPreferenceAccessor(
                 dataStore,
                 stringPreferencesKey("lastAction"),
-                Expense
-            ).set(Expense)
+                Income
+            ).set(Income)
         }
         launch(account2.id)
         composeTestRule.waitUntilAtLeastOneExists(
@@ -73,65 +76,34 @@ class FloatingActionButtonTest : BaseMyExpensesTest() {
     }
 
     @Test
-    fun extendedMenuExpenseActionOpensForm() {
-        expandMenu()
-        composeTestRule.onNodeWithText(getString(R.string.expense)).performClick()
+    fun expenseIsInitiallySelectedAndIncomeCanBeSelected() {
+        composeTestRule.onNodeWithTag(TestTags.Transactions.FAB).performClick()
+        onView(withId(R.id.typeExpense)).check(matches(isChecked()))
+        onView(withId(R.id.typeIncome)).perform(click()).check(matches(isChecked()))
+    }
+
+    @Test
+    fun transferCanBeSelectedInTheTransactionForm() {
+        composeTestRule.onNodeWithTag(TestTags.Transactions.FAB).performClick()
+        onView(withId(R.id.typeTransfer)).perform(click())
         intended(
             allOf(
                 hasComponent(ExpenseEdit::class.java.name),
-                hasExtra(Transactions.OPERATION_TYPE, Transactions.TYPE_TRANSACTION),
-                hasExtra(ExpenseEdit.KEY_INCOME, false)
+                hasExtra(Transactions.OPERATION_TYPE, Transactions.TYPE_TRANSFER)
             )
         )
     }
 
     @Test
-    fun extendedMenuIncomeActionOpensForm() {
-        expandMenu()
-        composeTestRule.onNodeWithText(getString(R.string.income)).performClick()
+    fun splitCanBeStartedFromTheCategorySelector() {
+        composeTestRule.onNodeWithTag(TestTags.Transactions.FAB).performClick()
+        onView(withId(R.id.Category)).perform(click())
+        composeTestRule.onNodeWithText(getString(R.string.category_add_split)).performClick()
         intended(
             allOf(
                 hasComponent(ExpenseEdit::class.java.name),
-                hasExtra(Transactions.OPERATION_TYPE, Transactions.TYPE_TRANSACTION),
-                hasExtra(ExpenseEdit.KEY_INCOME, true)
+                hasExtra(Transactions.OPERATION_TYPE, Transactions.TYPE_SPLIT)
             )
         )
-    }
-
-    @Test
-    fun extendedMenuTransferActionOpensForm() {
-        expandMenu()
-        composeTestRule.onNodeWithText(getString(R.string.transfer)).performClick()
-        intended(
-            allOf(
-                hasComponent(ExpenseEdit::class.java.name),
-                hasExtra(Transactions.OPERATION_TYPE, Transactions.TYPE_TRANSFER),
-                hasExtra(ExpenseEdit.KEY_INCOME, false)
-            )
-        )
-    }
-
-    @Test
-    fun extendedMenuSplitActionOpensForm() {
-        unlock()
-        expandMenu()
-        composeTestRule.onNodeWithText(getString(R.string.split_transaction)).performClick()
-        intended(
-            allOf(
-                hasComponent(ExpenseEdit::class.java.name),
-                hasExtra(Transactions.OPERATION_TYPE, Transactions.TYPE_SPLIT),
-                hasExtra(ExpenseEdit.KEY_INCOME, false)
-            )
-        )
-    }
-
-    private fun expandMenu() {
-        composeTestRule.onNode(
-            hasContentDescription(
-                getString(androidx.appcompat.R.string.abc_action_menu_overflow_description)
-            ) and hasAnyAncestor(
-                hasTestTag(TestTags.Transactions.FAB)
-            )
-        ).performClick()
     }
 }

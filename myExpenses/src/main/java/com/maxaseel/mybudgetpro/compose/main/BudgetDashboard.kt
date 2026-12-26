@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -144,7 +145,6 @@ fun BudgetDashboard(
     var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
     var showCardPicker by rememberSaveable { mutableStateOf(false) }
     var showViewOptions by rememberSaveable { mutableStateOf(false) }
-    var showActions by rememberSaveable { mutableStateOf(false) }
     var amountsVisible by rememberSaveable { mutableStateOf(true) }
     val account = accounts.firstOrNull { it.id == accountId }
     val visibleAccounts = accounts.filter { it.isVisible && !it.isPortfolioAsset }
@@ -326,7 +326,7 @@ fun BudgetDashboard(
                 }
             },
             bottomBar = {
-                Surface(tonalElevation = 3.dp) {
+                Surface(modifier = Modifier.navigationBarsPadding(), tonalElevation = 3.dp) {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -340,7 +340,10 @@ fun BudgetDashboard(
                                 format(totals.balance),
                                 R.string.dashboard_cash_flow
                             )
-                            FilledTonalIconButton(onClick = { showActions = true }) {
+                            FilledTonalIconButton(onClick = {
+                                viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
+                                onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1))
+                            }) {
                                 Icon(Icons.Default.Add, stringResource(R.string.menu_create_transaction))
                             }
                             BalanceLabel(
@@ -506,28 +509,6 @@ fun BudgetDashboard(
             monthKey = it.toString()
             showPeriodPicker = false
         }
-    }
-    if (showActions) {
-        AlertDialog(
-            onDismissRequest = { showActions = false },
-            title = { Text(stringResource(R.string.menu_create_transaction)) },
-            text = {
-                Column {
-                    Action.STANDARD_ACTIONS.forEach { action ->
-                        TextButton(onClick = {
-                            showActions = false
-                            viewModel.selectAccount(account?.id ?: 0L)
-                            onAppEvent(AppEvent.CreateTransaction(action, visibleAccounts.size > 1))
-                        }) { Text(stringResource(action.label)) }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showActions = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
-        )
     }
     if (showCardPicker) {
         AlertDialog(

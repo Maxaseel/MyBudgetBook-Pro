@@ -184,6 +184,8 @@ open class ExpenseEdit :
     ConfirmationDialogListener,
     ExchangeRateEdit.Host,
     OnCriterionDialogDismissedListener {
+    override val drawToBottomEdge = false
+
     private lateinit var rootBinding: OneExpenseBinding
     private var updatingTypeButtons = false
 

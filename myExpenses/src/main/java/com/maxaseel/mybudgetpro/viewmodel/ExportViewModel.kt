@@ -7,6 +7,7 @@ import androidx.core.os.BundleCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.liveData
 import androidx.lifecycle.viewModelScope
+import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -24,6 +25,7 @@ import com.maxaseel.mybudgetpro.db2.loadAccount
 import com.maxaseel.mybudgetpro.db2.markAsExported
 import com.maxaseel.mybudgetpro.export.CsvExporter
 import com.maxaseel.mybudgetpro.export.HtmlExporter
+import com.maxaseel.mybudgetpro.export.XlsxExporter
 import com.maxaseel.mybudgetpro.export.JSONExporter
 import com.maxaseel.mybudgetpro.export.QifExporter
 import com.maxaseel.mybudgetpro.export.createFileFailure
@@ -151,163 +153,195 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                             val simpleDateFormat = SimpleDateFormat("yyyMMdd-HHmmss", Locale.US)
                             val now = Date()
                             var append = false
-                            for (i in accountIds.indices) {
-                                account = repository.loadAccount(accountIds[i])
-                                if (account == null) continue
-                                publishProgress(account.label + " ...")
-                                try {
-                                    val fileNameForAccount =
-                                        if (oneFile) {
-                                            fileName
-                                        } else {
-                                            String.format(
-                                                "%s-%s",
-                                                Utils.escapeForFileName(account.label),
-                                                simpleDateFormat.format(now)
-                                            )
-                                        }
-                                    val exporter = when (format) {
-                                        ExportFormat.CSV -> {
-                                            val withAmounts = prefHandler.getBoolean(
-                                                PrefKey.CSV_EXPORT_ORIGINAL_EQUIVALENT_AMOUNTS,
-                                                false
-                                            )
-                                            val homeCurrencyString =
-                                                currencyContext.homeCurrencyString
-                                            val withAmountHeader =
-                                                withAmounts &&
-                                                    (
-                                                        account.currency !=
-                                                            homeCurrencyString ||
-                                                            (
-                                                                mergeP &&
-                                                                    (
-                                                                        currency ==
-                                                                            null ||
-                                                                            currency !=
-                                                                            homeCurrencyString
-                                                                        )
-                                                                )
-                                                        )
-                                            val withEquivalentAmount =
-                                                withAmounts &&
-                                                    account.currency != homeCurrencyString
-                                            CsvExporter(
-                                                account = account,
-                                                currencyContext = currencyContext,
-                                                filter = filter,
-                                                notYetExportedP = notYetExportedP,
-                                                dateFormat = dateFormat,
-                                                decimalSeparator = decimalSeparator,
-                                                encoding = encoding,
-                                                withHeader = !append,
-                                                delimiter = delimiter,
-                                                withAccountColumn = mergeP,
-                                                splitCategoryLevels = prefHandler.getBoolean(
-                                                    PrefKey.CSV_EXPORT_SPLIT_CATEGORIES,
-                                                    false
-                                                ),
-                                                splitAmount = prefHandler.getBoolean(
-                                                    PrefKey.CSV_EXPORT_SPLIT_AMOUNT,
-                                                    true
-                                                ),
-                                                timeFormat = timeFormat,
-                                                withOriginalAmount = withAmounts,
-                                                withEquivalentAmountHeader = withAmountHeader,
-                                                withEquivalentAmount = withEquivalentAmount,
-                                                categoryPathSeparator = prefHandler.requireString(
-                                                    PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR,
-                                                    " > "
-                                                ),
-                                                withCurrencyColumn =
-                                                    accountId == 0L && currency == null
-                                            )
-                                        }
-
-                                        ExportFormat.QIF -> QifExporter(
-                                            account,
-                                            currencyContext,
-                                            filter,
-                                            notYetExportedP,
-                                            dateFormat,
-                                            decimalSeparator,
-                                            encoding
-                                        )
-
-                                        ExportFormat.JSON -> JSONExporter(
-                                            account,
-                                            currencyContext,
-                                            filter,
-                                            notYetExportedP,
-                                            dateFormat,
-                                            decimalSeparator,
-                                            encoding,
-                                            preamble = if (mergeP && i == 0) "[" else "",
-                                            appendix = if (mergeP) if (i <
-                                                accountIds.size - 1
-                                            ) {
-                                                ","
+                            val mergeXlsx = format == ExportFormat.XLSX && mergeP
+                            val xlsxRows = mutableListOf<File>()
+                            try {
+                                for (i in accountIds.indices) {
+                                    account = repository.loadAccount(accountIds[i])
+                                    if (account == null) continue
+                                    publishProgress(account.label + " ...")
+                                    try {
+                                        val fileNameForAccount =
+                                            if (oneFile) {
+                                                fileName
                                             } else {
-                                                "]"
-                                            } else {
-                                                ""
+                                                String.format(
+                                                    "%s-%s",
+                                                    Utils.escapeForFileName(account.label),
+                                                    simpleDateFormat.format(now)
+                                                )
                                             }
-                                        )
+                                        val exporter = when (format) {
+                                            ExportFormat.CSV -> {
+                                                val withAmounts = prefHandler.getBoolean(
+                                                    PrefKey.CSV_EXPORT_ORIGINAL_EQUIVALENT_AMOUNTS,
+                                                    false
+                                                )
+                                                val homeCurrencyString =
+                                                    currencyContext.homeCurrencyString
+                                                val withAmountHeader =
+                                                    withAmounts &&
+                                                        (
+                                                            account.currency !=
+                                                                homeCurrencyString ||
+                                                                (
+                                                                    mergeP &&
+                                                                        (
+                                                                            currency ==
+                                                                                null ||
+                                                                                currency !=
+                                                                                homeCurrencyString
+                                                                            )
+                                                                    )
+                                                            )
+                                                val withEquivalentAmount =
+                                                    withAmounts &&
+                                                        account.currency != homeCurrencyString
+                                                CsvExporter(
+                                                    account = account,
+                                                    currencyContext = currencyContext,
+                                                    filter = filter,
+                                                    notYetExportedP = notYetExportedP,
+                                                    dateFormat = dateFormat,
+                                                    decimalSeparator = decimalSeparator,
+                                                    encoding = encoding,
+                                                    withHeader = !append,
+                                                    delimiter = delimiter,
+                                                    withAccountColumn = mergeP,
+                                                    splitCategoryLevels = prefHandler.getBoolean(
+                                                        PrefKey.CSV_EXPORT_SPLIT_CATEGORIES,
+                                                        false
+                                                    ),
+                                                    splitAmount = prefHandler.getBoolean(
+                                                        PrefKey.CSV_EXPORT_SPLIT_AMOUNT,
+                                                        true
+                                                    ),
+                                                    timeFormat = timeFormat,
+                                                    withOriginalAmount = withAmounts,
+                                                    withEquivalentAmountHeader = withAmountHeader,
+                                                    withEquivalentAmount = withEquivalentAmount,
+                                                    categoryPathSeparator = prefHandler.requireString(
+                                                        PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR,
+                                                        " > "
+                                                    ),
+                                                    withCurrencyColumn =
+                                                        accountId == 0L && currency == null
+                                                )
+                                            }
 
-                                        ExportFormat.HTML -> HtmlExporter(
-                                            account,
-                                            currencyContext,
-                                            filter,
-                                            notYetExportedP,
-                                            dateFormat,
-                                            decimalSeparator,
-                                            encoding
+                                            ExportFormat.QIF -> QifExporter(
+                                                account,
+                                                currencyContext,
+                                                filter,
+                                                notYetExportedP,
+                                                dateFormat,
+                                                decimalSeparator,
+                                                encoding
+                                            )
+
+                                            ExportFormat.JSON -> JSONExporter(
+                                                account,
+                                                currencyContext,
+                                                filter,
+                                                notYetExportedP,
+                                                dateFormat,
+                                                decimalSeparator,
+                                                encoding,
+                                                preamble = if (mergeP && i == 0) "[" else "",
+                                                appendix = if (mergeP) if (i <
+                                                    accountIds.size - 1
+                                                ) {
+                                                    ","
+                                                } else {
+                                                    "]"
+                                                } else {
+                                                    ""
+                                                }
+                                            )
+
+                                            ExportFormat.XLSX -> XlsxExporter(
+                                                account, currencyContext, filter, notYetExportedP,
+                                                dateFormat, decimalSeparator
+                                            )
+
+                                            ExportFormat.HTML -> HtmlExporter(
+                                                account,
+                                                currencyContext,
+                                                filter,
+                                                notYetExportedP,
+                                                dateFormat,
+                                                decimalSeparator,
+                                                encoding
+                                            )
+                                        }
+                                        val result = if (mergeXlsx) {
+                                            val rows = File.createTempFile("xlsx-rows-", ".xml", application.cacheDir)
+                                            try {
+                                                (exporter as XlsxExporter).exportRows(localizedContext, rows)
+                                                    .onSuccess { xlsxRows.add(rows) }
+                                                    .onFailure { rows.delete() }
+                                            } catch (error: Exception) {
+                                                rows.delete()
+                                                throw error
+                                            }
+                                        } else {
+                                            exporter.export(
+                                                localizedContext,
+                                                lazy {
+                                                    AppDirHelper.buildFile(
+                                                        destDir,
+                                                        "$fileNameForAccount.${format.extension}",
+                                                        format.mimeType,
+                                                        append
+                                                    )?.let { Result.success(it) }
+                                                        ?: Result.failure(createFileFailure(localizedContext, destDir, fileName))
+                                                },
+                                                append
+                                            )
+                                        }
+                                        result.onSuccess {
+                                            if (!mergeXlsx) {
+                                                if (!append) add(it)
+                                                publishProgress(
+                                                    "..." + localizedContext.getString(
+                                                        R.string.export_sdcard_success, it.displayName
+                                                    )
+                                                )
+                                            }
+                                            successfullyExported.add(account)
+                                            append = mergeP
+                                        }.onFailure {
+                                            publishProgress("... " + it.message)
+                                        }
+                                    } catch (e: IOException) {
+                                        publishProgress(
+                                            "... " + localizedContext.getString(
+                                                R.string.export_sdcard_failure,
+                                                appDir.name,
+                                                e.message
+                                            )
                                         )
                                     }
-                                    val result = exporter.export(
+                                }
+                                if (mergeXlsx && xlsxRows.isNotEmpty()) {
+                                    XlsxExporter.writeWorkbook(
                                         localizedContext,
                                         lazy {
-                                            AppDirHelper.buildFile(
-                                                destDir,
-                                                "$fileNameForAccount.${format.extension}",
-                                                format.mimeType,
-                                                append
-                                            )?.let {
-                                                Result.success(it)
-                                            } ?: Result.failure(
-                                                createFileFailure(
-                                                    localizedContext,
-                                                    destDir,
-                                                    fileName
-                                                )
-                                            )
+                                            AppDirHelper.buildFile(destDir, "$fileName.${format.extension}", format.mimeType, false)
+                                                ?.let { Result.success(it) }
+                                                ?: Result.failure(createFileFailure(localizedContext, destDir, fileName))
                                         },
-                                        append
-                                    )
-                                    result.onSuccess {
-                                        if (!append) {
-                                            add(it)
-                                        }
-                                        successfullyExported.add(account)
-                                        publishProgress(
-                                            "..." + localizedContext.getString(
-                                                R.string.export_sdcard_success,
-                                                it.displayName
-                                            )
-                                        )
-                                        append = mergeP
+                                        xlsxRows
+                                    ).onSuccess {
+                                        add(it)
+                                        publishProgress("..." + localizedContext.getString(R.string.export_sdcard_success, it.displayName))
                                     }.onFailure {
+                                        successfullyExported.clear()
                                         publishProgress("... " + it.message)
                                     }
-                                } catch (e: IOException) {
-                                    publishProgress(
-                                        "... " + localizedContext.getString(
-                                            R.string.export_sdcard_failure,
-                                            appDir.name,
-                                            e.message
-                                        )
-                                    )
                                 }
+                            } finally {
+                                xlsxRows.forEach { it.delete() }
                             }
                             for (a in successfullyExported) {
                                 try {

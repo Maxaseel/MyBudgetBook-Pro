@@ -23,6 +23,8 @@ import com.google.gson.JsonParser
 import java.io.File
 import java.io.FileReader
 import java.io.IOException
+import java.util.zip.ZipFile
+import javax.xml.parsers.DocumentBuilderFactory
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import org.apache.commons.text.translate.UnicodeEscaper
@@ -831,6 +833,10 @@ class ExportTest : BaseTestWithRepository() {
             encoding
         )
 
+        ExportFormat.XLSX -> XlsxExporter(
+            account, currencyContext, filter, notYetExportedP, "dd/MM/yyyy", '.'
+        )
+
         ExportFormat.HTML -> HtmlExporter(
             account,
             currencyContext,
@@ -879,6 +885,62 @@ class ExportTest : BaseTestWithRepository() {
         expect.that(content).contains("Last day of export")
         expect.that(content).doesNotContain("Before export period")
         expect.that(content).doesNotContain("After export period")
+    }
+
+    private fun workbookSheet(): String = ZipFile(outFile).use { zip ->
+        val parts = listOf(
+            "[Content_Types].xml", "_rels/.rels", "xl/workbook.xml",
+            "xl/_rels/workbook.xml.rels", "xl/worksheets/sheet1.xml"
+        )
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        parts.forEach { part ->
+            val entry = zip.getEntry(part)
+            expect.that(entry).isNotNull()
+            zip.getInputStream(entry).use { factory.newDocumentBuilder().parse(it) }
+        }
+        zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).bufferedReader().use { it.readText() }
+    }
+
+    @Test
+    fun excelExportIncludesTransactionsAndSplitRows() {
+        val result = exportAll(insertData1(), ExportFormat.XLSX)
+        expect.that(result.isSuccess).isTrue()
+        val sheet = workbookSheet()
+        expect.that(sheet).contains("N.N.")
+        expect.that(sheet).contains("Main")
+        expect.that(sheet).contains("<c t=\"n\"><v>")
+        expect.that(sheet).doesNotContain("<f>")
+    }
+
+    @Test
+    fun excelWorkbookMergesFilteredAccountsAndKeepsTextAsText() {
+        val first = buildAccount1()
+        val second = buildAccount2()
+        val day = base.toLocalDate()
+        repository.insertTransaction(first.id, expense1, date = base, comment = "=مرحبا & <العالم>")
+        repository.insertTransaction(second.id, income1, date = base, comment = "Second account")
+        repository.insertTransaction(second.id, income2, date = base.plusDays(1), comment = "Excluded")
+        val filter = exportPeriodCriterion(day, day)
+        val rows = listOf(first, second).map { account ->
+            val file = File.createTempFile("xlsx-test-", ".xml", context.cacheDir)
+            val exporter = XlsxExporter(account, currencyContext, filter, false, "dd/MM/yyyy", '.')
+            expect.that(exporter.exportRows(context, file).isSuccess).isTrue()
+            file
+        }
+        try {
+            val result = XlsxExporter.writeWorkbook(context, lazyFile, rows)
+            expect.that(result.isSuccess).isTrue()
+            val sheet = workbookSheet()
+            expect.that(sheet).contains("=مرحبا &amp; &lt;العالم&gt;")
+            expect.that(sheet).contains("Second account")
+            expect.that(sheet).contains("Account 1")
+            expect.that(sheet).contains("Account 2")
+            expect.that(sheet).doesNotContain("Excluded")
+            expect.that(sheet).doesNotContain("<f>")
+            System.getenv("BUDGET_XLSX_VERIFY_PATH")?.let { outFile.copyTo(File(it), overwrite = true) }
+        } finally {
+            rows.forEach { it.delete() }
+        }
     }
 
     companion object {

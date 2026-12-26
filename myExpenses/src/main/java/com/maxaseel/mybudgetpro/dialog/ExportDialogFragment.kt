@@ -195,7 +195,7 @@ class ExportDialogFragment :
         }
         binding.format.setOnClickListener {
             val formats = ExportFormat.entries
-            val choices = formats.map { it.name }.toTypedArray()
+            val choices = formats.map { if (it == ExportFormat.XLSX) "Excel" else it.name }.toTypedArray()
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.pref_export_format_title)
                 .setSingleChoiceItems(choices, formats.indexOf(selectedFormat)) { picker, index ->
@@ -580,7 +580,7 @@ class ExportDialogFragment :
     }
 
     private fun updateFormatControls() {
-        binding.format.text = selectedFormat.name
+        binding.format.text = if (selectedFormat == ExportFormat.XLSX) "Excel" else selectedFormat.name
         val csv = selectedFormat == ExportFormat.CSV
         binding.DelimiterRow.isVisible = csv
         binding.utf8Bom.isVisible = csv

@@ -238,7 +238,7 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                         progressViewModel.onTaskCompleted(
                             buildList {
                                 if (!legacyShare && documentList.isNotEmpty()) {
-                                    if (exportFormat == ExportFormat.CSV) {
+                                    if (exportFormat == ExportFormat.CSV || exportFormat == ExportFormat.XLSX) {
                                         add(
                                             OpenAction(
                                                 mimeType = exportFormat.mimeType,
