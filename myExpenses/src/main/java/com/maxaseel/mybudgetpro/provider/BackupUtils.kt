@@ -16,6 +16,7 @@ import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.sync.GenericAccountService
 import com.maxaseel.mybudgetpro.sync.SyncAdapter
+import com.maxaseel.mybudgetpro.util.BackupFolder
 import com.maxaseel.mybudgetpro.util.AppDirHelper
 import com.maxaseel.mybudgetpro.util.ZipUtils
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
@@ -30,10 +31,12 @@ fun doBackup(
     context: Context,
     prefHandler: PrefHandler,
     syncBackend: String?,
-    lenientMode: Boolean = false
-): Result<Pair<DocumentFile, List<DocumentFile>>> = AppDirHelper.checkAppDir(
-    context
-).mapCatching { appDir ->
+    lenientMode: Boolean = false,
+    fileName: String? = null
+): Result<Pair<DocumentFile, List<DocumentFile>>> = runCatching {
+    val appDir = if (fileName == null) AppDirHelper.checkAppDir(context).getOrThrow()
+    else BackupFolder.shared(context)?.takeIf(AppDirHelper::isWritableDirectory)
+        ?: throw localizedThrowable(context, R.string.backup_folder_required)
     val password = try {
         val legacyPassword = prefHandler.getString(PrefKey.EXPORT_PASSWORD, null)
         context.injector.securePreferenceDataStore()
@@ -42,13 +45,19 @@ fun doBackup(
         throw localizedThrowable(context, R.string.backup_error_passphrase_decryption)
     }
     val encrypted = !TextUtils.isEmpty(password)
-    val backupFile =
-        requireBackupFile(appDir, prefHandler.backupFilePrefix, encrypted)
-            ?: throw localizedThrowable(context, R.string.io_error_backupdir_null)
     val cacheDir = AppDirHelper.newWorkingDirectory(context, "backup").getOrThrow()
-    backup(cacheDir, context, prefHandler, lenientMode).getOrThrow()
     try {
-        ZipUtils.zipBackup(context, cacheDir, backupFile, password, lenientMode)
+        backup(cacheDir, context, prefHandler, lenientMode).getOrThrow()
+        val backupFile = (
+            if (fileName == null) requireBackupFile(appDir, prefHandler.backupFilePrefix, encrypted)
+            else createNamedBackup(appDir, fileName, encrypted)
+        ) ?: throw localizedThrowable(context, R.string.io_error_backupdir_null)
+        try {
+            ZipUtils.zipBackup(context, cacheDir, backupFile, password, lenientMode)
+        } catch (error: Throwable) {
+            runCatching { backupFile.delete() }
+            throw error
+        }
         syncBackend?.let {
             try {
                 sync(context.contentResolver, it, backupFile)
@@ -56,7 +65,7 @@ fun doBackup(
                 if (!lenientMode) throw e
             }
         }
-        backupFile to listOldBackups(appDir, prefHandler)
+        backupFile to if (fileName == null) listOldBackups(appDir, prefHandler) else emptyList()
     } catch (e: Throwable) {
         CrashHandler.report(e)
         throw if (e is OutOfMemoryError && encrypted) {
@@ -139,3 +148,15 @@ private fun requireBackupFile(
 fun getBackupDbFile(backupDir: File?) = File(backupDir, BACKUP_DB_FILE_NAME)
 fun getBackupPrefFile(backupDir: File?) = File(backupDir, BACKUP_PREF_FILE_NAME)
 fun getBackupDataStoreFile(backupDir: File?) = File(backupDir, BACKUP_DATASTORE_FILE_NAME)
+
+internal fun createNamedBackup(directory: DocumentFile, requestedName: String, encrypted: Boolean): DocumentFile? {
+    val base = requestedName.trim().let { if (BackupFolder.isBackupName(it)) it.substringBeforeLast('.') else it }
+    require(BackupFolder.validBaseName(base))
+    val extension = if (encrypted) "enc" else "zip"
+    val mimeType = if (encrypted) "application/octet-stream" else "application/zip"
+    val existing = directory.listFiles().mapNotNull { it.name }.toHashSet()
+    val name = generateSequence(1) { it + 1 }
+        .map { if (it == 1) "$base.$extension" else "$base ($it).$extension" }
+        .first { it !in existing }
+    return AppDirHelper.buildFile(directory, name, mimeType, allowExisting = false)
+}

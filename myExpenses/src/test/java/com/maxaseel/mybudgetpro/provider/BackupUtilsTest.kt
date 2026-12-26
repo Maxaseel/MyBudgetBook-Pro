@@ -1,6 +1,10 @@
 package com.maxaseel.mybudgetpro.provider
 
 import androidx.test.core.app.ApplicationProvider
+import androidx.documentfile.provider.DocumentFile
+import com.maxaseel.mybudgetpro.util.BackupFolder
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +23,33 @@ import com.maxaseel.mybudgetpro.preference.SecurePreferenceDataStore
 
 @RunWith(RobolectricTestRunner::class)
 class BackupUtilsTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    @Test
+    fun listsNonemptyBackupFilesNewestFirstRegardlessOfPrefixOrCase() {
+        val folder = temp.newFolder()
+        folder.resolve("نسخة قديمة.ZIP").apply { writeText("test"); setLastModified(1_000L) }
+        folder.resolve("نسخة جديدة.enc").apply { writeText("test"); setLastModified(2_000L) }
+        folder.resolve("incomplete.zip").createNewFile()
+        folder.resolve("statement.csv").writeText("test")
+        folder.resolve("nested.zip").mkdir()
+
+        assertThat(BackupFolder.files(DocumentFile.fromFile(folder)).map { it.name })
+            .containsExactly("نسخة جديدة.enc", "نسخة قديمة.ZIP").inOrder()
+    }
+
+    @Test
+    fun namedBackupKeepsExistingFilesAndUsesTheActualArchiveExtension() {
+        val folder = temp.newFolder()
+        val original = folder.resolve("نسخة.enc").apply { writeText("existing") }
+        val next = createNamedBackup(DocumentFile.fromFile(folder), "نسخة.zip", encrypted = true)
+        assertThat(next?.name).isEqualTo("نسخة (2).enc")
+        assertThat(original.readText()).isEqualTo("existing")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            createNamedBackup(DocumentFile.fromFile(folder), "../outside", encrypted = false)
+        }
+    }
+
 
     @Test
     fun doBackup_whenDecryptionFails_returnsFailureWithRecoveryMessage() {

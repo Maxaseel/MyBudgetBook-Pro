@@ -5,6 +5,13 @@ import android.content.DialogInterface
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import com.maxaseel.mybudgetpro.util.BackupFolder
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.appcompat.app.AlertDialog
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.databinding.ConfirmBackupDialogBinding
@@ -14,8 +21,15 @@ class ConfirmBackupDialogFragment :
     DialogViewBinding<ConfirmBackupDialogBinding>(),
     DialogInterface.OnClickListener {
 
+    override val fullScreenIfNotLarge = true
+
+    private var browser: BackupFolderBrowser? = null
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+        it?.let { uri -> browser?.selected(uri) }
+    }
+
     interface ConfirmBackupDialogListener {
-        fun onConfirmBackup(syncBackend: String?)
+        fun onConfirmBackup(syncBackend: String?, fileName: String?)
         fun onCancelBackup()
     }
 
@@ -39,6 +53,18 @@ class ConfirmBackupDialogFragment :
         }
 
         binding.message.text = message
+        val folderView = binding.root.findViewById<View>(R.id.backup_folder_browser)
+        val lenient = args.getBoolean(KEY_LENIENT)
+        folderView.visibility = if (lenient) View.GONE else View.VISIBLE
+        if (!lenient) {
+            browser = BackupFolderBrowser(this, folderView, forBackup = true).also {
+                it.onFolderClick { folderPicker.launch(it) }
+            }
+            val date = LocalDateTime.now().format(DateTimeFormatter.ofPattern("uuuu.MM.dd-HHmmss", Locale.ROOT))
+            folderView.findViewById<EditText>(R.id.backup_file_name).setText(
+                getString(R.string.menu_backup) + " " + date
+            )
+        }
 
         when {
             accounts.isEmpty() -> {
@@ -89,6 +115,35 @@ class ConfirmBackupDialogFragment :
         return builder.create()
     }
 
+    override fun onStart() {
+        super.onStart()
+        browser?.refreshIfIdle()
+        val alert = dialog as AlertDialog
+        alert.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+            layoutParams = layoutParams.apply { width = android.view.ViewGroup.LayoutParams.MATCH_PARENT }
+            setOnClickListener {
+                val lenient = requireArguments().getBoolean(KEY_LENIENT)
+                val field = binding.root.findViewById<EditText>(R.id.backup_file_name)
+                if (!lenient && !BackupFolder.validBaseName(field.text.toString().trim())) {
+                    field.error = getString(R.string.backup_invalid_file_name)
+                    return@setOnClickListener
+                }
+                if (!lenient && browser?.writable != true) {
+                    Toast.makeText(requireContext(), R.string.backup_folder_required, Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                onClick(alert, AlertDialog.BUTTON_POSITIVE)
+                dismiss()
+            }
+        }
+    }
+
+    override fun onDestroyView() {
+        browser?.close()
+        browser = null
+        super.onDestroyView()
+    }
+
     override fun onClick(dialog: DialogInterface, which: Int) {
         val listener = activity as? ConfirmBackupDialogListener ?: return
         if (which == AlertDialog.BUTTON_POSITIVE) {
@@ -118,7 +173,9 @@ class ConfirmBackupDialogFragment :
                     }
                 }
             }
-            listener.onConfirmBackup(syncBackend)
+            val name = if (requireArguments().getBoolean(KEY_LENIENT)) null else
+                binding.root.findViewById<EditText>(R.id.backup_file_name).text.toString().trim()
+            listener.onConfirmBackup(syncBackend, name)
         } else {
             listener.onCancelBackup()
         }
@@ -129,6 +186,7 @@ class ConfirmBackupDialogFragment :
     }
 
     companion object {
+        private const val KEY_LENIENT = "lenient"
         private const val KEY_MESSAGE = "message"
         private const val KEY_IS_PROTECTED = "isProtected"
         private const val KEY_ACCOUNTS = "accounts"
@@ -136,9 +194,11 @@ class ConfirmBackupDialogFragment :
         fun newInstance(
             message: CharSequence,
             isProtected: Boolean,
-            accounts: Array<String>
+            accounts: Array<String>,
+            lenient: Boolean
         ): ConfirmBackupDialogFragment = ConfirmBackupDialogFragment().apply {
             arguments = Bundle().apply {
+                putBoolean(KEY_LENIENT, lenient)
                 putCharSequence(KEY_MESSAGE, message)
                 putBoolean(KEY_IS_PROTECTED, isProtected)
                 putStringArray(KEY_ACCOUNTS, accounts)

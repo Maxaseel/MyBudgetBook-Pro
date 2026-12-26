@@ -1275,4 +1275,16 @@
     <string name="export_pdf_summary_currency_required">Select the currency column when summarizing more than one currency.</string>
     <string name="pdf_transfer_account">Transfer account</string>
     <string name="pdf_original_currency">Original currency</string>
+    <string name="backup_choose_folder">Choose a backup folder</string>
+    <string name="backup_folder_selected">Backup folder: %1$s</string>
+    <string name="backup_file_name">Backup file name</string>
+    <string name="backup_folder_required">Choose a writable backup folder to save this file.</string>
+    <string name="backup_folder_unavailable">Cannot access this backup folder. Choose it again.</string>
+    <string name="backup_invalid_file_name">Enter a file name without slashes.</string>
+    <string name="backup_loading_files">Looking for backups…</string>
+    <string name="backup_destination_warning">Database and preferences will be saved to the selected folder.</string>
+    <plurals name="backup_available_files">
+        <item quantity="one">%d file available</item>
+        <item quantity="other">%d files available</item>
+    </plurals>
 </resources>

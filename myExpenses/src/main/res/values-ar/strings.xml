@@ -1223,4 +1223,20 @@
     <string name="export_pdf_summary_currency_required">اختر عمود العملة عند تلخيص أكثر من عملة.</string>
     <string name="pdf_transfer_account">حساب التحويل</string>
     <string name="pdf_original_currency">العملة الأصلية</string>
+    <string name="backup_choose_folder">اختر مجلد النسخ الاحتياطية</string>
+    <string name="backup_folder_selected">مجلد النسخ الاحتياطية: %1$s</string>
+    <string name="backup_file_name">اسم ملف النسخة الاحتياطية</string>
+    <string name="backup_folder_required">اختر مجلدًا يمكن الكتابة فيه لحفظ النسخة الاحتياطية.</string>
+    <string name="backup_folder_unavailable">تعذّر الوصول إلى مجلد النسخ الاحتياطية. اختره مجددًا.</string>
+    <string name="backup_invalid_file_name">أدخل اسم ملف من دون شرطات مائلة.</string>
+    <string name="backup_loading_files">جارٍ البحث عن النسخ الاحتياطية…</string>
+    <string name="backup_destination_warning">ستُحفظ قاعدة البيانات والتفضيلات في المجلد المحدد.</string>
+    <plurals name="backup_available_files">
+        <item quantity="zero">لا توجد نسخ احتياطية (%d)</item>
+        <item quantity="one">ملف واحد متاح (%d)</item>
+        <item quantity="two">ملفان متاحان (%d)</item>
+        <item quantity="few">%d ملفات متاحة</item>
+        <item quantity="many">%d ملفًا متاحًا</item>
+        <item quantity="other">%d ملف متاح</item>
+    </plurals>
 </resources>

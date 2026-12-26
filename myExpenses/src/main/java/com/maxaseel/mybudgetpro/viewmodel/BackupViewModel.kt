@@ -15,14 +15,13 @@ import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.provider.doBackup
-import com.maxaseel.mybudgetpro.util.AppDirHelper
 import com.maxaseel.mybudgetpro.util.crypt.EncryptionHelper
 import com.maxaseel.mybudgetpro.util.io.displayName
 
 class BackupViewModel(application: Application) : ContentResolvingAndroidViewModel(application) {
 
     sealed class BackupState {
-        class Prepared(val appDir: Result<DocumentFile>) : BackupState()
+        object Prepared : BackupState()
         object Running : BackupState()
         class Completed(
             val result:
@@ -37,7 +36,7 @@ class BackupViewModel(application: Application) : ContentResolvingAndroidViewMod
 
     fun getBackupState(): LiveData<BackupState> = backupState
 
-    fun doBackup(syncBackend: String?, lenientMode: Boolean) {
+    fun doBackup(syncBackend: String?, lenientMode: Boolean, fileName: String?) {
         viewModelScope.launch(coroutineDispatcher) {
             backupState.postValue(BackupState.Running)
             backupState.postValue(
@@ -46,7 +45,8 @@ class BackupViewModel(application: Application) : ContentResolvingAndroidViewMod
                         getApplication(),
                         prefHandler,
                         syncBackend,
-                        lenientMode
+                        lenientMode,
+                        fileName
                     ).mapCatching { (backupFile, oldBackups) ->
                         val requireConfirmation =
                             prefHandler.getBoolean(PrefKey.PURGE_BACKUP_REQUIRE_CONFIRMATION, true)
@@ -79,7 +79,7 @@ class BackupViewModel(application: Application) : ContentResolvingAndroidViewMod
 
     fun prepare() {
         viewModelScope.launch(coroutineDispatcher) {
-            backupState.postValue(BackupState.Prepared(AppDirHelper.checkAppDir(getApplication())))
+            backupState.postValue(BackupState.Prepared)
         }
     }
 

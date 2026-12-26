@@ -7,16 +7,21 @@ import android.os.Bundle
 import android.view.View
 import android.widget.CheckBox
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import com.maxaseel.mybudgetpro.util.BackupFolder
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.BackupRestoreActivity
 import com.maxaseel.mybudgetpro.util.ImportFileResultHandler
-import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler.Companion.report
 
 class BackupSourcesDialogFragment() : ImportSourceDialogFragment() {
     private lateinit var encrypt: CheckBox
-    override val withSelectFromAppFolder = true
+    override val fullScreenIfNotLarge = true
+    private var browser: BackupFolderBrowser? = null
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+        it?.let { uri -> browser?.selected(uri) }
+    }
 
     // Normally, it is recommended to pass configuration to fragment via setArguments,
     // but since we save uri in instance state, it is safe to set it in constructor
@@ -35,7 +40,24 @@ class BackupSourcesDialogFragment() : ImportSourceDialogFragment() {
             } else {
                 View.VISIBLE
             }
-        view.findViewById<View>(R.id.summary).visibility = selectorVisibility
+        val folderView = view.findViewById<View>(R.id.backup_folder_browser)
+        folderView.visibility = selectorVisibility
+        if (!backupRestoreActivity.calledExternally) {
+            browser = BackupFolderBrowser(this, folderView, forBackup = false) { file ->
+                try {
+                    uri = file
+                    filenameEditText.setText(requireContext().contentResolver.getDisplayName(file))
+                    setButtonState()
+                    if (isReady) {
+                        onClick(requireDialog(), AlertDialog.BUTTON_POSITIVE)
+                        dismiss()
+                    } else Toast.makeText(requireContext(), R.string.backup_folder_unavailable, Toast.LENGTH_LONG).show()
+                } catch (error: Exception) {
+                    Toast.makeText(requireContext(), error.message, Toast.LENGTH_LONG).show()
+                }
+            }.also { it.onFolderClick { folderPicker.launch(it) } }
+        }
+        view.findViewById<View>(R.id.summary).visibility = View.GONE
         view.findViewById<View>(R.id.btn_browse).visibility = selectorVisibility
         encrypt = view.findViewById(R.id.encrypt_database)
         if (backupRestoreActivity.explicitEncryptChoice == null && prefHandler.encryptDatabase) {
@@ -64,23 +86,19 @@ class BackupSourcesDialogFragment() : ImportSourceDialogFragment() {
     override val typeName = "Zip"
     override val prefKey = "backup_restore_file_uri"
 
-    override fun checkTypeParts(mimeType: String, extension: String): Boolean {
-        val typeParts = mimeType.split("/")
-        if (typeParts[0] == "application" &&
-            ((typeParts[1] == "zip") || (typeParts[1]) == "octet-stream") &&
-            (extension == "" || extension == "zip" || extension == "enc")
-        ) {
-            return true
-        }
-        if (extension == "zip" || extension == "enc") {
-            report(
-                Exception(
-                    "Found resource with extension $extension and unexpected mime type ${typeParts[0]}/${typeParts[1]}"
-                )
-            )
-            return true
-        }
-        return false
+    override fun checkTypeParts(mimeType: String, extension: String): Boolean =
+        BackupFolder.isBackupName("backup.$extension") ||
+            (extension.isEmpty() && mimeType in setOf("application/zip", "application/octet-stream"))
+
+    override fun onResume() {
+        super.onResume()
+        browser?.refreshIfIdle()
+    }
+
+    override fun onDestroyView() {
+        browser?.close()
+        browser = null
+        super.onDestroyView()
     }
 
     override fun onClick(dialog: DialogInterface, id: Int) {

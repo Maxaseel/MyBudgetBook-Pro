@@ -42,7 +42,6 @@ import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.preference.SecurePreferenceDataStore
 import com.maxaseel.mybudgetpro.sync.GenericAccountService
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
-import com.maxaseel.mybudgetpro.util.io.displayName
 import com.maxaseel.mybudgetpro.util.safeMessage
 import com.maxaseel.mybudgetpro.viewmodel.BackupViewModel
 import com.maxaseel.mybudgetpro.viewmodel.BackupViewModel.BackupState
@@ -81,7 +80,7 @@ class BackupRestoreActivity :
                 }
             }
             when (backupState) {
-                is BackupState.Prepared -> backupState.appDir.onSuccess { file ->
+                is BackupState.Prepared -> {
                     if (supportFragmentManager.findFragmentByTag(FRAGMENT_TAG_CONFIRM_BACKUP) ==
                         null
                     ) {
@@ -94,15 +93,10 @@ class BackupRestoreActivity :
                             )
                         } catch (_: DecryptionException) {
                             abort(getString(R.string.backup_error_passphrase_decryption))
-                            return@onSuccess
+                            return@observe
                         }
-                        val message = StringBuilder().append(
-                            getString(
-                                R.string.warning_backup,
-                                file.displayName
-                            )
-                        )
-                            .append(" ")
+                        val lenient = intent.getBooleanExtra(EXTRA_LENIENT_MODE, false)
+                        val message = StringBuilder(getString(R.string.backup_destination_warning)).append(" ")
                         if (isProtected) {
                             message.append(getString(R.string.warning_backup_protected)).append(" ")
                         } else if (prefHandler.getBoolean(PrefKey.PROTECTION_LEGACY, false) ||
@@ -117,11 +111,10 @@ class BackupRestoreActivity :
                         ConfirmBackupDialogFragment.newInstance(
                             message.toString(),
                             isProtected,
-                            accounts
+                            accounts,
+                            lenient
                         ).show(supportFragmentManager, FRAGMENT_TAG_CONFIRM_BACKUP)
                     }
-                }.onFailure {
-                    abort(it.safeMessage)
                 }
 
                 is Running -> showSnackBarIndefinite(R.string.menu_backup)
@@ -353,8 +346,8 @@ class BackupRestoreActivity :
         return false
     }
 
-    override fun onConfirmBackup(syncBackend: String?) {
-        backupViewModel.doBackup(syncBackend, intent.getBooleanExtra(EXTRA_LENIENT_MODE, false))
+    override fun onConfirmBackup(syncBackend: String?, fileName: String?) {
+        backupViewModel.doBackup(syncBackend, intent.getBooleanExtra(EXTRA_LENIENT_MODE, false), fileName)
     }
 
     override fun onCancelBackup() {
