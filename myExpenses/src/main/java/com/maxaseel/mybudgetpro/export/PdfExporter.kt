@@ -32,7 +32,8 @@ class PdfExporter(
     dateFormat: String,
     private val pdfDecimalSeparator: Char,
     private val withSummary: Boolean,
-    private val columns: List<PdfColumn>
+    private val columns: List<PdfColumn>,
+    private val headerStyle: PdfHeaderStyle = PdfHeaderStyle()
 ) : AbstractExporter(account, currencyContext, filter, notYetExportedP, dateFormat, pdfDecimalSeparator, ENCODING_UTF_8) {
     override val format = if (withSummary) ExportFormat.PDF_SUMMARY else ExportFormat.PDF
     override val useCategoryOfFirstPartForParent = false
@@ -85,7 +86,7 @@ class PdfExporter(
         val rows = File.createTempFile("pdf-rows-", ".jsonl", context.cacheDir)
         return try {
             exportRows(context, rows).fold(
-                onSuccess = { writePdf(context, outputStream, listOf(rows), withSummary, columns, pdfDecimalSeparator) },
+                onSuccess = { writePdf(context, outputStream, listOf(rows), withSummary, columns, pdfDecimalSeparator, headerStyle) },
                 onFailure = { Result.failure(it) }
             )
         } finally {
@@ -100,7 +101,8 @@ class PdfExporter(
             files: List<File>,
             withSummary: Boolean,
             columns: List<PdfColumn>,
-            decimalSeparator: Char = '.'
+            decimalSeparator: Char = '.',
+            headerStyle: PdfHeaderStyle = PdfHeaderStyle()
         ): Result<DocumentFile> = runCatching {
             require(pdfColumnsAreValid(columns, withSummary)) { context.getString(R.string.export_pdf_columns_error) }
             val summaries = linkedMapOf<Pair<String, String>, Pair<BigDecimal, BigDecimal>>()
@@ -111,10 +113,13 @@ class PdfExporter(
                 val padding = PdfPadding.all(3f)
                 NativePdfWriter.fromPreferences(context, context.injector.prefHandler()).use { writer ->
                     writer.addParagraph(context.getString(R.string.import_select_transactions), PdfTextStyle.TITLE)
+                    fun heading(text: String) = PdfCell.text(
+                        headerStyle.styledText(text, writer.baseFontSizePt), PdfTextStyle.BOLD,
+                        PdfAlign.CENTER, padding = padding, borders = borders, backgroundColor = headerStyle.color
+                    )
                     writer.table(
                         weights = columns.map { it.weight }.toFloatArray(),
-                        header = columns.map { PdfCell.text(context.getString(it.label), PdfTextStyle.BOLD,
-                            padding = padding, borders = borders) }
+                        header = columns.map { heading(context.getString(it.label)) }
                     ) {
                         files.forEach { file -> file.useLines { lines -> lines.forEach { line ->
                             val entry = JSONObject(line).put("rowNumber", ++rowNumber)
@@ -127,8 +132,7 @@ class PdfExporter(
                                 val style = if (column == PdfColumn.AMOUNT) {
                                     if (amount.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME
                                 } else if (entry.getBoolean("part")) PdfTextStyle.SMALL else PdfTextStyle.NORMAL
-                                PdfCell.text(display, style, if (column == PdfColumn.AMOUNT) PdfAlign.END else PdfAlign.START,
-                                    padding = padding, borders = borders)
+                                PdfCell.text(display, style, PdfAlign.CENTER, padding = padding, borders = borders)
                             })
                             if (withSummary) addPdfSummary(summaries, entry, columns, context.getString(R.string.unmapped))
                         } } }
@@ -139,8 +143,8 @@ class PdfExporter(
                         }
                         writer.addParagraph(context.getString(R.string.dashboard_category_summary), PdfTextStyle.HEADER, spacingBefore = 12f)
                         writer.table(floatArrayOf(4f, 2f), header = listOf(
-                            PdfCell.text(context.getString(R.string.category), PdfTextStyle.BOLD, padding = padding, borders = borders),
-                            PdfCell.text(context.getString(R.string.amount), PdfTextStyle.BOLD, PdfAlign.END, padding = padding, borders = borders)
+                            heading(context.getString(R.string.category)),
+                            heading(context.getString(R.string.amount))
                         )) {
                             summaries.forEach { (key, values) ->
                                 val total = values.first.add(values.second)
@@ -150,8 +154,8 @@ class PdfExporter(
                                         groupingSeparator = if (decimalSeparator == '.') ',' else '.'
                                     }
                                 }.format(total)
-                                row(PdfCell.text(key.first, padding = padding, borders = borders),
-                                    PdfCell.text(formatted + if (PdfColumn.CURRENCY in columns) " ${key.second}" else "", if (total.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME, PdfAlign.END, padding = padding, borders = borders))
+                                row(PdfCell.text(key.first, align = PdfAlign.CENTER, padding = padding, borders = borders),
+                                    PdfCell.text(formatted + if (PdfColumn.CURRENCY in columns) " ${key.second}" else "", if (total.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME, PdfAlign.CENTER, padding = padding, borders = borders))
                             }
                         }
                     }

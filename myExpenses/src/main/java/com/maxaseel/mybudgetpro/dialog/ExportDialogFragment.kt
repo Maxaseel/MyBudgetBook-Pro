@@ -16,6 +16,9 @@ package com.maxaseel.mybudgetpro.dialog
 
 import android.app.DatePickerDialog
 import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.text.InputType
 import android.content.DialogInterface
 import android.net.Uri
 import android.os.Bundle
@@ -27,6 +30,8 @@ import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.view.MenuItem
+import android.widget.ArrayAdapter
+import android.widget.TextView
 import android.widget.CompoundButton
 import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,6 +64,7 @@ import com.maxaseel.mybudgetpro.databinding.ExportDialogBinding
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_LATIN_1
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8_BOM
+import com.maxaseel.mybudgetpro.export.PdfHeaderStyle
 import com.maxaseel.mybudgetpro.export.PdfColumn
 import com.maxaseel.mybudgetpro.export.defaultPdfColumns
 import com.maxaseel.mybudgetpro.export.pdfExportIsReady
@@ -90,6 +96,8 @@ import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_A
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_FILTER
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_NEWEST_FIRST
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_PDF_COLUMNS
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_PDF_HEADER_COLOR
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_PDF_HEADER_SIZE
 import com.maxaseel.mybudgetpro.util.Utils
 import com.maxaseel.mybudgetpro.util.timeFormatterPattern
 import com.maxaseel.mybudgetpro.util.ui.configurePopupAnchor
@@ -125,6 +133,8 @@ class ExportDialogFragment :
     private var newestFirst = false
     private var pdfColumns: List<PdfColumn> = defaultPdfColumns
     private var pdfColumnsConfirmed = false
+    private var pdfHeaderColor = PdfHeaderStyle.DEFAULT_COLOR
+    private var pdfHeaderSize = PdfHeaderStyle.DEFAULT_FONT_SIZE
 
     private val selectCategories = registerForActivityResult(PickCategoryContract()) { result ->
         val selected = result as? CategoryCriterion
@@ -155,6 +165,8 @@ class ExportDialogFragment :
         outState.putBoolean(KEY_EXPORT_NEWEST_FIRST, newestFirst)
         outState.putStringArray(KEY_PDF_COLUMNS, pdfColumns.map { it.name }.toTypedArray())
         outState.putBoolean(STATE_PDF_COLUMNS_CONFIRMED, pdfColumnsConfirmed)
+        outState.putInt(KEY_PDF_HEADER_COLOR, pdfHeaderColor)
+        outState.putInt(KEY_PDF_HEADER_SIZE, pdfHeaderSize)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -248,6 +260,11 @@ class ExportDialogFragment :
             PdfColumn.entries.firstOrNull { it.name == name }
         } ?: defaultPdfColumns
         pdfColumnsConfirmed = savedInstanceState?.getBoolean(STATE_PDF_COLUMNS_CONFIRMED) ?: false
+        pdfHeaderColor = savedInstanceState?.getInt(KEY_PDF_HEADER_COLOR, PdfHeaderStyle.DEFAULT_COLOR) ?: PdfHeaderStyle.DEFAULT_COLOR
+        pdfHeaderSize = savedInstanceState?.getInt(KEY_PDF_HEADER_SIZE, PdfHeaderStyle.DEFAULT_FONT_SIZE) ?: PdfHeaderStyle.DEFAULT_FONT_SIZE
+        binding.exportPdfHeaderColor.setOnClickListener { choosePdfHeaderColor() }
+        binding.exportPdfHeaderSize.setOnClickListener { choosePdfHeaderSize() }
+        updatePdfHeaderStyle()
         binding.format.setOnClickListener {
             val formats = listOf(ExportFormat.CSV, ExportFormat.XLSX, ExportFormat.HTML,
                 ExportFormat.PDF, ExportFormat.PDF_SUMMARY, ExportFormat.QIF, ExportFormat.JSON)
@@ -681,6 +698,8 @@ class ExportDialogFragment :
                 putBoolean(KEY_EXPORT_NEWEST_FIRST, newestFirst)
                 if (format == ExportFormat.PDF || format == ExportFormat.PDF_SUMMARY) {
                     putStringArray(KEY_PDF_COLUMNS, pdfColumns.map { it.name }.toTypedArray())
+                    putInt(KEY_PDF_HEADER_COLOR, pdfHeaderColor)
+                    putInt(KEY_PDF_HEADER_SIZE, pdfHeaderSize)
                 }
                 putSerializable(KEY_FORMAT, format)
                 putParcelable(KEY_EXPORT_DIRECTORY, exportFolder)
@@ -718,7 +737,10 @@ class ExportDialogFragment :
         binding.format.text = formatLabel(selectedFormat)
         val csv = selectedFormat == ExportFormat.CSV
         binding.DelimiterRow.isVisible = csv
-        binding.exportPdfColumns.isVisible = selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY
+        val isPdf = selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY
+        binding.exportPdfColumns.isVisible = isPdf
+        binding.exportPdfHeaderColor.isVisible = isPdf
+        binding.exportPdfHeaderSize.isVisible = isPdf
         binding.utf8Bom.isVisible = csv
         if (!csv && binding.Encoding.checkedButtonId == R.id.utf8_bom) {
             binding.Encoding.check(R.id.utf8)
@@ -770,6 +792,83 @@ class ExportDialogFragment :
             getAccountInfo().cannotResetConditions.isEmpty()
         if (!allowed) binding.exportDelete.isChecked = false
         binding.exportDelete.isEnabled = allowed
+    }
+
+    private fun updatePdfHeaderStyle() {
+        val hex = String.format(Locale.ROOT, "#%06X", pdfHeaderColor and 0xffffff)
+        binding.exportPdfHeaderColor.text = getString(R.string.export_pdf_header_color, hex)
+        binding.exportPdfHeaderSize.text = getString(R.string.export_pdf_header_size, pdfHeaderSize)
+    }
+
+    private fun choosePdfHeaderColor() {
+        val colors = intArrayOf(PdfHeaderStyle.DEFAULT_COLOR, Color.WHITE, Color.LTGRAY,
+            Color.rgb(190, 225, 190), Color.rgb(255, 230, 160), Color.rgb(245, 190, 190),
+            Color.rgb(31, 78, 121), Color.BLACK)
+        val choices = colors.map { String.format(Locale.ROOT, "#%06X", it and 0xffffff) } +
+            getString(R.string.export_pdf_custom_color)
+        val adapter = object : ArrayAdapter<String>(requireContext(), android.R.layout.simple_list_item_1, choices) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = super.getView(position, convertView, parent) as TextView
+                val swatch = colors.getOrNull(position)?.let { color ->
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(color)
+                        setStroke((resources.displayMetrics.density * 1).toInt().coerceAtLeast(1), Color.GRAY)
+                        val size = (resources.displayMetrics.density * 28).toInt()
+                        setSize(size, size)
+                    }
+                }
+                row.compoundDrawablePadding = (resources.displayMetrics.density * 12).toInt()
+                row.setCompoundDrawablesRelativeWithIntrinsicBounds(swatch, null, null, null)
+                return row
+            }
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.export_pdf_color_picker)
+            .setAdapter(adapter) { _, index ->
+                if (index < colors.size) {
+                    pdfHeaderColor = colors[index]
+                    updatePdfHeaderStyle()
+                } else chooseCustomPdfColor()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun chooseCustomPdfColor() {
+        val input = EditText(requireContext()).apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            setText(String.format(Locale.ROOT, "#%06X", pdfHeaderColor and 0xffffff))
+            setSingleLine()
+        }
+        val picker = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.export_pdf_custom_color).setView(input)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNegativeButton(android.R.string.cancel, null).create()
+        picker.setOnShowListener {
+            picker.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().trim()
+                if (!value.matches(Regex("#[0-9a-fA-F]{6}"))) {
+                    input.error = getString(R.string.export_pdf_invalid_color)
+                } else {
+                    pdfHeaderColor = Color.parseColor(value)
+                    updatePdfHeaderStyle()
+                    picker.dismiss()
+                }
+            }
+        }
+        picker.show()
+    }
+
+    private fun choosePdfHeaderSize() {
+        val sizes = intArrayOf(8, 10, 12, 14, 16, 18, 20, 24)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.export_pdf_size_picker)
+            .setSingleChoiceItems(sizes.map { it.toString() }.toTypedArray(), sizes.indexOf(pdfHeaderSize)) { picker, index ->
+                pdfHeaderSize = sizes[index]
+                updatePdfHeaderStyle()
+                picker.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun showPdfColumns() {

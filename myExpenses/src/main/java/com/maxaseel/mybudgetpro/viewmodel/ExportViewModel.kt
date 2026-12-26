@@ -26,6 +26,7 @@ import com.maxaseel.mybudgetpro.db2.markAsExported
 import com.maxaseel.mybudgetpro.export.CsvExporter
 import com.maxaseel.mybudgetpro.export.HtmlExporter
 import com.maxaseel.mybudgetpro.export.PdfExporter
+import com.maxaseel.mybudgetpro.export.PdfHeaderStyle
 import com.maxaseel.mybudgetpro.export.PdfColumn
 import com.maxaseel.mybudgetpro.export.XlsxExporter
 import com.maxaseel.mybudgetpro.export.JSONExporter
@@ -73,6 +74,8 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
         const val KEY_EXPORT_FILTER = "export_extra_filter"
         const val KEY_EXPORT_NEWEST_FIRST = "export_newest_first"
         const val KEY_PDF_COLUMNS = "export_pdf_columns"
+        const val KEY_PDF_HEADER_COLOR = "export_pdf_header_color"
+        const val KEY_PDF_HEADER_SIZE = "export_pdf_header_size"
 
         const val EXPORT_HANDLE_DELETED_DO_NOTHING = -1
         const val EXPORT_HANDLE_DELETED_UPDATE_BALANCE = 0
@@ -115,6 +118,11 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                     val type = args.getLong(KEY_TYPE, -1)
                     val pdfColumns = args.getStringArray(KEY_PDF_COLUMNS)?.map { PdfColumn.valueOf(it) }?.distinct()
                         ?: emptyList()
+
+                    val pdfHeaderStyle = PdfHeaderStyle(
+                        args.getInt(KEY_PDF_HEADER_COLOR, PdfHeaderStyle.DEFAULT_COLOR),
+                        args.getInt(KEY_PDF_HEADER_SIZE, PdfHeaderStyle.DEFAULT_FONT_SIZE)
+                    )
 
                     val explicitAccounts = args.getLongArray(KEY_EXPORT_ACCOUNTS)
                     val accountIds = if (explicitAccounts != null) {
@@ -286,7 +294,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
 
                                             ExportFormat.PDF, ExportFormat.PDF_SUMMARY -> PdfExporter(
                                                 account, currencyContext, filter, notYetExportedP,
-                                                dateFormat, decimalSeparator, format == ExportFormat.PDF_SUMMARY, pdfColumns
+                                                dateFormat, decimalSeparator, format == ExportFormat.PDF_SUMMARY, pdfColumns, pdfHeaderStyle
                                             )
 
                                             ExportFormat.HTML -> HtmlExporter(
@@ -357,7 +365,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                                 ?: Result.failure(createFileFailure(localizedContext, destDir, fileName))
                                         }
                                     (if (mergeXlsx) XlsxExporter.writeWorkbook(localizedContext, destination, xlsxRows)
-                                    else PdfExporter.writePdf(localizedContext, destination, xlsxRows, format == ExportFormat.PDF_SUMMARY, pdfColumns, decimalSeparator)).onSuccess {
+                                    else PdfExporter.writePdf(localizedContext, destination, xlsxRows, format == ExportFormat.PDF_SUMMARY, pdfColumns, decimalSeparator, pdfHeaderStyle)).onSuccess {
                                         add(it)
                                         publishProgress("..." + localizedContext.getString(R.string.export_sdcard_success, it.displayName))
                                     }.onFailure {

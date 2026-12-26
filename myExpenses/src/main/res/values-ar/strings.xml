@@ -1239,4 +1239,10 @@
         <item quantity="many">%d ملفًا متاحًا</item>
         <item quantity="other">%d ملف متاح</item>
     </plurals>
+    <string name="export_pdf_header_color">لون خلفية العناوين: %1$s</string>
+    <string name="export_pdf_header_size">حجم خط العناوين: %1$d نقطة</string>
+    <string name="export_pdf_color_picker">لون خلفية العناوين</string>
+    <string name="export_pdf_custom_color">لون مخصص (رمز سداسي)</string>
+    <string name="export_pdf_invalid_color">أدخل اللون بالشكل ‎#RRGGBB</string>
+    <string name="export_pdf_size_picker">حجم خط العناوين</string>
 </resources>

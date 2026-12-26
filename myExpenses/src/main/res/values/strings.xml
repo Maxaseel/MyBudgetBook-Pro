@@ -1287,4 +1287,10 @@
         <item quantity="one">%d file available</item>
         <item quantity="other">%d files available</item>
     </plurals>
+    <string name="export_pdf_header_color">Header background color: %1$s</string>
+    <string name="export_pdf_header_size">Header font size: %1$d pt</string>
+    <string name="export_pdf_color_picker">Header background color</string>
+    <string name="export_pdf_custom_color">Custom color (hex)</string>
+    <string name="export_pdf_invalid_color">Enter a color as #RRGGBB</string>
+    <string name="export_pdf_size_picker">Header font size</string>
 </resources>

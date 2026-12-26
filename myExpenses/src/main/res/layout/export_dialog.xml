@@ -144,6 +144,22 @@
                 android:text="@string/export_pdf_columns"
                 android:visibility="gone" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/exportPdfHeaderColor"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
+                android:text="@string/export_pdf_header_color" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/exportPdfHeaderSize"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
+                android:text="@string/export_pdf_header_size" />
+
             <TableRow android:gravity="center_vertical">
                 <TextView
                     style="@style/FormLabel.Condensed"

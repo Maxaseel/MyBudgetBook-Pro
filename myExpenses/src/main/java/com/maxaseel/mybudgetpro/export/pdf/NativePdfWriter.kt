@@ -183,7 +183,8 @@ data class PdfCell(
     val colSpan: Int = 1,
     val padding: PdfPadding = PdfPadding(),
     val borders: PdfBorders = PdfBorders.NONE,
-    val itemSpacing: Float = DEFAULT_LINE_SPACING_PT
+    val itemSpacing: Float = DEFAULT_LINE_SPACING_PT,
+    val backgroundColor: Int? = null
 ) {
     companion object {
         fun text(
@@ -192,13 +193,15 @@ data class PdfCell(
             align: PdfAlign = PdfAlign.START,
             colSpan: Int = 1,
             padding: PdfPadding = PdfPadding(),
-            borders: PdfBorders = PdfBorders.NONE
+            borders: PdfBorders = PdfBorders.NONE,
+            backgroundColor: Int? = null
         ): PdfCell = PdfCell(
             items = if (text == null) emptyList() else listOf(text to style),
             align = align,
             colSpan = colSpan,
             padding = padding,
-            borders = borders
+            borders = borders,
+            backgroundColor = backgroundColor
         )
     }
 }
@@ -497,6 +500,9 @@ class NativePdfWriter(
 
     val isRtl: Boolean
         get() = config.isRtl
+
+    val baseFontSizePt: Float
+        get() = config.baseFontSizePt
 
     val contentWidthPt: Float
         get() = config.pageWidthPt - config.marginLeftPt - config.marginRightPt
@@ -1035,6 +1041,13 @@ class NativePdfWriter(
         for ((cell, widthPt, totalHeightPt, layouts) in measured) {
             val cellLeft = if (config.isRtl) x - widthPt else x
             val cellRight = cellLeft + widthPt
+            cell.backgroundColor?.let { color ->
+                canvas.drawRect(
+                    cellLeft * VIRTUAL_DPI_SCALE, rowTop * VIRTUAL_DPI_SCALE,
+                    cellRight * VIRTUAL_DPI_SCALE, rowBottom * VIRTUAL_DPI_SCALE,
+                    Paint().apply { this.color = color; style = Paint.Style.FILL }
+                )
+            }
             val padding = cell.padding
             val innerContentH = totalHeightPt - padding.top - padding.bottom
             val availableInnerH = rowHeightPt - padding.top - padding.bottom

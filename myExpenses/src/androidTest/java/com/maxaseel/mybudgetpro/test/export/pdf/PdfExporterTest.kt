@@ -10,6 +10,7 @@ import com.google.common.truth.Truth.assertThat
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.export.PdfExporter
 import com.maxaseel.mybudgetpro.export.PdfColumn
+import com.maxaseel.mybudgetpro.export.PdfHeaderStyle
 import java.io.File
 import org.json.JSONObject
 import org.junit.Test
@@ -82,7 +83,7 @@ class PdfExporterTest {
                 put("part", false)
                 put("summary", true)
             }.toString() + "\n")
-            PdfExporter.writePdf(context, lazy { Result.success(DocumentFile.fromFile(output)) }, listOf(rows), true, PdfColumn.entries).getOrThrow()
+            PdfExporter.writePdf(context, lazy { Result.success(DocumentFile.fromFile(output)) }, listOf(rows), true, PdfColumn.entries, headerStyle = PdfHeaderStyle(android.graphics.Color.MAGENTA, 16)).getOrThrow()
             assertThat(output.readBytes().take(4).toByteArray().toString(Charsets.US_ASCII)).isEqualTo("%PDF")
             ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
                 PdfRenderer(descriptor).use { pdf ->
@@ -90,6 +91,9 @@ class PdfExporterTest {
                     pdf.openPage(0).use { page ->
                         val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        val pixels = IntArray(bitmap.width * bitmap.height)
+                        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                        assertThat(pixels.any { (it and 0x00ffffff) == 0x00ff00ff }).isTrue()
                         bitmap.recycle()
                     }
                 }

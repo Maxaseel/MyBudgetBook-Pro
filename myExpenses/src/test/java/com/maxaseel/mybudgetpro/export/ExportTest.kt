@@ -1081,6 +1081,21 @@ class ExportTest : BaseTestWithRepository() {
     }
 
     @Test
+    fun pdfHeaderStyleKeepsTextReadableAndUsesChosenSize() {
+        val light = PdfHeaderStyle(android.graphics.Color.WHITE, 18).styledText("العنوان", 12f) as android.text.Spanned
+        val dark = PdfHeaderStyle(android.graphics.Color.BLACK, 8).styledText("Name", 12f) as android.text.Spanned
+        expect.that(light.getSpans(0, light.length, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
+            .isEqualTo(android.graphics.Color.BLACK)
+        expect.that(dark.getSpans(0, dark.length, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
+            .isEqualTo(android.graphics.Color.WHITE)
+        expect.that(light.getSpans(0, light.length, android.text.style.RelativeSizeSpan::class.java).single().sizeChange)
+            .isEqualTo(1.5f)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            PdfHeaderStyle(android.graphics.Color.WHITE, 100)
+        }
+    }
+
+    @Test
     fun pdfColumnSelectionProjectsOnlySelectedFields() {
         val entry = org.json.JSONObject().apply {
             put("rowNumber", 42)
