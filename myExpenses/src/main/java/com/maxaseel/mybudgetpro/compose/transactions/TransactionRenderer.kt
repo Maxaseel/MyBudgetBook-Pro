@@ -72,6 +72,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.math.BigDecimal
@@ -335,12 +336,12 @@ abstract class ItemRenderer(
     }
 
     @Composable
-    protected fun Transaction2.CategoryIcon(resolvedExtraInfo: ResolvedExtraInfo?) {
+    protected fun Transaction2.CategoryIcon(resolvedExtraInfo: ResolvedExtraInfo?, iconSize: TextUnit = 30.sp) {
         if (withCategoryIcon) {
             val resolvedIcons =
                 (resolvedExtraInfo as? ResolvedExtraInfo.Split)?.items?.mapNotNull { it.second }
             val trade = (resolvedExtraInfo as? ResolvedExtraInfo.Trade)?.trade
-            Box(modifier = Modifier.size(30.sp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(iconSize), contentAlignment = Alignment.Center) {
                 when {
                     trade != null -> {
                         Icon(
@@ -739,17 +740,17 @@ class DashboardTransactionRenderer(
         val title = transaction.party?.displayName?.takeIf { it.isNotBlank() }
             ?: primary.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.unmapped)
-        transaction.CategoryIcon(resolvedExtraInfo)
+        transaction.CategoryIcon(resolvedExtraInfo, iconSize = 20.sp)
         transaction.StatusToggle()
-        Column(Modifier.weight(1f).padding(horizontal = 5.dp, vertical = 5.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             val details = listOfNotNull(
                 primary.takeIf { it.isNotBlank() && it != title },
                 (transaction.accountLabel ?: fallbackAccountLabel)?.takeIf { it.isNotBlank() },
                 transaction.referenceNumber?.takeIf { it.isNotBlank() }
             ).joinToString(", ")
-            if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodyMedium,
+            if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             transaction.comment?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -773,7 +774,7 @@ class DashboardTransactionRenderer(
         }
     }
 
-    override fun Modifier.height() = this.heightIn(min = 64.dp)
+    override fun Modifier.height() = this.heightIn(min = 48.dp)
 }
 
 enum class RenderType {

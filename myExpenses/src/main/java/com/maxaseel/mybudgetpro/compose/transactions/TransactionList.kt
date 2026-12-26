@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -670,12 +671,13 @@ fun TransactionList(
                                             onEvent
                                         )
                                     },
-                                    resolvedExtraInfo = resolvedExtraInfoState.value
+                                    resolvedExtraInfo = resolvedExtraInfoState.value,
+                                    padding = if (dashboardListStyle) PaddingValues(horizontal = 8.dp, vertical = 1.dp)
+                                        else PaddingValues(horizontal = mainScreenPadding, vertical = 3.dp)
                                 )
 
                                 if (dashboardListStyle) {
                                     if (isLastInGroup) Spacer(Modifier.height(8.dp))
-                                    else HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                                 } else if (isLastInGroup) {
                                     HorizontalDivider(
                                         thickness = 2.dp,
@@ -797,18 +799,18 @@ private fun DashboardDayHeader(date: ZonedDateTime, headerRow: HeaderRow, reserv
     val weekday = date.format(DateTimeFormatter.ofPattern("EEEE", locale))
     val month = date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale).withDecimalStyle(digits))
     Column {
-        Row(Modifier.fillMaxWidth().padding(10.dp).padding(end = if (reservedEnd) 32.dp else 0.dp),
+        Row(Modifier.fillMaxWidth().padding(6.dp).padding(end = if (reservedEnd) 32.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(7.dp), color = Color.Transparent,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.widthIn(min = 42.dp)) {
-                Text(day, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.widthIn(min = 36.dp)) {
+                Text(day, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             }
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                Text(weekday, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(weekday, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(month, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            ColoredAmountText(money = headerRow.delta, style = MaterialTheme.typography.titleMedium,
+            ColoredAmountText(money = headerRow.delta, style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.clickable { onToggleDetails() })
         }
         if (showSumDetails) SumDetails(headerRow.incomeSum, headerRow.expenseSum, headerRow.transferSum, true)

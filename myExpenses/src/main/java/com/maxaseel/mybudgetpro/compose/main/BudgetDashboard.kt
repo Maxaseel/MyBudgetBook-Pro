@@ -7,6 +7,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -91,9 +96,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -360,13 +367,15 @@ fun BudgetDashboard(
         Scaffold(
             topBar = {
                 Column {
+                    val topBarHeight = 56.dp + 28.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
                     val selection = viewModel.selectionState.value
                     if (tab == DashboardTab.Transactions && currentPageAccount != null && selection.isNotEmpty()) {
                         BackHandler { viewModel.clearSelection() }
                         TopAppBar(
+                            expandedHeight = topBarHeight,
                             navigationIcon = {
                                 IconButton(onClick = { viewModel.clearSelection() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.menu_close))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.menu_close), Modifier.size(20.dp))
                                 }
                             },
                             title = {
@@ -375,7 +384,9 @@ fun BudgetDashboard(
                                         if (selection.size == 1) selection.single().title
                                             ?: stringResource(R.string.selection_one)
                                         else stringResource(R.string.selection_count, selection.size),
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     ColoredAmountText(
                                         amount = viewModel.selectedTransactionSum,
@@ -392,20 +403,20 @@ fun BudgetDashboard(
                                 }
                                 if (selection.size == 1) {
                                     IconButton(onClick = { action(SelectionAction.Clone) }) {
-                                        Icon(Icons.Default.ContentCopy, stringResource(R.string.menu_clone_transaction))
+                                        Icon(Icons.Default.ContentCopy, stringResource(R.string.menu_clone_transaction), Modifier.size(20.dp))
                                     }
                                     IconButton(onClick = { action(SelectionAction.CreateTemplate) }) {
-                                        Icon(Icons.Default.ContentPaste, stringResource(R.string.menu_create_template_from_transaction))
+                                        Icon(Icons.Default.ContentPaste, stringResource(R.string.menu_create_template_from_transaction), Modifier.size(20.dp))
                                     }
                                 } else {
                                     if (selection.none { it.isTransfer || it.isPortfolio }) {
                                         IconButton(onClick = { action(SelectionAction.RemapPayee) }) {
-                                            Icon(Icons.Default.Subject, stringResource(R.string.selection_new_title))
+                                            Icon(Icons.Default.Subject, stringResource(R.string.selection_new_title), Modifier.size(20.dp))
                                         }
                                     }
                                     if (selection.canEditComment()) {
                                         IconButton(onClick = { action(SelectionAction.EditComment) }) {
-                                            Icon(Icons.Default.Comment, stringResource(R.string.selection_new_comment))
+                                            Icon(Icons.Default.Comment, stringResource(R.string.selection_new_comment), Modifier.size(20.dp))
                                         }
                                     }
                                 }
@@ -418,15 +429,17 @@ fun BudgetDashboard(
                             }
                         )
                     } else TopAppBar(
-                        title = { Text(stringResource(tab.label)) },
+                        expandedHeight = topBarHeight,
+                        title = { Text(stringResource(tab.label), style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         navigationIcon = {
                             IconButton(onClick = { scope.launch { drawer.open() } }) {
-                                Icon(Icons.Default.Menu, stringResource(R.string.drawer_open))
+                                Icon(Icons.Default.Menu, stringResource(R.string.drawer_open), Modifier.size(20.dp))
                             }
                         },
                         actions = {
                             IconButton(onClick = { showViewOptions = true }) {
-                                Icon(Icons.Default.Visibility, stringResource(R.string.dashboard_view_options))
+                                Icon(Icons.Default.Visibility, stringResource(R.string.dashboard_view_options), Modifier.size(20.dp))
                             }
                             if (tab == DashboardTab.Transactions && currentPageAccount != null && transactionMenu is PreferenceState.Loaded) {
                                 ActionMenu(
@@ -453,7 +466,7 @@ fun BudgetDashboard(
                                 )
                             } else {
                                 IconButton(onClick = { showCardPicker = true }) {
-                                    Icon(Icons.Default.Settings, stringResource(R.string.dashboard_configure))
+                                    Icon(Icons.Default.Settings, stringResource(R.string.dashboard_configure), Modifier.size(20.dp))
                                 }
                             }
                         }
@@ -462,39 +475,53 @@ fun BudgetDashboard(
                         DashboardTab.entries.forEach { item ->
                             Tab(
                                 selected = item == tab,
-                                text = { Text(stringResource(item.label), maxLines = 1) },
-                                icon = { Icon(item.icon, null) },
+                                modifier = Modifier.widthIn(min = 64.dp),
                                 onClick = { scope.launch { pagerState.animateScrollToPage(item.ordinal) } }
-                            )
+                            ) {
+                                Column(
+                                    Modifier.heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(item.icon, null, Modifier.size(20.dp))
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(stringResource(item.label), style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                stringResource(R.string.dashboard_previous_month)
+                                stringResource(R.string.dashboard_previous_month),
+                                Modifier.size(20.dp)
                             )
                         }
                         OutlinedButton(
                             onClick = { showPeriodPicker = true },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                         ) {
                             Text(month.format(DateTimeFormatter.ofPattern("LLLL", locale)))
                         }
-                        OutlinedButton(onClick = { showPeriodPicker = true }) {
+                        OutlinedButton(onClick = { showPeriodPicker = true },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                             Text(month.format(DateTimeFormatter.ofPattern("uuuu", locale)))
                         }
                         IconButton(onClick = { showTransactionSearch() }) {
-                            Icon(Icons.Default.FilterList, stringResource(R.string.menu_search))
+                            Icon(Icons.Default.FilterList, stringResource(R.string.menu_search), Modifier.size(20.dp))
                         }
                         IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowForward,
-                                stringResource(R.string.dashboard_next_month)
+                                stringResource(R.string.dashboard_next_month),
+                                Modifier.size(20.dp)
                             )
                         }
                     }
@@ -504,7 +531,14 @@ fun BudgetDashboard(
             bottomBar = {
                 Surface(modifier = Modifier.navigationBarsPadding(), tonalElevation = 3.dp) {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        Modifier.fillMaxWidth()
+                            .then(if (tab != DashboardTab.Budgets && tab != DashboardTab.Savings) {
+                                Modifier.clickable {
+                                    pendingAccountIds = selectedAccountIds ?: includedAccounts.map { it.id }
+                                    showAccountPicker = true
+                                }
+                            } else Modifier)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (tab == DashboardTab.Budgets) {
@@ -512,7 +546,7 @@ fun BudgetDashboard(
                         } else {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 BalanceLabel(
                                     Modifier.weight(1f),
@@ -550,10 +584,9 @@ fun BudgetDashboard(
                                 )
                             }
                             if (tab != DashboardTab.Savings) {
-                                TextButton(onClick = {
-                                    pendingAccountIds = selectedAccountIds ?: includedAccounts.map { it.id }
-                                    showAccountPicker = true
-                                }) { Text(accountTitle, maxLines = 2) }
+                                Text(accountTitle, style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                             }
                         }
                     }
@@ -928,8 +961,10 @@ private fun DashboardDrawerItem(
 @Composable
 private fun BalanceLabel(modifier: Modifier, value: String, @StringRes label: Int) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        Text(value, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
