@@ -162,7 +162,8 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
                 dateFormat,
                 parseFragment!!.autoFillCategories,
                 AccountConfiguration(accountId, currency, accountType),
-                parseFragment!!.uri!!
+                parseFragment!!.uri!!,
+                parseFragment!!.ignoreExistingTransactions
             ).observe(this) { result ->
                 hideProgress()
                 result.onSuccess { resultList ->
@@ -191,6 +192,10 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
                             )
                         }
                     )
+                    val skipped = resultList.sumOf { it.skippedCount }
+                    if (skipped > 0) {
+                        msg.append("\n").append(getString(R.string.csv_duplicates_skipped, skipped))
+                    }
 
                     showMessage(
                         msg,

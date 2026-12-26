@@ -479,6 +479,9 @@ class CsvImportParseFragment :
     val autoFillCategories: Boolean
         get() = binding.AutoFillTable.autofillCategories.isChecked
 
+    val ignoreExistingTransactions: Boolean
+        get() = binding.ignoreExistingTransactions.isChecked
+
     companion object {
         const val PREF_KEY_IMPORT_CSV_DATE_FORMAT = "import_csv_date_format"
         const val PREF_KEY_IMPORT_CSV_ENCODING = "import_csv_encoding"

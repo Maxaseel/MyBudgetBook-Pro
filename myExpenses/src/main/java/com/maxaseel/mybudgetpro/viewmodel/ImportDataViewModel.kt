@@ -37,7 +37,7 @@ import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.provider.SPLIT_CATID
 import com.maxaseel.mybudgetpro.util.io.FileUtils
 
-data class ImportResult(val label: String, val successCount: Int)
+data class ImportResult(val label: String, val successCount: Int, val skippedCount: Int = 0)
 
 abstract class ImportDataViewModel(application: Application) :
     ContentResolvingAndroidViewModel(application) {
@@ -118,19 +118,23 @@ abstract class ImportDataViewModel(application: Application) :
     suspend fun insertTransactions(
         accounts: List<ImportAccount>,
         currencyUnit: CurrencyUnit,
-        autofill: Boolean
+        autofill: Boolean,
+        skipExisting: Boolean = false,
+        mappedFields: Set<Int> = emptySet()
     ) = reduceTransfers(accounts).map { (_, memo, _, _, transactions) ->
         accountTitleToAccount[memo]?.let {
-            insertTransactions(it, currencyUnit, transactions, autofill)
+            val (successCount, skippedCount) = insertTransactions(
+                it, currencyUnit, transactions, autofill, skipExisting, mappedFields
+            )
             publishProgress(
                 getQuantityString(
                     R.plurals.import_transactions_result,
-                    transactions.size,
-                    transactions.size,
+                    successCount,
+                    successCount,
                     it.label
                 )
             )
-            ImportResult(it.label, transactions.size)
+            ImportResult(it.label, successCount, skippedCount)
         }
     }
 
@@ -215,29 +219,37 @@ abstract class ImportDataViewModel(application: Application) :
         account: Account,
         currencyUnit: CurrencyUnit,
         transactions: List<ImportTransaction>,
-        autofill: Boolean
-    ) {
+        autofill: Boolean,
+        skipExisting: Boolean,
+        mappedFields: Set<Int>
+    ): Pair<Int, Int> {
+        val existing = if (skipExisting) CsvDuplicateIndex(contentResolver, repository, account.id, mappedFields) else null
+        var inserted = 0
+        var skipped = 0
         for (transaction in transactions) {
             if (transaction.splits != null && transaction.splits.sumOf { it.amount }
                     .compareTo(transaction.amount) != 0
             ) {
                 throw InvalidDataException("Sum of splits must equal parent amount.")
             }
-            val t = repository.createTransaction(
-                transaction.toTransaction(
-                    account,
-                    currencyUnit,
-                    autofill
-                )
-            )
+            val toInsert = transaction.toTransaction(account, currencyUnit, autofill)
+            val tagIds = transaction.tags.orEmpty().mapNotNull { tag -> tagToId[tag] }
+            if (existing?.contains(toInsert, tagIds) == true) {
+                skipped++
+                continue
+            }
+            val t = repository.createTransaction(toInsert)
+            inserted++
 
-            transaction.tags?.let { list ->
+            if (transaction.tags != null) {
                 repository.saveTagsForTransaction(
-                    list.mapNotNull { tag -> tagToId[tag] }.toLongArray(),
+                    tagIds.toLongArray(),
                     t.id
                 )
             }
+            existing?.add(t.data.copy(tagList = tagIds))
         }
+        return inserted to skipped
     }
 
     private fun ImportTransaction.findToAccount() = accountTitleToAccount[toAccount]

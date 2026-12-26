@@ -166,7 +166,8 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         dateFormat: QifDateFormat,
         autoFill: Boolean,
         accountConfiguration: AccountConfiguration,
-        uri: Uri
+        uri: Uri,
+        ignoreExistingTransactions: Boolean = false
     ): LiveData<Result<List<ImportResult>>> = liveData(context = coroutineContext()) {
         emit(
             runCatching {
@@ -216,7 +217,11 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                     repository.extractTagIds(parser.tags, tagToId)
                     insertCategories(parser.categories, false, categorySeparator)
 
-                    insertTransactions(accounts, currencyUnit, autoFill)
+                    insertTransactions(
+                        accounts, currencyUnit, autoFill,
+                        skipExisting = !ignoreExistingTransactions,
+                        mappedFields = columnToFieldMap.toSet()
+                    )
                 } finally {
                     contentResolver.call(
                         TransactionProvider.DUAL_URI,

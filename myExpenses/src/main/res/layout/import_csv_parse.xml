@@ -59,6 +59,13 @@
             android:id="@+id/AccountTable"
             layout="@layout/import_account" />
 
+        <CheckBox
+            android:id="@+id/ignoreExistingTransactions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="false"
+            android:text="@string/csv_ignore_existing_transactions" />
+
         <include android:id="@+id/AutoFillTable" layout="@layout/import_auto_fill" />
 
     </TableLayout>

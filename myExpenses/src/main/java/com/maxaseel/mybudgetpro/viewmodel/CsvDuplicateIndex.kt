@@ -1,0 +1,77 @@
+package com.maxaseel.mybudgetpro.viewmodel
+
+import android.content.ContentResolver
+import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.db2.Repository
+import com.maxaseel.mybudgetpro.db2.RepositoryTransaction
+import com.maxaseel.mybudgetpro.db2.entities.Transaction
+import com.maxaseel.mybudgetpro.db2.loadTransaction
+import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.uriBuilderForTransactionList
+import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
+import com.maxaseel.mybudgetpro.util.epoch2LocalDate
+import java.time.LocalDate
+
+/** Index only parent transactions for one account, independent of the user's current list filter. */
+internal class CsvDuplicateIndex(
+    resolver: ContentResolver,
+    private val repository: Repository,
+    accountId: Long,
+    private val mappedFields: Set<Int>
+) {
+    private val candidates = mutableMapOf<Pair<LocalDate, Long>, MutableList<Transaction>>()
+
+    init {
+        val cursor = requireNotNull(resolver.query(
+            uriBuilderForTransactionList(accountId).build(),
+            Transaction.projection,
+            "$KEY_PARENTID IS NULL",
+            null,
+            null
+        ))
+        cursor.use {
+            while (it.moveToNext()) add(Transaction.fromCursor(it))
+        }
+    }
+
+    fun add(transaction: Transaction) {
+        candidates.getOrPut(epoch2LocalDate(transaction.date) to transaction.amount) { mutableListOf() }
+            .add(transaction)
+    }
+
+    fun contains(transaction: RepositoryTransaction, tagIds: List<Long>): Boolean =
+        candidates[epoch2LocalDate(transaction.data.date) to transaction.data.amount].orEmpty().any { existing ->
+            matches(existing, transaction.data) &&
+                (R.string.tags !in mappedFields || existing.tagList.toSet() == tagIds.toSet()) &&
+                matchingDetails(existing, transaction)
+        }
+
+    private fun matches(existing: Transaction, incoming: Transaction): Boolean =
+        existing.accountId == incoming.accountId &&
+            existing.amount == incoming.amount &&
+            epoch2LocalDate(existing.date) == epoch2LocalDate(incoming.date) &&
+            (R.string.time !in mappedFields || existing.date == incoming.date) &&
+            existing.transferAccountId == incoming.transferAccountId &&
+            existing.isSplit == incoming.isSplit &&
+            (R.string.payer_or_payee !in mappedFields || existing.payeeId == incoming.payeeId) &&
+            (R.string.notes !in mappedFields || existing.comment.orEmpty() == incoming.comment.orEmpty()) &&
+            (R.string.reference_number !in mappedFields ||
+                existing.referenceNumber.orEmpty() == incoming.referenceNumber.orEmpty()) &&
+            (R.string.method !in mappedFields || existing.methodId == incoming.methodId) &&
+            (R.string.category !in mappedFields || existing.categoryId == incoming.categoryId)
+
+    private fun matchingDetails(existing: Transaction, incoming: RepositoryTransaction): Boolean {
+        if (incoming.splitParts == null && incoming.transferPeer == null) return true
+        val full = repository.loadTransaction(existing.id)
+        if (incoming.transferPeer != null && full.transferPeer?.amount != incoming.transferPeer.amount) return false
+        if (incoming.splitParts != null) {
+            val remaining = full.splitParts?.toMutableList() ?: return false
+            for (part in incoming.splitParts) {
+                val index = remaining.indexOfFirst { matches(it.data, part.data) }
+                if (index < 0) return false
+                remaining.removeAt(index)
+            }
+            if (remaining.isNotEmpty()) return false
+        }
+        return true
+    }
+}
