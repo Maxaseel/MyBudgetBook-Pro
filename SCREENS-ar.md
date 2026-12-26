@@ -23,6 +23,12 @@
     3. **Settings**: General, Input, Design, Security, Language & currency, View options, Backup, About/Help, Support, Donate.
   - **حوار الخيارات (Filter dialog)** الذي يفتح من أيقونة الفلتر: حقول الفلترة + الأزرار `Filter` (تطبيق)، `Reset / Clear fields` (مسح)، `Cancel`، وحفظ الفلاتر الأخيرة (`Previous filters`). كما يوجد `Search period` (Period search) الذي يجعل الأسهم تتحرك بعدد الأيام في الفترة المختارة (مثلًا التحرك أسبوعًا أسبوعًا).
   - **Eye icon / View options**: قائمة يمكن فيها تفعيل/تعطيل: Daily balance، Hide future transactions، Ignore uncleared transactions (عند تفعيل حالة المطابقة)، Ignore transfers، Show comment، Show account balance، Show percent، Show negative amounts in parentheses.
+  - **واجهة الاستخدام الفعلية (من المعاينة على الجهاز)** — تختلف عن الوصف الرسمي أعلاه، وتشمل:
+    - الشريط العلوي: زر Back، `Open side menu`، أدوات `View options` و`Sort by` و`Group by` ورمز بحث.
+    - شريط التبويب (قابل للتمرير أفقيًا): HOME | TRANSACTIONS | OVERVIEW | STATISTICS | DIAGRAM | CALENDAR | BUDGETS | SAVINGS GOALS.
+    - شريط الفترة (Period bar): `Previous month`، اسم الشهر (مثل: ديسمبر)، السنة (مثل: 2026)، `Filter`، `Next month`.
+    - الشريط السفلي (Bottom summary bar): إجمالي، `Remaining budget: ٠`، `Cash Flow`، `Current balance`، ومواعيد النقلات القادمة (مثل: نقل شهر 11/2026 الدفعة الثانية).
+    - FAB `New`.
 
 ---
 
@@ -37,6 +43,13 @@
   - لمعاملة واحدة: Edit، Copy، Save as template، Delete، Reconcile.
   - لأكثر من معاملة: Assign new title / comment / category / account / payment type / person / group / amount / date، Delete all marked transactions (مع تأكيد).
 - **حالة فارغة**: "No transactions could be found for the selected period and the selected accounts."
+
+### 0.1 تفاصيل واجهة المعاملات من المعاينة
+- **عند عدم وجود بيانات**: النص `There is no data available`.
+- **مع وجود بيانات**: تقسيم لكل يوم (day header): رقم اليوم، اسم اليوم (مثل: الثلاثاء)، التاريخ (مثل: ديسمبر 2026)، إجمالي اليوم.
+- **الصفوف**: العنوان (Title)، السطر الثاني: `category (account)` ثم التعليق (comment)، التاريخ في الزاوية العلوية اليمنى، المبلغ في الزاوية السفلية اليمنى (مثل: -١٠.٠٠.٠).
+- **نافذة View options**: خيارات Daily balance، Hide future transactions، Consider budgets in balance، Use up budgets completely، Ignore transfers، مع زر OK؛ في التبويب Transactions تُعرض أول 3 فقط.
+- **نافذة Sort by**: 18 خيارًا (ترتيب تاريخ/مبلغ/عنوان/فئة/حساب بـ A–Z / Z–A).
 
 ### 3.1 حوار المعاملة الجديدة/التعديل (Add expense / income / transfer)
 
@@ -473,3 +486,27 @@
 8. الوظائف المفيدة (بحث مفصل، بدون تصنيف، مراقبة، تذكيرات، آلة حاسبة، تصدير/استيراد CSV، نسخ احتياطي `.mhs`).
 9. الإعدادات (Design, Language, Currency, Input, Security, Backup, About).
 10. الودجات والاختصارات والإشعارات.
+
+## 19. واجهات إضافية من المعاينة (التفاصيل المكتشفة على الجهاز)
+
+### 19.1 نموذج الإنشاء/التعديل (نموذج المعاملات)
+- شريط علوي: `Add expense`، وأزرار من اليسار: `Use template` و`Clear fields`.
+- اختيار النوع: Income / Transfer / Expense (Expense مفعّل افتراضيًا).
+- حقول Title وComment.
+- أزرار محددة حقول أخرى: Date (يفتح نافذة تاريخ)، category، account، amount.
+- خيار `Recurring transaction`، `Reminder` (No)، `Add photo or PDF`.
+- أزرار الإنفاذ: `Save & new` و`Save`.
+
+### 19.2 نافذة التاريخ
+- `Date`، `Current selection: <يوم>, <تاريخ>`.
+- تقويم الشهر بأسطر أيام الأسبوع، تنقل الشهر/السنة، خيارات: `Today` و`OK` و`Cancel` و`Switch to text input mode`.
+
+### 19.3 قائمة الجانب
+- المجموعة Management: Account management، Category management، Recurring transactions، Templates، Budget management.
+- المجموعة Useful functions: Recent entries، Detailed search، Uncategorized، Calculator، Create backup، Restore backup، Export data، CSV import، Last CSV imports، Settings، Help، What's New، Support، Premium، Donate، About.
+
+### 19.4 شاشات الإعدادات (مختصرة)
+- General (Sort auto-completion by: Alphabet/Autofill/Full text search، Default account، Payment type/default، Person/Person(default)/Not assigned، Group/Group(default)/Not assigned، Watch important transactions).
+- Design (System font، Automatic light/dark، Light/Dark، Primary color، Secondary color، Expenses/Income colors).
+- Security (Change password، Change password question، Biometric authentication، Confirm password automatically when entering، Password timeout (10 minutes)، Other (Forbid screenshots)).
+- Other sections: Overview، Transactions، Filter، Widgets، Language، Currency، Backup، Delete app data.
