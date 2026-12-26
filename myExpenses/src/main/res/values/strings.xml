@@ -1260,4 +1260,18 @@
     <string name="transaction_reminder_message">You have a transaction reminder</string>
     <string name="dashboard_calendar_error">Could not load calendar data</string>
     <string name="dashboard_calendar_retry">Retry</string>
+    <string name="dashboard_category_summary">Category summary</string>
+    <string name="export_pdf_summary">PDF + category summary</string>
+    <string name="export_filter_transactions">Filter transactions</string>
+    <string name="export_date_oldest">Date (oldest first)</string>
+    <string name="export_date_newest">Date (newest first)</string>
+    <string name="export_sort_per_account">Sort within each account</string>
+    <string name="export_clear_filter">Clear selection</string>
+    <string name="export_accounts_error">Could not load accounts</string>
+    <string name="pdf_main_category">Main category</string>
+    <string name="export_pdf_columns">PDF columns</string>
+    <string name="export_pdf_columns_error">Select at least one column. The category summary also requires an amount and a category column.</string>
+    <string name="export_pdf_summary_currency_required">Select the currency column when summarizing more than one currency.</string>
+    <string name="pdf_transfer_account">Transfer account</string>
+    <string name="pdf_original_currency">Original currency</string>
 </resources>

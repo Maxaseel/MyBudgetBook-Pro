@@ -88,6 +88,7 @@ abstract class AbstractExporter(
     val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern(dateFormat)
 
     abstract val format: ExportFormat
+    var newestFirst: Boolean = false
 
     abstract fun header(context: Context): String?
 
@@ -269,7 +270,7 @@ abstract class AbstractExporter(
             projection,
             selection,
             selectionArgs,
-            KEY_DATE
+            "$KEY_DATE ${if (newestFirst) "DESC" else "ASC"}, $KEY_ROWID ${if (newestFirst) "DESC" else "ASC"}"
         )?.use { cursor ->
 
             if (cursor.count == 0) {

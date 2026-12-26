@@ -1,0 +1,169 @@
+package com.maxaseel.mybudgetpro.export
+
+import android.content.Context
+import androidx.documentfile.provider.DocumentFile
+import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.export.pdf.NativePdfWriter
+import com.maxaseel.mybudgetpro.export.pdf.PdfAlign
+import com.maxaseel.mybudgetpro.export.pdf.PdfBorders
+import com.maxaseel.mybudgetpro.export.pdf.PdfCell
+import com.maxaseel.mybudgetpro.export.pdf.PdfPadding
+import com.maxaseel.mybudgetpro.export.pdf.PdfTextStyle
+import com.maxaseel.mybudgetpro.injector
+import com.maxaseel.mybudgetpro.model.CrStatus
+import com.maxaseel.mybudgetpro.model.CurrencyContext
+import com.maxaseel.mybudgetpro.model.ExportFormat
+import com.maxaseel.mybudgetpro.model.TransactionDTO
+import com.maxaseel.mybudgetpro.model2.Account
+import com.maxaseel.mybudgetpro.provider.filter.Criterion
+import com.maxaseel.mybudgetpro.util.Utils
+import java.io.File
+import java.io.IOException
+import java.math.BigDecimal
+import java.text.DecimalFormat
+import org.json.JSONObject
+
+/** Reuses the transaction export query and streams its rows into a PDF document. */
+class PdfExporter(
+    account: Account,
+    currencyContext: CurrencyContext,
+    filter: Criterion?,
+    notYetExportedP: Boolean,
+    dateFormat: String,
+    private val pdfDecimalSeparator: Char,
+    private val withSummary: Boolean,
+    private val columns: List<PdfColumn>
+) : AbstractExporter(account, currencyContext, filter, notYetExportedP, dateFormat, pdfDecimalSeparator, ENCODING_UTF_8) {
+    override val format = if (withSummary) ExportFormat.PDF_SUMMARY else ExportFormat.PDF
+    override val useCategoryOfFirstPartForParent = false
+    override fun header(context: Context): String? = null
+    override fun recordDelimiter(isLastLine: Boolean): String? = null
+
+    override fun TransactionDTO.marshall(categoryPaths: Map<Long, List<String>>): String = buildString {
+        fun row(dto: TransactionDTO, part: Boolean, void: Boolean) {
+            val category = dto.catId?.let { categoryPaths[it] }.orEmpty()
+            append(JSONObject().apply {
+                put("date", dateFormatter.format(dto.date))
+                put("name", dto.payee.orEmpty())
+                put("reference", dto.referenceNumber.orEmpty())
+                put("notes", dto.comment.orEmpty())
+                put("mainCategory", category.firstOrNull().orEmpty())
+                put("subCategory", category.drop(1).joinToString(" > "))
+                put("account", account.label)
+                put("amount", dto.amount.toPlainString())
+                put("amountDisplay", (nfFormats.getValue(currencyContext[dto.currency]).clone() as DecimalFormat).apply {
+                    isGroupingUsed = true
+                    decimalFormatSymbols = decimalFormatSymbols.apply {
+                        groupingSeparator = if (pdfDecimalSeparator == '.') ',' else '.'
+                    }
+                }.format(dto.amount))
+                put("currency", dto.currency)
+                put("method", dto.methodLabel.orEmpty())
+                put("status", dto.status?.name.orEmpty())
+                put("split", if (part) "-" else if (dto.splits != null) "*" else "")
+                put("transferAccount", dto.transferAccount.orEmpty())
+                put("originalAmount", dto.originalAmount?.toPlainString().orEmpty())
+                put("originalCurrency", dto.originalCurrency.orEmpty())
+                put("attachments", dto.attachmentFileNames?.joinToString(", ").orEmpty())
+                put("tags", dto.tagList?.joinToString(", ").orEmpty())
+                put("part", part)
+                put("summary", !void && dto.splits == null && dto.transferAccount == null)
+            }.toString()).append('\n')
+            dto.splits?.forEach { row(it, true, void) }
+        }
+        row(this@marshall, false, status == CrStatus.VOID)
+    }
+
+    fun exportRows(context: Context, rows: File): Result<DocumentFile> =
+        super.export(context, lazy { Result.success(DocumentFile.fromFile(rows)) }, false)
+
+    override fun export(context: Context, outputStream: Lazy<Result<DocumentFile>>, append: Boolean): Result<DocumentFile> {
+        require(!append) { "A PDF cannot be appended in place" }
+        if (!pdfColumnsAreValid(columns, withSummary)) {
+            return Result.failure(IllegalArgumentException(context.getString(R.string.export_pdf_columns_error)))
+        }
+        val rows = File.createTempFile("pdf-rows-", ".jsonl", context.cacheDir)
+        return try {
+            exportRows(context, rows).fold(
+                onSuccess = { writePdf(context, outputStream, listOf(rows), withSummary, columns, pdfDecimalSeparator) },
+                onFailure = { Result.failure(it) }
+            )
+        } finally {
+            rows.delete()
+        }
+    }
+
+    companion object {
+        fun writePdf(
+            context: Context,
+            output: Lazy<Result<DocumentFile>>,
+            files: List<File>,
+            withSummary: Boolean,
+            columns: List<PdfColumn>,
+            decimalSeparator: Char = '.'
+        ): Result<DocumentFile> = runCatching {
+            require(pdfColumnsAreValid(columns, withSummary)) { context.getString(R.string.export_pdf_columns_error) }
+            val summaries = linkedMapOf<Pair<String, String>, Pair<BigDecimal, BigDecimal>>()
+            val staged = File.createTempFile("export-pdf-", ".pdf", context.cacheDir)
+            try {
+                val borders = PdfBorders(top = true, bottom = true, left = true, right = true)
+                val padding = PdfPadding.all(3f)
+                NativePdfWriter.fromPreferences(context, context.injector.prefHandler()).use { writer ->
+                    writer.addParagraph(context.getString(R.string.import_select_transactions), PdfTextStyle.TITLE)
+                    writer.table(
+                        weights = columns.map { it.weight }.toFloatArray(),
+                        header = columns.map { PdfCell.text(context.getString(it.label), PdfTextStyle.BOLD,
+                            padding = padding, borders = borders) }
+                    ) {
+                        files.forEach { file -> file.useLines { lines -> lines.forEach { line ->
+                            val entry = JSONObject(line)
+                            val amount = BigDecimal(entry.getString("amount"))
+                            val values = pdfRowValues(entry, columns)
+                            row(columns.zip(values).map { (column, value) ->
+                                val display = if (column == PdfColumn.STATUS && value.isNotEmpty()) {
+                                    runCatching { context.getString(CrStatus.valueOf(value).toStringRes()) }.getOrDefault(value)
+                                } else value
+                                val style = if (column == PdfColumn.AMOUNT) {
+                                    if (amount.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME
+                                } else if (entry.getBoolean("part")) PdfTextStyle.SMALL else PdfTextStyle.NORMAL
+                                PdfCell.text(display, style, if (column == PdfColumn.AMOUNT) PdfAlign.END else PdfAlign.START,
+                                    padding = padding, borders = borders)
+                            })
+                            if (withSummary) addPdfSummary(summaries, entry, columns, context.getString(R.string.unmapped))
+                        } } }
+                    }
+                    if (withSummary) {
+                        if (!pdfSummaryCurrenciesAreValid(summaries.keys.map { it.second }, columns)) {
+                            throw IOException(context.getString(R.string.export_pdf_summary_currency_required))
+                        }
+                        writer.addParagraph(context.getString(R.string.dashboard_category_summary), PdfTextStyle.HEADER, spacingBefore = 12f)
+                        writer.table(floatArrayOf(4f, 2f), header = listOf(
+                            PdfCell.text(context.getString(R.string.category), PdfTextStyle.BOLD, padding = padding, borders = borders),
+                            PdfCell.text(context.getString(R.string.amount), PdfTextStyle.BOLD, PdfAlign.END, padding = padding, borders = borders)
+                        )) {
+                            summaries.forEach { (key, values) ->
+                                val total = values.first.add(values.second)
+                                val formatted = Utils.getDecimalFormat(context.injector.currencyContext()[key.second], decimalSeparator).apply {
+                                    isGroupingUsed = true
+                                    decimalFormatSymbols = decimalFormatSymbols.apply {
+                                        groupingSeparator = if (decimalSeparator == '.') ',' else '.'
+                                    }
+                                }.format(total)
+                                row(PdfCell.text(key.first, padding = padding, borders = borders),
+                                    PdfCell.text(formatted + if (PdfColumn.CURRENCY in columns) " ${key.second}" else "", if (total.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME, PdfAlign.END, padding = padding, borders = borders))
+                            }
+                        }
+                    }
+                    staged.outputStream().use(writer::writeTo)
+                }
+                val destination = output.value.getOrThrow()
+                val stream = context.contentResolver.openOutputStream(destination.uri, "w")
+                    ?: throw IOException("openOutputStream returned null")
+                stream.use { outputStream -> staged.inputStream().use { it.copyTo(outputStream) } }
+                destination
+            } finally {
+                staged.delete()
+            }
+        }
+    }
+}

@@ -25,11 +25,15 @@ import com.maxaseel.mybudgetpro.db2.loadAccount
 import com.maxaseel.mybudgetpro.db2.markAsExported
 import com.maxaseel.mybudgetpro.export.CsvExporter
 import com.maxaseel.mybudgetpro.export.HtmlExporter
+import com.maxaseel.mybudgetpro.export.PdfExporter
+import com.maxaseel.mybudgetpro.export.PdfColumn
 import com.maxaseel.mybudgetpro.export.XlsxExporter
 import com.maxaseel.mybudgetpro.export.JSONExporter
 import com.maxaseel.mybudgetpro.export.QifExporter
 import com.maxaseel.mybudgetpro.export.createFileFailure
 import com.maxaseel.mybudgetpro.model.ExportFormat
+import com.maxaseel.mybudgetpro.model.canResetAfterExport
+import com.maxaseel.mybudgetpro.model.shouldMarkExported
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount
@@ -65,6 +69,10 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
         const val KEY_EXPORT_PERIOD = "export_period"
         const val KEY_DELIMITER = "export_delimiter"
         const val KEY_MERGE_P = "export_merge_accounts"
+        const val KEY_EXPORT_ACCOUNTS = "export_accounts"
+        const val KEY_EXPORT_FILTER = "export_extra_filter"
+        const val KEY_EXPORT_NEWEST_FIRST = "export_newest_first"
+        const val KEY_PDF_COLUMNS = "export_pdf_columns"
 
         const val EXPORT_HANDLE_DELETED_DO_NOTHING = -1
         const val EXPORT_HANDLE_DELETED_UPDATE_BALANCE = 0
@@ -86,14 +94,18 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
             _result.update {
                 format to buildList {
                     val application = getApplication<MyApplication>()
-                    val deleteP = args.getBoolean(KEY_DELETE_P)
+                    val deleteP = args.getBoolean(KEY_DELETE_P) && canResetAfterExport(
+                        format,
+                        BundleCompat.getParcelable(args, KEY_EXPORT_PERIOD, Criterion::class.java) != null,
+                        BundleCompat.getParcelable(args, KEY_EXPORT_FILTER, Criterion::class.java) != null
+                    )
                     val notYetExportedP = args.getBoolean(KEY_NOT_YET_EXPORTED_P)
                     val mergeP = args.getBoolean(KEY_MERGE_P)
                     val dateFormat = args.getString(KEY_DATE_FORMAT)!!
                     val timeFormat = args.getString(KEY_TIME_FORMAT)
                     val decimalSeparator: Char = args.getChar(KEY_DECIMAL_SEPARATOR)
                     val accountId = args.getLong(KEY_ROWID)
-                    val currency = args.getString(KEY_CURRENCY)
+                    val currency = if (args.containsKey(KEY_EXPORT_ACCOUNTS)) null else args.getString(KEY_CURRENCY)
                     val encoding = args.getString(KEY_ENCODING)!!
                     val handleDelete = args.getInt(KEY_EXPORT_HANDLE_DELETED)
                     val filter = BundleCompat.getParcelable(args, KEY_FILTER, Criterion::class.java)
@@ -101,8 +113,13 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                     val delimiter = args.getChar(KEY_DELIMITER)
                     val flag = args.getLong(KEY_FLAG, -1)
                     val type = args.getLong(KEY_TYPE, -1)
+                    val pdfColumns = args.getStringArray(KEY_PDF_COLUMNS)?.map { PdfColumn.valueOf(it) }?.distinct()
+                        ?: emptyList()
 
-                    val accountIds = if (accountId > 0L) {
+                    val explicitAccounts = args.getLongArray(KEY_EXPORT_ACCOUNTS)
+                    val accountIds = if (explicitAccounts != null) {
+                        explicitAccounts.distinct()
+                    } else if (accountId > 0L) {
                         listOf(accountId)
                     } else {
                         var selection = "$KEY_EXCLUDE_FROM_TOTALS = 0"
@@ -154,6 +171,8 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                             val now = Date()
                             var append = false
                             val mergeXlsx = format == ExportFormat.XLSX && mergeP
+                            val mergePdf = (format == ExportFormat.PDF || format == ExportFormat.PDF_SUMMARY) && mergeP
+                            val mergeRows = mergeXlsx || mergePdf
                             val xlsxRows = mutableListOf<File>()
                             try {
                                 for (i in accountIds.indices) {
@@ -225,7 +244,8 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                                         " > "
                                                     ),
                                                     withCurrencyColumn =
-                                                        accountId == 0L && currency == null
+                                                        (explicitAccounts?.size ?: 0) > 1 ||
+                                                            (accountId == 0L && currency == null)
                                                 )
                                             }
 
@@ -264,6 +284,11 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                                 dateFormat, decimalSeparator
                                             )
 
+                                            ExportFormat.PDF, ExportFormat.PDF_SUMMARY -> PdfExporter(
+                                                account, currencyContext, filter, notYetExportedP,
+                                                dateFormat, decimalSeparator, format == ExportFormat.PDF_SUMMARY, pdfColumns
+                                            )
+
                                             ExportFormat.HTML -> HtmlExporter(
                                                 account,
                                                 currencyContext,
@@ -274,10 +299,12 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                                 encoding
                                             )
                                         }
-                                        val result = if (mergeXlsx) {
-                                            val rows = File.createTempFile("xlsx-rows-", ".xml", application.cacheDir)
+                                        exporter.newestFirst = args.getBoolean(KEY_EXPORT_NEWEST_FIRST)
+                                        val result = if (mergeRows) {
+                                            val rows = File.createTempFile("export-rows-", ".tmp", application.cacheDir)
                                             try {
-                                                (exporter as XlsxExporter).exportRows(localizedContext, rows)
+                                                (if (mergeXlsx) (exporter as XlsxExporter).exportRows(localizedContext, rows)
+                                                else (exporter as PdfExporter).exportRows(localizedContext, rows))
                                                     .onSuccess { xlsxRows.add(rows) }
                                                     .onFailure { rows.delete() }
                                             } catch (error: Exception) {
@@ -300,7 +327,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                             )
                                         }
                                         result.onSuccess {
-                                            if (!mergeXlsx) {
+                                            if (!mergeRows) {
                                                 if (!append) add(it)
                                                 publishProgress(
                                                     "..." + localizedContext.getString(
@@ -323,16 +350,14 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                         )
                                     }
                                 }
-                                if (mergeXlsx && xlsxRows.isNotEmpty()) {
-                                    XlsxExporter.writeWorkbook(
-                                        localizedContext,
-                                        lazy {
+                                if (mergeRows && xlsxRows.isNotEmpty()) {
+                                    val destination = lazy {
                                             AppDirHelper.buildFile(destDir, "$fileName.${format.extension}", format.mimeType, false)
                                                 ?.let { Result.success(it) }
                                                 ?: Result.failure(createFileFailure(localizedContext, destDir, fileName))
-                                        },
-                                        xlsxRows
-                                    ).onSuccess {
+                                        }
+                                    (if (mergeXlsx) XlsxExporter.writeWorkbook(localizedContext, destination, xlsxRows)
+                                    else PdfExporter.writePdf(localizedContext, destination, xlsxRows, format == ExportFormat.PDF_SUMMARY, pdfColumns, decimalSeparator)).onSuccess {
                                         add(it)
                                         publishProgress("..." + localizedContext.getString(R.string.export_sdcard_success, it.displayName))
                                     }.onFailure {
@@ -374,7 +399,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                         } else {
                                             reset(a, filter, handleDelete, fileName)
                                         }
-                                    } else {
+                                    } else if (shouldMarkExported(format)) {
                                         repository.markAsExported(a.id, filter)
                                     }
                                 } catch (e: Exception) {

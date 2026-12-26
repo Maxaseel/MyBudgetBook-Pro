@@ -24,6 +24,7 @@ import com.google.gson.JsonParser
 import java.io.File
 import java.io.FileReader
 import java.io.IOException
+import java.math.BigDecimal
 import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
 import java.time.LocalDateTime
@@ -59,6 +60,11 @@ import com.maxaseel.mybudgetpro.viewmodel.TestImportDataViewModel
 import com.maxaseel.mybudgetpro.model.CrStatus
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.model.ExportFormat
+import com.maxaseel.mybudgetpro.model.canResetAfterExport
+import com.maxaseel.mybudgetpro.model.shouldMarkExported
+import com.maxaseel.mybudgetpro.provider.filter.AndCriterion
+import com.maxaseel.mybudgetpro.provider.filter.ExportTextCriterion
+import com.maxaseel.mybudgetpro.provider.filter.ExportTextField
 import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_BANK
 import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_CASH
 import com.maxaseel.mybudgetpro.model.PreDefinedPaymentMethod
@@ -870,6 +876,10 @@ class ExportTest : BaseTestWithRepository() {
             account, currencyContext, filter, notYetExportedP, "dd/MM/yyyy", '.'
         )
 
+        ExportFormat.PDF, ExportFormat.PDF_SUMMARY -> PdfExporter(
+            account, currencyContext, filter, notYetExportedP, "dd/MM/yyyy", '.', format == ExportFormat.PDF_SUMMARY, defaultPdfColumns
+        )
+
         ExportFormat.HTML -> HtmlExporter(
             account,
             currencyContext,
@@ -974,6 +984,157 @@ class ExportTest : BaseTestWithRepository() {
         } finally {
             rows.forEach { it.delete() }
         }
+    }
+
+    @Test
+    fun pdfRowsRespectDateFilterAndPreserveArabicNotesAndReferences() {
+        val account = buildAccount1()
+        val date = base.toLocalDate()
+        repository.insertTransaction(account.id, expense1, date = base,
+            comment = "ملاحظة؛ متعددة\nالأسطر", referenceNumber = "123")
+        repository.insertTransaction(account.id, income1, date = base.plusDays(1), comment = "Excluded")
+        val rows = File.createTempFile("pdf-test-", ".jsonl", context.cacheDir)
+        try {
+            val exporter = PdfExporter(account, currencyContext, exportPeriodCriterion(date, date), false,
+                "dd/MM/yyyy", '.', true, defaultPdfColumns)
+            expect.that(exporter.exportRows(context, rows).isSuccess).isTrue()
+            val entries = rows.readLines().map { org.json.JSONObject(it) }
+            expect.that(entries).hasSize(1)
+            expect.that(entries.single().getString("notes")).isEqualTo("ملاحظة؛ متعددة\nالأسطر")
+            expect.that(entries.single().getString("reference")).isEqualTo("123")
+            expect.that(entries.single().getString("account")).isEqualTo(account.label)
+        } finally {
+            rows.delete()
+        }
+    }
+
+    @Test
+    fun exportTextFiltersMatchNameAndReferenceLiterally() {
+        val account = buildAccount1()
+        val matching = repository.requireParty("أحمد %")
+        val other = repository.requireParty("أحمد آخر")
+        repository.insertTransaction(account.id, expense1, date = base, payeeId = matching,
+            referenceNumber = "AB_1%", comment = "Matched")
+        repository.insertTransaction(account.id, income1, date = base, payeeId = other,
+            referenceNumber = "ABX1z", comment = "Excluded")
+        val filter = AndCriterion(setOf(
+            ExportTextCriterion("أحمد %", ExportTextField.NAME),
+            ExportTextCriterion("AB_1%", ExportTextField.REFERENCE)
+        ))
+        exportAll(account, ExportFormat.CSV, filter = filter).getOrThrow()
+        val result = outFile.readText()
+        expect.that(result).contains("Matched")
+        expect.that(result).doesNotContain("Excluded")
+        repository.markAsExported(account.id, filter)
+        outFile.delete()
+        exportAll(account, ExportFormat.CSV, notYetExportedP = true).getOrThrow()
+        val remaining = outFile.readText()
+        expect.that(remaining).contains("Excluded")
+        expect.that(remaining).doesNotContain("Matched")
+    }
+
+    @Test
+    fun failedPdfRenderingDoesNotTouchDestination() {
+        outFile.writeText("existing data")
+        var destinationRequested = false
+        val missingRows = File(context.cacheDir, "missing-pdf-test-rows")
+        missingRows.delete()
+        val result = PdfExporter.writePdf(context, lazy {
+            destinationRequested = true
+            Result.success(DocumentFile.fromFile(outFile))
+        }, listOf(missingRows), true, defaultPdfColumns)
+        expect.that(result.isFailure).isTrue()
+        expect.that(destinationRequested).isFalse()
+        expect.that(outFile.readText()).isEqualTo("existing data")
+    }
+
+    @Test
+    fun pdfColumnSelectionProjectsOnlySelectedFields() {
+        val entry = org.json.JSONObject().apply {
+            put("name", "أحمد")
+            put("date", "26/12/2026")
+            put("reference", "private reference")
+            put("notes", "private notes")
+            put("mainCategory", "النقل")
+            put("subCategory", "الوقود")
+            put("amountDisplay", "-12.50")
+        }
+        val selected = listOf(PdfColumn.NAME, PdfColumn.DATE, PdfColumn.AMOUNT)
+        expect.that(pdfRowValues(entry, selected)).containsExactly("أحمد", "26/12/2026", "-12.50").inOrder()
+        expect.that(pdfColumnsAreValid(selected, false)).isTrue()
+        expect.that(pdfColumnsAreValid(selected, true)).isFalse()
+        expect.that(pdfColumnsAreValid(selected + PdfColumn.MAIN_CATEGORY, true)).isTrue()
+        expect.that(pdfColumnsAreValid(emptyList(), false)).isFalse()
+        expect.that(pdfColumnsAreValid(defaultPdfColumns, true)).isTrue()
+        expect.that(pdfExportIsReady(ExportFormat.PDF, selected, false)).isFalse()
+        expect.that(pdfExportIsReady(ExportFormat.PDF, selected, true)).isTrue()
+        expect.that(pdfExportIsReady(ExportFormat.PDF_SUMMARY, selected, true)).isFalse()
+        expect.that(pdfExportIsReady(ExportFormat.CSV, emptyList(), false)).isTrue()
+        expect.that(pdfSummaryCurrenciesAreValid(listOf("USD", "EUR"), selected)).isFalse()
+        expect.that(pdfSummaryCurrenciesAreValid(listOf("USD", "EUR"), selected + PdfColumn.CURRENCY)).isTrue()
+        expect.that(pdfSummaryCurrenciesAreValid(listOf("USD", "USD"), selected)).isTrue()
+    }
+
+    @Test
+    fun pdfSummaryUsesSelectedCategoriesAndExcludesIneligibleRows() {
+        val totals = linkedMapOf<Pair<String, String>, Pair<BigDecimal, BigDecimal>>()
+        val columns = listOf(PdfColumn.MAIN_CATEGORY, PdfColumn.AMOUNT)
+        fun add(subcategory: String, currency: String, amount: String, eligible: Boolean) {
+            val entry = org.json.JSONObject().apply {
+                put("mainCategory", "Travel")
+                put("subCategory", subcategory)
+                put("currency", currency)
+                put("amount", amount)
+                put("summary", eligible)
+            }
+            addPdfSummary(totals, entry, columns, "Unmapped")
+        }
+        add("private", "USD", "12.50", true)
+        add("other", "USD", "-2.50", true)
+        add("private", "USD", "-999", false)
+        add("private", "EUR", "1", true)
+        expect.that(totals.keys).containsExactly("Travel" to "USD", "Travel" to "EUR")
+        expect.that(totals.getValue("Travel" to "USD").first.toPlainString()).isEqualTo("12.50")
+        expect.that(totals.getValue("Travel" to "USD").second.toPlainString()).isEqualTo("-2.50")
+        expect.that(totals.getValue("Travel" to "EUR").first.toPlainString()).isEqualTo("1")
+    }
+
+    @Test
+    fun pdfRowsCanBeSortedNewestFirst() {
+        val account = buildAccount1()
+        repository.insertTransaction(account.id, expense1, date = base, comment = "old")
+        repository.insertTransaction(account.id, income1, date = base.plusDays(1), comment = "new")
+        val rows = File.createTempFile("pdf-order-", ".jsonl", context.cacheDir)
+        try {
+            val exporter = PdfExporter(account, currencyContext, null, false,
+                "dd/MM/yyyy", '.', false, defaultPdfColumns).apply { newestFirst = true }
+            expect.that(exporter.exportRows(context, rows).isSuccess).isTrue()
+            expect.that(rows.readLines().map { org.json.JSONObject(it).getString("notes") })
+                .containsExactly("new", "old").inOrder()
+        } finally {
+            rows.delete()
+        }
+    }
+
+    @Test
+    fun pdfAndFilteredExportsCannotResetTransactions() {
+        expect.that(canResetAfterExport(ExportFormat.CSV, false, false)).isTrue()
+        expect.that(canResetAfterExport(ExportFormat.CSV, true, false)).isFalse()
+        expect.that(canResetAfterExport(ExportFormat.CSV, false, true)).isFalse()
+        expect.that(canResetAfterExport(ExportFormat.PDF, false, false)).isFalse()
+        expect.that(canResetAfterExport(ExportFormat.PDF_SUMMARY, false, false)).isFalse()
+        expect.that(shouldMarkExported(ExportFormat.PDF)).isFalse()
+        expect.that(shouldMarkExported(ExportFormat.PDF_SUMMARY)).isFalse()
+        expect.that(shouldMarkExported(ExportFormat.XLSX)).isTrue()
+    }
+
+    @Test
+    fun pdfWithNoSelectedColumnsDoesNotCreateFile() {
+        val exporter = PdfExporter(buildAccount1(), currencyContext, null, false, "dd/MM/yyyy", '.', false, emptyList())
+        var opened = false
+        val result = exporter.export(context, lazy { opened = true; Result.success(DocumentFile.fromFile(outFile)) }, false)
+        expect.that(result.isFailure).isTrue()
+        expect.that(opened).isFalse()
     }
 
     companion object {

@@ -1208,4 +1208,18 @@
     <string name="transaction_reminder_message">لديك تذكير بمعاملة</string>
     <string name="dashboard_calendar_error">تعذّر تحميل بيانات التقويم</string>
     <string name="dashboard_calendar_retry">إعادة المحاولة</string>
+    <string name="dashboard_category_summary">ملخص الفئات</string>
+    <string name="export_pdf_summary">PDF + ملخص الفئات</string>
+    <string name="export_filter_transactions">تصفية المعاملات</string>
+    <string name="export_date_oldest">التاريخ (الأقدم)</string>
+    <string name="export_date_newest">التاريخ (الأحدث)</string>
+    <string name="export_sort_per_account">الفرز داخل كل حساب</string>
+    <string name="export_clear_filter">مسح الاختيار</string>
+    <string name="export_accounts_error">تعذّر تحميل الحسابات</string>
+    <string name="pdf_main_category">الفئة الرئيسية</string>
+    <string name="export_pdf_columns">أعمدة PDF</string>
+    <string name="export_pdf_columns_error">اختر عمودًا واحدًا على الأقل. يتطلب ملخص الفئات أيضًا اختيار المبلغ وعمود للفئة.</string>
+    <string name="export_pdf_summary_currency_required">اختر عمود العملة عند تلخيص أكثر من عملة.</string>
+    <string name="pdf_transfer_account">حساب التحويل</string>
+    <string name="pdf_original_currency">العملة الأصلية</string>
 </resources>

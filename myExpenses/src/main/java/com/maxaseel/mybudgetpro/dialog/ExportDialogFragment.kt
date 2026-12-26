@@ -26,6 +26,7 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
+import android.view.MenuItem
 import android.widget.CompoundButton
 import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,7 +36,9 @@ import androidx.core.os.BundleCompat
 import androidx.core.text.HtmlCompat
 import androidx.core.view.isVisible
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.appbar.MaterialToolbar
 import java.io.Serializable
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -45,26 +48,48 @@ import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.BaseMyExpenses
+import com.maxaseel.mybudgetpro.activity.PickCategoryContract
 import com.maxaseel.mybudgetpro.databinding.ExportDialogBinding
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_LATIN_1
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8_BOM
+import com.maxaseel.mybudgetpro.export.PdfColumn
+import com.maxaseel.mybudgetpro.export.defaultPdfColumns
+import com.maxaseel.mybudgetpro.export.pdfExportIsReady
 import com.maxaseel.mybudgetpro.model.AccountGrouping
 import com.maxaseel.mybudgetpro.model.ExportFormat
+import com.maxaseel.mybudgetpro.model.canResetAfterExport
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.preference.enumValueOrDefault
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.HOME_AGGREGATE_ID
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_FLAG
+import com.maxaseel.mybudgetpro.provider.KEY_LABEL
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.provider.KEY_TYPE
 import com.maxaseel.mybudgetpro.provider.filter.DateCriterion
+import com.maxaseel.mybudgetpro.provider.filter.AndCriterion
+import com.maxaseel.mybudgetpro.provider.filter.CategoryCriterion
+import com.maxaseel.mybudgetpro.provider.filter.Criterion
+import com.maxaseel.mybudgetpro.provider.filter.ExportTextCriterion
+import com.maxaseel.mybudgetpro.provider.filter.ExportTextField
 import com.maxaseel.mybudgetpro.provider.filter.Operation
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import com.maxaseel.mybudgetpro.provider.getLong
+import com.maxaseel.mybudgetpro.provider.getString
+import com.maxaseel.mybudgetpro.provider.useAndMapToList
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_DIRECTORY
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_PERIOD
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_ACCOUNTS
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_FILTER
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_NEWEST_FIRST
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_PDF_COLUMNS
 import com.maxaseel.mybudgetpro.util.Utils
 import com.maxaseel.mybudgetpro.util.timeFormatterPattern
 import com.maxaseel.mybudgetpro.util.ui.configurePopupAnchor
@@ -88,10 +113,26 @@ class ExportDialogFragment :
     DialogViewBinding<ExportDialogBinding>(),
     DialogInterface.OnClickListener {
 
-    private var selectedFormat = ExportFormat.QIF
+    override val fullScreenIfNotLarge = true
+
+    private var selectedFormat = ExportFormat.CSV
     private var fromDate: LocalDate? = null
     private var untilDate: LocalDate? = null
     private var exportFolder: Uri? = null
+    private var category: CategoryCriterion? = null
+    private var selectedAccounts: LongArray? = null
+    private var selectedAccountLabels: String? = null
+    private var newestFirst = false
+    private var pdfColumns: List<PdfColumn> = defaultPdfColumns
+    private var pdfColumnsConfirmed = false
+
+    private val selectCategories = registerForActivityResult(PickCategoryContract()) { result ->
+        val selected = result as? CategoryCriterion
+        if (selected != null) {
+            category = selected
+            updateFilterDisplay()
+        }
+    }
 
     private val selectExportFolder = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -108,6 +149,12 @@ class ExportDialogFragment :
         outState.putString(STATE_UNTIL, untilDate?.toString())
         outState.putParcelable(KEY_EXPORT_DIRECTORY, exportFolder)
         outState.putString(KEY_FORMAT, selectedFormat.name)
+        outState.putParcelable(STATE_CATEGORY, category)
+        outState.putLongArray(STATE_ACCOUNTS, selectedAccounts)
+        outState.putString(STATE_ACCOUNT_LABELS, selectedAccountLabels)
+        outState.putBoolean(KEY_EXPORT_NEWEST_FIRST, newestFirst)
+        outState.putStringArray(KEY_PDF_COLUMNS, pdfColumns.map { it.name }.toTypedArray())
+        outState.putBoolean(STATE_PDF_COLUMNS_CONFIRMED, pdfColumnsConfirmed)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -187,26 +234,66 @@ class ExportDialogFragment :
         }
 
         selectedFormat = savedInstanceState?.getString(KEY_FORMAT)?.let { ExportFormat.valueOf(it) }
-            ?: prefHandler.enumValueOrDefault(PrefKey.EXPORT_FORMAT, ExportFormat.QIF)
+            ?: prefHandler.enumValueOrDefault(PrefKey.EXPORT_FORMAT, ExportFormat.CSV)
         fromDate = savedInstanceState?.getString(STATE_FROM)?.let(LocalDate::parse)
         untilDate = savedInstanceState?.getString(STATE_UNTIL)?.let(LocalDate::parse)
         exportFolder = savedInstanceState?.let {
             BundleCompat.getParcelable(it, KEY_EXPORT_DIRECTORY, Uri::class.java)
         }
+        category = savedInstanceState?.let { BundleCompat.getParcelable(it, STATE_CATEGORY, CategoryCriterion::class.java) }
+        selectedAccounts = savedInstanceState?.getLongArray(STATE_ACCOUNTS)
+        selectedAccountLabels = savedInstanceState?.getString(STATE_ACCOUNT_LABELS)
+        newestFirst = savedInstanceState?.getBoolean(KEY_EXPORT_NEWEST_FIRST) ?: false
+        pdfColumns = savedInstanceState?.getStringArray(KEY_PDF_COLUMNS)?.mapNotNull { name ->
+            PdfColumn.entries.firstOrNull { it.name == name }
+        } ?: defaultPdfColumns
+        pdfColumnsConfirmed = savedInstanceState?.getBoolean(STATE_PDF_COLUMNS_CONFIRMED) ?: false
         binding.format.setOnClickListener {
-            val formats = ExportFormat.entries
-            val choices = formats.map { if (it == ExportFormat.XLSX) "Excel" else it.name }.toTypedArray()
+            val formats = listOf(ExportFormat.CSV, ExportFormat.XLSX, ExportFormat.HTML,
+                ExportFormat.PDF, ExportFormat.PDF_SUMMARY, ExportFormat.QIF, ExportFormat.JSON)
+            val choices = formats.map { formatLabel(it) }.toTypedArray()
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.pref_export_format_title)
                 .setSingleChoiceItems(choices, formats.indexOf(selectedFormat)) { picker, index ->
                     selectedFormat = formats[index]
                     updateFormatControls()
                     picker.dismiss()
+                    if ((selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY) && !pdfColumnsConfirmed) {
+                        binding.exportPdfColumns.post { if (isAdded) showPdfColumns() }
+                    }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
         binding.exportFolder.setOnClickListener { selectExportFolder.launch(null) }
+        binding.exportSort.text = getString(if (newestFirst) R.string.export_date_newest else R.string.export_date_oldest)
+        binding.exportSort.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.export_sort_per_account)
+                .setSingleChoiceItems(arrayOf(getString(R.string.export_date_oldest), getString(R.string.export_date_newest)), if (newestFirst) 1 else 0) { picker, index ->
+                    newestFirst = index == 1
+                    binding.exportSort.text = getString(if (newestFirst) R.string.export_date_newest else R.string.export_date_oldest)
+                    picker.dismiss()
+                }.setNegativeButton(android.R.string.cancel, null).show()
+        }
+        binding.exportCategories.setOnClickListener {
+            if (category == null) selectCategories.launch(null to null)
+            else MaterialAlertDialogBuilder(requireContext())
+                .setItems(arrayOf(getString(R.string.select), getString(R.string.export_clear_filter))) { _, index ->
+                    if (index == 0) selectCategories.launch(null to category)
+                    else { category = null; updateFilterDisplay() }
+                }.show()
+        }
+        binding.exportAccounts.setOnClickListener { chooseAccounts() }
+        binding.exportPdfColumns.setOnClickListener { showPdfColumns() }
+        val filterWatcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateResetAvailability()
+            override fun afterTextChanged(s: Editable?) = Unit
+        }
+        binding.exportName.addTextChangedListener(filterWatcher)
+        binding.exportReference.addTextChangedListener(filterWatcher)
+        updateFilterDisplay()
         updateFolderDisplay()
         binding.exportFromDate.setOnClickListener { pickDate(true) }
         binding.exportUntilDate.setOnClickListener { pickDate(false) }
@@ -323,7 +410,7 @@ class ExportDialogFragment :
 
         updateFormatControls()
 
-        val delimiter = prefHandler.getInt(KEY_DELIMITER, ','.code)
+        val delimiter = prefHandler.getInt(KEY_DELIMITER, ';'.code)
             .toChar()
 
         @IdRes val delimiterButtonResId = when (delimiter) {
@@ -333,6 +420,26 @@ class ExportDialogFragment :
             else -> R.id.delimiter_comma
         }
         binding.Delimiter.check(delimiterButtonResId)
+        updateDelimiterDisplay()
+        binding.exportDelimiter.setOnClickListener {
+            val choices = arrayOf(",", ";", getString(R.string.delimiter_tab))
+            val current = when (binding.Delimiter.checkedButtonId) {
+                R.id.delimiter_semicolon -> 1
+                R.id.delimiter_tab -> 2
+                else -> 0
+            }
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.pref_csv_import_delimiter)
+                .setSingleChoiceItems(choices, current) { picker, index ->
+                    binding.Delimiter.check(when (index) {
+                        1 -> R.id.delimiter_semicolon
+                        2 -> R.id.delimiter_tab
+                        else -> R.id.delimiter_comma
+                    })
+                    updateDelimiterDisplay()
+                    picker.dismiss()
+                }.setNegativeButton(android.R.string.cancel, null).show()
+        }
         val separator = prefHandler.getInt(
             KEY_DECIMAL_SEPARATOR,
             Utils.getDefaultDecimalSeparator().code
@@ -405,9 +512,16 @@ class ExportDialogFragment :
             )
         }
 
-        builder.setTitle(R.string.export_screen_title)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.menu_export, this)
+        val toolbar = MaterialToolbar(requireContext()).apply {
+            title = getString(R.string.export_screen_title)
+            setNavigationIcon(R.drawable.ic_menu_back)
+            setNavigationOnClickListener { dismiss() }
+            menu.add(android.R.string.cancel).setIcon(R.drawable.ic_menu_close_clear_cancel).apply {
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+                setOnMenuItemClickListener { dismiss(); true }
+            }
+        }
+        builder.setCustomTitle(toolbar).setPositiveButton(R.string.menu_export, this)
         return builder.create()
     }
 
@@ -468,6 +582,7 @@ class ExportDialogFragment :
         val accountInfo = getAccountInfo()
         val format = selectedFormat
         if (!isPeriodValid()) return
+        if (!pdfExportIsReady(format, pdfColumns, pdfColumnsConfirmed)) return
         val dateFormat = binding.dateFormat.text.toString()
         val timeFormat = binding.timeFormat.text.toString()
         val decimalSeparator = if (binding.separator.checkedButtonId == R.id.dot) '.' else ','
@@ -547,10 +662,30 @@ class ExportDialogFragment :
                     putBoolean(KEY_MERGE_P, mergeAccounts)
                     prefHandler.putBoolean(KEY_MERGE_P, mergeAccounts)
                 }
+                selectedAccounts?.let { putLongArray(KEY_EXPORT_ACCOUNTS, it) }
+                if (selectedAccounts != null && accountInfo.id > 0L) {
+                    putBoolean(KEY_MERGE_P, binding.mergeAccounts.isChecked)
+                }
+                val extraFilters = buildSet<Criterion> {
+                    binding.exportName.text?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let {
+                        add(ExportTextCriterion(it, ExportTextField.NAME))
+                    }
+                    binding.exportReference.text?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let {
+                        add(ExportTextCriterion(it, ExportTextField.REFERENCE))
+                    }
+                    category?.let(::add)
+                }
+                if (extraFilters.isNotEmpty()) {
+                    putParcelable(KEY_EXPORT_FILTER, if (extraFilters.size == 1) extraFilters.single() else AndCriterion(extraFilters))
+                }
+                putBoolean(KEY_EXPORT_NEWEST_FIRST, newestFirst)
+                if (format == ExportFormat.PDF || format == ExportFormat.PDF_SUMMARY) {
+                    putStringArray(KEY_PDF_COLUMNS, pdfColumns.map { it.name }.toTypedArray())
+                }
                 putSerializable(KEY_FORMAT, format)
                 putParcelable(KEY_EXPORT_DIRECTORY, exportFolder)
                 putParcelable(KEY_EXPORT_PERIOD, exportPeriodCriterion(fromDate, untilDate))
-                putBoolean(KEY_DELETE_P, !hasPeriod() && binding.exportDelete.isChecked)
+                putBoolean(KEY_DELETE_P, canResetAfterExport(format, hasPeriod(), hasExtraFilters()) && binding.exportDelete.isChecked)
                 putBoolean(KEY_NOT_YET_EXPORTED_P, binding.exportNotYetExported.isChecked)
                 putString(KEY_DATE_FORMAT, dateFormat)
                 if (splitDateTimeActive) {
@@ -580,14 +715,23 @@ class ExportDialogFragment :
     }
 
     private fun updateFormatControls() {
-        binding.format.text = if (selectedFormat == ExportFormat.XLSX) "Excel" else selectedFormat.name
+        binding.format.text = formatLabel(selectedFormat)
         val csv = selectedFormat == ExportFormat.CSV
         binding.DelimiterRow.isVisible = csv
+        binding.exportPdfColumns.isVisible = selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY
         binding.utf8Bom.isVisible = csv
         if (!csv && binding.Encoding.checkedButtonId == R.id.utf8_bom) {
             binding.Encoding.check(R.id.utf8)
         }
         configureDateTimeFormat()
+        updateResetAvailability()
+        configureButton()
+    }
+
+    private fun formatLabel(format: ExportFormat) = when (format) {
+        ExportFormat.XLSX -> "Excel"
+        ExportFormat.PDF_SUMMARY -> getString(R.string.export_pdf_summary)
+        else -> format.name
     }
 
     private fun updateFolderDisplay() {
@@ -595,6 +739,91 @@ class ExportDialogFragment :
             runCatching { DocumentFile.fromTreeUri(requireContext(), uri)?.name }.getOrNull()
         }
         binding.exportFolder.text = name ?: getString(R.string.export_choose_folder)
+    }
+
+    private fun updateDelimiterDisplay() {
+        binding.exportDelimiter.text = when (binding.Delimiter.checkedButtonId) {
+            R.id.delimiter_semicolon -> ";"
+            R.id.delimiter_tab -> getString(R.string.delimiter_tab)
+            else -> ","
+        }
+    }
+
+    private fun updateFilterDisplay() {
+        binding.exportCategories.text = category?.let {
+            it.label.ifBlank { getString(R.string.unmapped) }
+        } ?: getString(R.string.budget_filter_all_categories)
+        binding.exportAccounts.text = selectedAccountLabels ?: if (getAccountInfo().id > 0) {
+            getAccountInfo().label
+        } else getString(R.string.budget_filter_all_accounts)
+        if (selectedAccounts != null) {
+            binding.mergeAccounts.isVisible = selectedAccounts!!.size > 1
+        }
+        updateResetAvailability()
+    }
+
+    private fun hasExtraFilters(): Boolean = category != null ||
+        !binding.exportName.text.isNullOrBlank() || !binding.exportReference.text.isNullOrBlank()
+
+    private fun updateResetAvailability() {
+        val allowed = canResetAfterExport(selectedFormat, hasPeriod(), hasExtraFilters()) &&
+            getAccountInfo().cannotResetConditions.isEmpty()
+        if (!allowed) binding.exportDelete.isChecked = false
+        binding.exportDelete.isEnabled = allowed
+    }
+
+    private fun showPdfColumns() {
+        val choices = PdfColumn.entries
+        val checked = BooleanArray(choices.size) { choices[it] in pdfColumns }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.export_pdf_columns)
+            .setMultiChoiceItems(choices.map { getString(it.label) }.toTypedArray(), checked) { _, index, value -> checked[index] = value }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                pdfColumns = choices.filterIndexed { index, _ -> checked[index] }
+                pdfColumnsConfirmed = true
+                configureButton()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun chooseAccounts() {
+        lifecycleScope.launch {
+            val accounts = withContext(Dispatchers.IO) {
+                runCatching {
+                    requireContext().contentResolver.query(
+                        TransactionProvider.ACCOUNTS_URI,
+                        arrayOf(KEY_ROWID, KEY_LABEL), null, null, "$KEY_LABEL COLLATE NOCASE"
+                    )?.useAndMapToList { it.getLong(KEY_ROWID) to it.getString(KEY_LABEL) }
+                        ?: error("Unable to load accounts")
+                }
+            }
+            accounts.onFailure { showSnackBar(R.string.export_accounts_error) }.onSuccess { choices ->
+                if (!isAdded || choices.isEmpty()) return@onSuccess
+                val initial = selectedAccounts?.toSet()
+                    ?: getAccountInfo().id.takeIf { it > 0 }?.let(::setOf)
+                    ?: choices.map { it.first }.toSet()
+                val checked = BooleanArray(choices.size) { choices[it].first in initial }
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.accounts)
+                    .setMultiChoiceItems(choices.map { it.second }.toTypedArray(), checked) { _, index, value -> checked[index] = value }
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        val chosen = choices.filterIndexed { index, _ -> checked[index] }
+                        if (chosen.isNotEmpty()) {
+                            selectedAccounts = chosen.map { it.first }.toLongArray()
+                            selectedAccountLabels = chosen.joinToString(", ") { it.second }
+                            if (chosen.size > 1) binding.mergeAccounts.isChecked = true
+                            updateFilterDisplay()
+                        }
+                    }
+                    .setNeutralButton(R.string.budget_filter_all_accounts) { _, _ ->
+                        selectedAccounts = choices.map { it.first }.toLongArray()
+                        selectedAccountLabels = getString(R.string.budget_filter_all_accounts)
+                        if (choices.size > 1) binding.mergeAccounts.isChecked = true
+                        updateFilterDisplay()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
+        }
     }
 
     private fun pickDate(from: Boolean) {
@@ -641,20 +870,25 @@ class ExportDialogFragment :
             getString(R.string.export_until_date_value, formatter.format(it))
         } ?: getString(R.string.export_until_date)
         binding.exportUntilDate.error = if (isPeriodValid()) null else getString(R.string.export_invalid_period)
-        if (hasPeriod()) binding.exportDelete.isChecked = false
-        binding.exportDelete.isEnabled = !hasPeriod() && getAccountInfo().cannotResetConditions.isEmpty()
+        updateResetAvailability()
         configureButton()
     }
 
     private fun configureButton() {
+        val columnsValid = pdfExportIsReady(selectedFormat, pdfColumns, pdfColumnsConfirmed)
+        binding.error.isVisible = !columnsValid
+        if (!columnsValid) binding.error.setText(R.string.export_pdf_columns_error)
         (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled =
             binding.dateFormat.error == null && binding.timeFormat.error == null &&
-            binding.fileName.error == null && isPeriodValid()
+            binding.fileName.error == null && isPeriodValid() && columnsValid
     }
 
     override fun onStart() {
         super.onStart()
         dialog?.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE)?.let { button ->
+            button.layoutParams = button.layoutParams.apply { width = ViewGroup.LayoutParams.MATCH_PARENT }
+        }
         configure(binding.exportDelete.isChecked)
         updatePeriodDisplay()
     }
@@ -673,6 +907,10 @@ class ExportDialogFragment :
         private const val KEY_DATA = "data"
         private const val STATE_FROM = "export_from"
         private const val STATE_UNTIL = "export_until"
+        private const val STATE_CATEGORY = "export_category"
+        private const val STATE_ACCOUNTS = "export_selected_accounts"
+        private const val STATE_ACCOUNT_LABELS = "export_selected_account_labels"
+        private const val STATE_PDF_COLUMNS_CONFIRMED = "export_pdf_columns_confirmed"
         const val PREF_KEY_EXPORT_DATE_FORMAT = "export_date_format"
         const val PREF_KEY_EXPORT_TIME_FORMAT = "export_time_format"
         const val PREF_KEY_EXPORT_ENCODING = "export_encoding"

@@ -240,7 +240,8 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                         progressViewModel.onTaskCompleted(
                             buildList {
                                 if (!legacyShare && documentList.isNotEmpty()) {
-                                    if (exportFormat == ExportFormat.CSV || exportFormat == ExportFormat.XLSX) {
+                                    if (exportFormat == ExportFormat.CSV || exportFormat == ExportFormat.XLSX ||
+                                        exportFormat == ExportFormat.PDF || exportFormat == ExportFormat.PDF_SUMMARY) {
                                         add(
                                             OpenAction(
                                                 mimeType = exportFormat.mimeType,
@@ -338,10 +339,12 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
             ExportViewModel.KEY_EXPORT_PERIOD,
             Criterion::class.java
         )
-        val filter = when {
-            current != null && exportPeriod != null ->
-                AndCriterion(setOf(current, exportPeriod))
-            else -> current ?: exportPeriod
+        val extra = BundleCompat.getParcelable(args, ExportViewModel.KEY_EXPORT_FILTER, Criterion::class.java)
+        val filters = listOfNotNull(current, exportPeriod, extra)
+        val filter = when (filters.size) {
+            0 -> null
+            1 -> filters.single()
+            else -> AndCriterion(filters.toSet())
         }
         args.putParcelable(KEY_FILTER, filter)
         supportFragmentManager.beginTransaction()

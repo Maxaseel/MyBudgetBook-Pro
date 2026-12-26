@@ -7,8 +7,16 @@ enum class ExportFormat(val mimeType: String) {
     CSV("text/csv"),
     JSON("application/json"),
     HTML("text/html"),
-    XLSX("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    XLSX("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    PDF("application/pdf"),
+    PDF_SUMMARY("application/pdf");
 
     val extension: String
-        get() = name.lowercase(Locale.US)
+        get() = if (this == PDF_SUMMARY) "pdf" else name.lowercase(Locale.US)
 }
+
+fun canResetAfterExport(format: ExportFormat, hasPeriod: Boolean, hasExtraFilter: Boolean): Boolean =
+    format != ExportFormat.PDF && format != ExportFormat.PDF_SUMMARY && !hasPeriod && !hasExtraFilter
+
+fun shouldMarkExported(format: ExportFormat): Boolean =
+    format != ExportFormat.PDF && format != ExportFormat.PDF_SUMMARY
