@@ -17,6 +17,7 @@ package com.maxaseel.mybudgetpro.export
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Expect
 import com.google.gson.JsonParser
@@ -28,6 +29,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import org.apache.commons.text.translate.UnicodeEscaper
+import org.apache.commons.csv.CSVFormat
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +41,8 @@ import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.db2.addAttachments
 import com.maxaseel.mybudgetpro.db2.createSplitTransaction
 import com.maxaseel.mybudgetpro.db2.entities.Transaction
+import com.maxaseel.mybudgetpro.db2.findAnyOpenByLabel
+import com.maxaseel.mybudgetpro.db2.loadTransactions
 import com.maxaseel.mybudgetpro.db2.findAccountType
 import com.maxaseel.mybudgetpro.db2.findPaymentMethod
 import com.maxaseel.mybudgetpro.db2.insertTransaction
@@ -47,6 +52,10 @@ import com.maxaseel.mybudgetpro.db2.requireParty
 import com.maxaseel.mybudgetpro.db2.saveTagsForTransaction
 import com.maxaseel.mybudgetpro.db2.writeTag
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.UTF_8_BOM
+import com.maxaseel.mybudgetpro.io.CSVParser
+import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
+import com.maxaseel.mybudgetpro.model.AccountType
+import com.maxaseel.mybudgetpro.viewmodel.TestImportDataViewModel
 import com.maxaseel.mybudgetpro.model.CrStatus
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.model.ExportFormat
@@ -353,6 +362,30 @@ class ExportTest : BaseTestWithRepository() {
             ).isSuccess
         ).isTrue()
         compare(linesQIF)
+    }
+
+    @Test
+    fun csvNotesSurviveExportAndDatabaseImport() {
+        val account = buildAccount1()
+        val note = "  ملاحظات، \"نص\";\nالسطر الثاني  "
+        repository.insertTransaction(accountId = account.id, amount = -1300, comment = note, date = base)
+        expect.that(exportAll(account, ExportFormat.CSV, withAccountColumn = true).isSuccess).isTrue()
+        val records = outFile.reader().use { CSVFormat.DEFAULT.withDelimiter(';').parse(it).records }
+        val fields = intArrayOf(R.string.account, R.string.split_transaction, R.string.date, R.string.payer_or_payee,
+            R.string.income, R.string.expense, R.string.category, R.string.notes)
+        val parser = CSVParser(context, records.drop(1), fields, QifDateFormat.EU,
+            CurrencyUnit.DebugInstance, AccountType.BANK)
+        parser.parse()
+        val imported = parser.accounts.map { it.copy(memo = "Roundtrip imported") }
+        expect.that(imported.single().transactions.single().memo).isEqualTo(note)
+        val importViewModel = TestImportDataViewModel(application)
+        application.appComponent.inject(importViewModel)
+        importViewModel.insertAccounts(imported, CurrencyUnit.DebugInstance, "file:///roundtrip.csv".toUri())
+        runBlocking {
+            importViewModel.insertTransactions(imported, CurrencyUnit.DebugInstance, false)
+            val importedAccount = repository.findAnyOpenByLabel("Roundtrip imported")!!
+            expect.that(repository.loadTransactions(importedAccount).single().comment).isEqualTo(note)
+        }
     }
 
     @Test

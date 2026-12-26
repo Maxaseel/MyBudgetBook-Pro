@@ -537,6 +537,10 @@ abstract class TransactionDelegate(
 
     private fun setReferenceNumberVisibility() {
         if (isTemplate) return
+        if (!isSplitPart) {
+            (methodRowBinding.ReferenceNumberRow ?: methodRowBinding.Number).visibility = View.VISIBLE
+            return
+        }
         // ignore first row "select" merged in
         val position = methodSpinner.selectedItemPosition
         val visibility = if (position > 0) {
@@ -660,6 +664,7 @@ abstract class TransactionDelegate(
             }
             setMethodSelection()
         }
+        setReferenceNumberVisibility()
     }
 
     open fun missingRecurrenceFeature() = if (prefHandler.getBoolean(
@@ -831,14 +836,10 @@ abstract class TransactionDelegate(
                 it != isIncome.asCategoryType
         }
 
-    private fun readLocalDateTime(dateEdit: DateButton): LocalDateTime = LocalDateTime.of(
-        dateEdit.date,
-        if (dateEditBinding.TimeButton.isVisible) {
-            dateEditBinding.TimeButton.time
-        } else {
-            LocalTime.NOON
-        }
-    )
+    private var editorDateMode = UiUtils.DateMode.DATE
+
+    private fun readLocalDateTime(dateEdit: DateButton): LocalDateTime =
+        editorTransactionDateTime(dateEdit.date, dateEditBinding.TimeButton.time, editorDateMode)
 
     fun currentAccount() = getAccountFromSpinner(accountSpinner)
 
@@ -1042,7 +1043,16 @@ abstract class TransactionDelegate(
 
     private fun configureDateInput(account: Account) {
         val dateMode = getDateMode(account.type, prefHandler)
-        dateEditBinding.TimeButton.isVisible = dateMode == UiUtils.DateMode.DATE_TIME
+        editorDateMode = dateMode
+        val stackedDates = dateMode == UiUtils.DateMode.BOOKING_VALUE
+        viewBinding.DateAmountRow.orientation = if (stackedDates) android.widget.LinearLayout.VERTICAL else android.widget.LinearLayout.HORIZONTAL
+        listOf(viewBinding.DateTimeRow, viewBinding.AmountRow).forEach { row ->
+            val params = row.layoutParams as android.widget.LinearLayout.LayoutParams
+            params.width = if (stackedDates) android.view.ViewGroup.LayoutParams.MATCH_PARENT else 0
+            params.weight = if (stackedDates) 0f else 1f
+            row.layoutParams = params
+        }
+        dateEditBinding.TimeButton.isVisible = false
         dateEditBinding.Date2Button.isVisible = dateMode == UiUtils.DateMode.BOOKING_VALUE
         dateEditBinding.DateLink.isVisible = dateMode == UiUtils.DateMode.BOOKING_VALUE
 
@@ -1052,10 +1062,7 @@ abstract class TransactionDelegate(
                     R.string.value_date
                 )
 
-            UiUtils.DateMode.DATE_TIME -> context.getString(R.string.date) + " / " +
-                context.getString(
-                    R.string.time
-                )
+            UiUtils.DateMode.DATE_TIME -> context.getString(R.string.date)
 
             UiUtils.DateMode.DATE -> context.getString(R.string.date)
         }
@@ -1106,9 +1113,7 @@ abstract class TransactionDelegate(
     }
 
     open fun configureType() {
-        viewBinding.PayeeLabel.setText(
-            if (viewBinding.Amount.type) R.string.payer else R.string.payee
-        )
+        viewBinding.PayeeLabel.setText(R.string.transaction_person_name)
     }
 
     private fun updatePlanButton(plan: PlanLoadedData) {
@@ -1309,3 +1314,13 @@ abstract class TransactionDelegate(
         }
     }
 }
+
+
+// Keep the stored time for accounts configured with time, even though the editor only shows a date.
+internal fun editorTransactionDateTime(
+    date: java.time.LocalDate,
+    time: LocalTime,
+    mode: UiUtils.DateMode
+): LocalDateTime = LocalDateTime.of(
+    date, if (mode == UiUtils.DateMode.DATE_TIME) time else LocalTime.NOON
+)

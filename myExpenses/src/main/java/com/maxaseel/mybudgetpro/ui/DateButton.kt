@@ -11,6 +11,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
 import java.time.format.FormatStyle
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.injector
@@ -39,6 +40,15 @@ class DateButton @JvmOverloads constructor(
     var date: LocalDate = LocalDate.now()
 
     private val formatter: DateTimeFormatter = getDateTimeFormatter(context, shortYear = true)
+    private val fullYearFormatter by lazy { getDateTimeFormatter(context) }
+
+    var includeWeekday: Boolean = false
+        set(value) {
+            field = value
+            if (value) setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+            else setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_chevron_start, 0, R.drawable.ic_chevron_end, 0)
+            update()
+        }
 
     init {
         this.setCompoundDrawablesRelativeWithIntrinsicBounds(
@@ -69,6 +79,10 @@ class DateButton @JvmOverloads constructor(
     }
 
     override fun onClick() {
+        if (includeWeekday) {
+            super.onClick()
+            return
+        }
         lastTouchDownX?.let {
             when {
                 it <= marginTouchWidth -> {
@@ -127,7 +141,13 @@ class DateButton @JvmOverloads constructor(
     }
 
     override fun update() {
-        text = date.format(formatter)
+        text = if (includeWeekday) {
+            val locale = resources.configuration.locales[0]
+            val weekday = date.format(DateTimeFormatter.ofPattern("EEEE", locale))
+            "$weekday, ${date.format(fullYearFormatter.withLocale(locale).withDecimalStyle(DecimalStyle.of(locale)))}"
+        } else {
+            date.format(formatter)
+        }
         contentDescription = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
     }
 

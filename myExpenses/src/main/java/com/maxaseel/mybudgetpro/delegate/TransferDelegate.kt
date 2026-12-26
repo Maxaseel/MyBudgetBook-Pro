@@ -183,7 +183,6 @@ class TransferDelegate(
         val accountSpinner = accountSpinner.spinner
         val transferAccountSpinner = transferAccountSpinner.spinner
         with(viewBinding.Table) {
-            removeView(viewBinding.AmountRow)
             removeView(viewBinding.TransferAmountRow)
             if (isIncome) {
                 if (accountSpinner.parent === viewBinding.AccountRow &&
@@ -194,8 +193,7 @@ class TransferDelegate(
                     viewBinding.AccountRow.addView(transferAccountSpinner)
                     viewBinding.TransferAccountRow.addView(accountSpinner)
                 }
-                addView(viewBinding.TransferAmountRow, 2)
-                addView(viewBinding.AmountRow, 4)
+                addView(viewBinding.TransferAmountRow, indexOfChild(viewBinding.AccountRow) + 1)
             } else {
                 if (accountSpinner.parent === viewBinding.TransferAccountRow &&
                     transferAccountSpinner.parent === viewBinding.AccountRow
@@ -205,8 +203,7 @@ class TransferDelegate(
                     viewBinding.AccountRow.addView(accountSpinner)
                     viewBinding.TransferAccountRow.addView(transferAccountSpinner)
                 }
-                addView(viewBinding.AmountRow, 2)
-                addView(viewBinding.TransferAmountRow, 4)
+                addView(viewBinding.TransferAmountRow, indexOfChild(viewBinding.TransferAccountRow) + 1)
             }
         }
     }

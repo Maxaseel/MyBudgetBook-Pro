@@ -1,6 +1,9 @@
 package com.maxaseel.mybudgetpro.fragment
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Typeface
+import java.util.Locale
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.SparseBooleanArray
@@ -246,6 +249,10 @@ class CsvImportDataFragment : Fragment() {
                 viewModel.mapping?.get(i)?.let { cell.setSelection(it) }
             }
         }
+        if (viewModel.arabicStatement && viewModel.headerLine == -1 && viewModel.mapping == null) {
+            viewModel.unselectRow(0)
+            setHeader(0)
+        }
     }
 
     fun setHeader(rowPosition: Int) {
@@ -256,7 +263,7 @@ class CsvImportDataFragment : Fragment() {
         outer@ for (j in 0 until record.size()) {
             val headerLabel = Utils.normalize(record[j])
             val keys = header2FieldMap.keys()
-            while (keys.hasNext()) {
+            while (!viewModel.arabicStatement && keys.hasNext()) {
                 val storedLabel = keys.next()
                 if (storedLabel == headerLabel) {
                     try {
@@ -273,12 +280,9 @@ class CsvImportDataFragment : Fragment() {
                     }
                 }
             }
-            for (i in 1 until fields.size) {
-                val fieldLabel = Utils.normalize(getString(fields[i].first))
-                if (fieldLabel == headerLabel) {
-                    (binding.headerLine.getChildAt(j + 1) as Spinner).setSelection(i)
-                    break
-                }
+            val position = matchCsvHeader(requireContext(), record[j], fields)
+            if (position > 0) {
+                (binding.headerLine.getChildAt(j + 1) as Spinner).setSelection(position)
             }
         }
     }
@@ -485,5 +489,30 @@ class CsvImportDataFragment : Fragment() {
 
     companion object {
         fun newInstance() = CsvImportDataFragment()
+    }
+}
+
+
+// Recognize headers exported in either supported language, regardless of the current app language.
+internal fun matchCsvHeader(context: Context, header: String, fields: List<Pair<Int, String?>>): Int {
+    fun normalized(value: String) = Utils.normalize(value.trim().removePrefix("\uFEFF").replace("ـ", ""))
+    val label = normalized(header)
+    val localizedContexts = listOf(Locale.ENGLISH, Locale("ar")).map { locale ->
+        context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            setLocale(locale)
+        })
+    }
+    return fields.indexOfFirst { (resourceId, key) ->
+        resourceId != R.string.discard &&
+            (localizedContexts.any { normalized(it.getString(resourceId)) == label } ||
+                when (key) {
+                    "COMMENT" -> label in setOf("comment", "comments", "memo", "note", "notes", "تعليق", "ملاحظات")
+                    "PAYEE" -> label == "الاسم"
+                    "NUMBER" -> label == "رقم الحوالة"
+                    "CATEGORY" -> label == normalized("الفئة الرئيسية")
+                    "SUB_CATEGORY" -> label == normalized("فئة فرعية")
+                    "BOOKING_DATE" -> label == "التاريخ"
+                    else -> false
+                })
     }
 }

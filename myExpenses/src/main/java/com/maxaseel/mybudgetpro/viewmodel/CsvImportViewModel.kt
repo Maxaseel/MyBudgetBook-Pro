@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.liveData
 import java.io.InputStreamReader
+import java.io.PushbackInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ import com.maxaseel.mybudgetpro.db2.extractTagIds
 import com.maxaseel.mybudgetpro.db2.loadAccount
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.io.CSVParser
+import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.preference.PrefKey
@@ -76,6 +78,10 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
             selectedRows.saveSelection()
         }
     }
+
+    var arabicStatement: Boolean
+        get() = savedStateHandle.get<Boolean>("ARABIC_STATEMENT") == true
+        private set(value) { savedStateHandle.set("ARABIC_STATEMENT", value) }
 
     var withAccountColumn: Boolean
         get() = savedStateHandle.get<Boolean>(KEY_WITH_ACCOUNT_COLUMN) == true
@@ -137,14 +143,22 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         delimiter: Char,
         encoding: String,
         fromProcessDeath: Boolean = false
-    ) =
-        contentResolver.openInputStream(uri)?.use {
+    ): Unit? {
+        return contentResolver.openInputStream(uri)?.use {
+            val input = PushbackInputStream(it, ArabicStatementCsv.MAX_HEADER_BYTES)
+            arabicStatement = ArabicStatementCsv.detectAndRewind(input)
+            val reader = InputStreamReader(input, if (arabicStatement) "UTF-8" else encoding).buffered()
+            if (arabicStatement) {
+                reader.mark(1)
+                if (reader.read() != 0xFEFF) reader.reset()
+            }
             setDataInternal(
-                CSVFormat.DEFAULT.withDelimiter(delimiter)
-                    .parse(InputStreamReader(it, encoding)).records,
+                CSVFormat.DEFAULT.withDelimiter(if (arabicStatement) ';' else delimiter)
+                    .parse(reader).records,
                 fromProcessDeath
             )
         }
+    }
 
     fun importData(
         data: List<CSVRecord>,
@@ -168,7 +182,8 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                     dateFormat,
                     currencyUnit,
                     accountConfiguration.type,
-                    categorySeparator
+                    categorySeparator,
+                    arabicStatement
                 )
                 parser.parse()
                 val accounts = parser.accounts

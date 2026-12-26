@@ -1,6 +1,5 @@
 package com.maxaseel.mybudgetpro.test.espresso
 
-import android.text.format.DateFormat
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -20,6 +19,7 @@ import com.maxaseel.mybudgetpro.testutils.BaseExpenseEditTest
 import com.maxaseel.mybudgetpro.testutils.Espresso.checkEffectiveGone
 import com.maxaseel.mybudgetpro.testutils.Espresso.checkEffectiveVisible
 import com.maxaseel.mybudgetpro.testutils.TestShard2
+import com.maxaseel.mybudgetpro.ui.TimeButton
 import com.maxaseel.mybudgetpro.testutils.dateButtonHasDate
 import org.totschnig.shared_test.TransactionData
 
@@ -48,14 +48,14 @@ class ExpenseEditDateTimeInputTest(
                 AccountType.CASH,
                 withTimePreference = true,
                 withValueDatePreference = true,
-                expectedTimeVisible = true,
+                expectedTimeVisible = false,
                 expectedValueDateVisible = false
             ),
             TestConfig(
                 AccountType.CASH,
                 withTimePreference = true,
                 withValueDatePreference = false,
-                expectedTimeVisible = true,
+                expectedTimeVisible = false,
                 expectedValueDateVisible = false
             ),
             TestConfig(
@@ -84,7 +84,7 @@ class ExpenseEditDateTimeInputTest(
                 AccountType.BANK,
                 withTimePreference = true,
                 withValueDatePreference = false,
-                expectedTimeVisible = true,
+                expectedTimeVisible = false,
                 expectedValueDateVisible = false
             ),
             TestConfig(
@@ -125,7 +125,8 @@ class ExpenseEditDateTimeInputTest(
         checkEffectiveVisible(R.id.DateButton)
         val today = LocalDate.now()
         val newDate = if (today.dayOfMonth == 1) today.plusDays(1) else today.minusDays(1)
-        val newTime = LocalTime.of(13, 13)
+        var hiddenTime = LocalTime.NOON
+        onView(withId(R.id.TimeButton)).check { view, _ -> hiddenTime = (view as TimeButton).time }
         // make sure newValueDate != today
         val newValueDate =
             if (today.dayOfMonth < 15) today.withDayOfMonth(20) else today.withDayOfMonth(10)
@@ -137,13 +138,7 @@ class ExpenseEditDateTimeInputTest(
         onView(withId(R.id.DateButton))
             .check(matches(dateButtonHasDate(newDate)))
 
-        if (config.expectedTimeVisible) {
-            checkEffectiveVisible(R.id.TimeButton)
-            onView(withId(R.id.TimeButton)).perform(click())
-            setTime(newTime, DateFormat.is24HourFormat(targetContext))
-        } else {
-            checkEffectiveGone(R.id.TimeButton)
-        }
+        checkEffectiveGone(R.id.TimeButton)
 
         if (config.expectedValueDateVisible) {
             checkEffectiveVisible(R.id.Date2Button)
@@ -159,7 +154,10 @@ class ExpenseEditDateTimeInputTest(
             TransactionData(
                 accountId = account1.id,
                 amount = -100,
-                date = newDate.atTime(if (config.expectedTimeVisible) newTime else LocalTime.NOON),
+                date = newDate.atTime(
+                    if (config.withTimePreference && !config.expectedValueDateVisible) hiddenTime
+                    else LocalTime.NOON
+                ),
                 valueDate = if (config.expectedValueDateVisible) newValueDate else null
             )
         )

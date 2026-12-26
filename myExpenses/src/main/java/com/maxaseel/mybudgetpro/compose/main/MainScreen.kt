@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
@@ -266,15 +267,38 @@ fun MainScreenAdaptive(
         BudgetDashboard(
             viewModel = viewModel,
             accounts = accounts,
+            selectedAccountId = selectedAccountId,
+            mainMenu = mainMenuLoadingState.value,
+            onPrepareMenuItem = onPrepareMenuItem,
             onAppEvent = onAppEvent,
+            transactionContent = {
+                TransactionScreen(
+                    containerColor = Color.Transparent,
+                    availableFilters = availableFilters,
+                    selectedAccountId = selectedAccountId,
+                    accounts = accounts,
+                    viewModel = viewModel,
+                    visibleActionItems = 2,
+                    onEvent = onAppEvent,
+                    onAccountEvent = onAccountEvent,
+                    onPrepareMenuItem = onPrepareMenuItem,
+                    pageContent = pageContent,
+                    bankIcon = bankIcon,
+                    allCurrencies = allCurrencies,
+                    isCurrencyUsed = isCurrencyUsed,
+                    onCreateAsset = onCreateAsset,
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    isFramed = false,
+                    embeddedInDashboard = true
+                )
+            },
             onAccounts = {
                 showDashboard = false
                 scope.launch { navigator.navigateToRoot(ListDetailPaneScaffoldRole.List) }
             },
             onTransactions = { accountId, search ->
-                viewModel.selectAccount(accountId ?: 0L)
-                showDashboard = false
-                scope.launch { navigator.navigateToRoot(ListDetailPaneScaffoldRole.Detail) }
+                val selectable = accounts.filter { it.isVisible && !it.isPortfolioAsset }
+                viewModel.selectAccount(accountId ?: selectable.singleOrNull()?.id ?: 0L)
                 if (search) onAppEvent(AppEvent.MenuItemClicked(MenuItem.Search.id))
             }
         )
@@ -289,28 +313,8 @@ fun MainScreenAdaptive(
     var showBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
-    val calculatedLayoutType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
-    val layoutType = when (preferredNavMode) {
-        MenuItem.NavigationMode.DEFAULT -> calculatedLayoutType
-
-        // should not happen
-        MenuItem.NavigationMode.FIXED_BOTTOM -> calculatedLayoutType
-
-        // which is either ShortNavigationBarCompact or ShortNavigationBarMedium for phone
-        MenuItem.NavigationMode.TOGGLEABLE_RAIL -> if (isNavigationVisible) {
-            NavigationSuiteType.NavigationRail
-        } else {
-            NavigationSuiteType.None
-        }
-
-        MenuItem.NavigationMode.ALWAYS_RAIL -> NavigationSuiteType.WideNavigationRailCollapsed
-
-        MenuItem.NavigationMode.ADAPTIVE -> if (isLandscape) {
-            NavigationSuiteType.WideNavigationRailCollapsed
-        } else {
-            NavigationSuiteType.ShortNavigationBarMedium
-        }
-    }
+    val layoutType = NavigationSuiteType.None
+    BackHandler { showDashboard = true }
 
     val isRail = layoutType.isRail()
     val context = LocalContext.current
@@ -531,20 +535,11 @@ fun MainScreenAdaptive(
                 }
             }
 
-            val navigationIcon =
-                if (toggleableRail && !isNavigationVisible) {
-                    @Composable
-                    {
-                        IconButton(onClick = { onAppEvent(AppEvent.ToggleNavigation) }) {
-                            Icon(
-                                imageVector = Icons.Default.Menu,
-                                contentDescription = stringResource(R.string.drawer_open)
-                            )
-                        }
-                    }
-                } else {
-                    {}
+            val navigationIcon: @Composable () -> Unit = {
+                IconButton(onClick = { showDashboard = true }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.dashboard_home))
                 }
+            }
 
             ListDetailPaneScaffold(
                 directive = navigator.scaffoldDirective,

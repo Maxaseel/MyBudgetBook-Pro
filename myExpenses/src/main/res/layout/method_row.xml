@@ -26,6 +26,9 @@
 
     <TableRow xmlns:tools="http://schemas.android.com/tools"
         android:id="@+id/ReferenceNumberRow"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/transaction_field_outline"
+        android:paddingHorizontal="8dp"
         android:visibility="gone"
         tools:showIn="@layout/one_expense">
 
@@ -33,7 +36,7 @@
             android:id="@+id/ReferenceNumberLabel"
             style="@style/FormLabel"
             android:labelFor="@+id/Number"
-            android:text="@string/reference_number" />
+            android:text="@string/transaction_transfer_number" />
 
         <EditText
             android:id="@+id/Number"

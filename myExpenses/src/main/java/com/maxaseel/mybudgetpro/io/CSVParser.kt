@@ -24,7 +24,8 @@ class CSVParser(
     private val dateFormat: QifDateFormat,
     private val currency: CurrencyUnit,
     private val type: AccountType,
-    private val categorySeparator: String = ":"
+    private val categorySeparator: String = ":",
+    private val arabicStatement: Boolean = false
 ) {
 
     private val accountBuilders: MutableSet<ImportAccount.Builder> = mutableSetOf()
@@ -46,6 +47,14 @@ class CSVParser(
 
     private fun saveGetFromRecord(record: CSVRecord, index: Int) =
         if (record.size() > index) record[index].trim() else ""
+
+    private fun parseAmount(value: String): BigDecimal = if (arabicStatement) {
+        ArabicStatementCsv.amount(value).also {
+            require(it.precision() - it.scale() <= 18 - currency.fractionDigits) {
+                "Statement amount exceeds supported size"
+            }
+        }
+    } else QifUtils.parseMoney(value, currency)
 
     fun parse() {
         val columnIndexAccount = columnToFieldMap.indexOf(R.string.account)
@@ -80,33 +89,24 @@ class CSVParser(
             transaction.amount(
                 try {
                     if (columnIndexAmount != -1) {
-                        QifUtils.parseMoney(saveGetFromRecord(record, columnIndexAmount), currency)
+                        parseAmount(saveGetFromRecord(record, columnIndexAmount))
                     } else {
                         val income = if (columnIndexIncome != -1) {
-                            QifUtils.parseMoney(
-                                saveGetFromRecord(
-                                    record,
-                                    columnIndexIncome
-                                ),
-                                currency
-                            ).abs()
+                            saveGetFromRecord(record, columnIndexIncome).takeIf { it.isNotEmpty() }
+                                ?.let(::parseAmount)?.abs() ?: BigDecimal.ZERO
                         } else {
                             BigDecimal(0)
                         }
                         val expense = if (columnIndexExpense != -1) {
-                            QifUtils.parseMoney(
-                                saveGetFromRecord(
-                                    record,
-                                    columnIndexExpense
-                                ),
-                                currency
-                            ).abs()
+                            saveGetFromRecord(record, columnIndexExpense).takeIf { it.isNotEmpty() }
+                                ?.let(::parseAmount)?.abs() ?: BigDecimal.ZERO
                         } else {
                             BigDecimal(0)
                         }
                         income.subtract(expense)
                     }
-                } catch (_: IllegalArgumentException) {
+                } catch (error: IllegalArgumentException) {
+                    if (arabicStatement) throw error
                     BigDecimal.ZERO
                 }
             )
@@ -147,7 +147,8 @@ class CSVParser(
                 columnIndexTime.takeIf { it != -1 }?.let { saveGetFromRecord(record, it) }
             if (dateRecord != null && timeRecord == null) {
                 transaction.date(
-                    QifUtils.parseDate(dateRecord, dateFormat)
+                    if (arabicStatement) ArabicStatementCsv.date(dateRecord)
+                    else QifUtils.parseDate(dateRecord, dateFormat)
                 )
             }
             if (timeRecord != null) {
@@ -191,7 +192,7 @@ class CSVParser(
                 }
             }
             if (columnIndexNotes != -1) {
-                transaction.memo(saveGetFromRecord(record, columnIndexNotes))
+                transaction.memo(if (record.size() > columnIndexNotes) record[columnIndexNotes] else "")
             }
             if (columnIndexMethod != -1) {
                 transaction.method(saveGetFromRecord(record, columnIndexMethod))

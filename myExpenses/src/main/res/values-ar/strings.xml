@@ -1196,4 +1196,14 @@
     <string name="dialog_title_remap_amount">تعيين مبلغ جديد</string>
     <string name="pref_ocr_crop_title">قص الصورة</string>
     <string name="pref_ocr_crop_summary">قص أو تدوير الصورة الملتقطة قبل التعرف على النص</string>
+    <string name="transaction_person_name">الاسم</string>
+    <string name="transaction_transfer_number">رقم الحوالة</string>
+    <string name="transaction_recurring">معاملة متكررة</string>
+    <string name="transaction_reminder">تذكير</string>
+    <string name="transaction_reminder_none">لا شيء</string>
+    <string name="transaction_reminder_day">في يوم المعاملة</string>
+    <string name="transaction_reminder_before_one">قبل يوم واحد</string>
+    <string name="transaction_reminder_before_week">قبل أسبوع</string>
+    <string name="transaction_reminder_future">اختر وقت تذكير في المستقبل</string>
+    <string name="transaction_reminder_message">لديك تذكير بمعاملة</string>
 </resources>

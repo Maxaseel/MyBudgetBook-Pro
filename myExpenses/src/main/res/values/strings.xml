@@ -1248,4 +1248,14 @@
     <string name="pref_ocr_crop_title">Crop image</string>
     <string name="pref_ocr_crop_summary">Crop or rotate the captured image before text recognition</string>
 
+    <string name="transaction_person_name">Name</string>
+    <string name="transaction_transfer_number">Transfer number</string>
+    <string name="transaction_recurring">Recurring transaction</string>
+    <string name="transaction_reminder">Reminder</string>
+    <string name="transaction_reminder_none">None</string>
+    <string name="transaction_reminder_day">On transaction date</string>
+    <string name="transaction_reminder_before_one">One day before</string>
+    <string name="transaction_reminder_before_week">One week before</string>
+    <string name="transaction_reminder_future">Choose a future reminder time</string>
+    <string name="transaction_reminder_message">You have a transaction reminder</string>
 </resources>

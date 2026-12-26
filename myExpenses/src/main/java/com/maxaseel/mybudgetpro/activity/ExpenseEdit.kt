@@ -16,6 +16,9 @@ package com.maxaseel.mybudgetpro.activity
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.TimePickerDialog
+import android.os.Build
+import android.text.format.DateFormat
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Intent
@@ -45,6 +48,7 @@ import androidx.appcompat.widget.TooltipCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.content.IntentCompat
 import androidx.core.os.BundleCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -52,8 +56,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.loader.app.LoaderManager
 import com.evernote.android.state.State
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import javax.inject.Inject
 import kotlin.math.sign
 import kotlinx.coroutines.Dispatchers
@@ -106,6 +115,8 @@ import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.model.ContribPayload
 import com.maxaseel.mybudgetpro.model.Money
 import com.maxaseel.mybudgetpro.model.generateUuid
+import com.maxaseel.mybudgetpro.service.ReminderChoice
+import com.maxaseel.mybudgetpro.service.TransactionReminder
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.preference.disableAutoFill
 import com.maxaseel.mybudgetpro.preference.enableAutoFill
@@ -223,6 +234,12 @@ open class ExpenseEdit :
 
     @State
     var createTemplate = false
+
+    @State
+    var reminderDays = -1
+
+    @State
+    var reminderMinutes = 9 * 60
 
     @State
     var isTemplate = false
@@ -406,7 +423,9 @@ open class ExpenseEdit :
         rootBinding = OneExpenseBinding.inflate(LayoutInflater.from(this))
         rootBinding.TagRow.TagLabel.setText(R.string.tags)
         dateEditBinding = DateEditBinding.bind(rootBinding.root)
+        dateEditBinding.DateButton.includeWeekday = true
         methodRowBinding = MethodRowBinding.bind(rootBinding.root)
+        orderTransactionFields()
         setContentView(rootBinding.root)
         rootBinding.fab.isEnabled = false
         rootBinding.saveAndNew.isEnabled = false
@@ -416,6 +435,13 @@ open class ExpenseEdit :
                 createNew = !createNew
                 configureSaveBar()
                 onFabClicked()
+            }
+        }
+        rootBinding.ReminderSelection.setOnClickListener { showReminderOptions() }
+        updateReminderLabel()
+        rootBinding.RecurringTransaction.setOnCheckedChangeListener { _, checked ->
+            if (::delegate.isInitialized && checked != createTemplate) {
+                dispatchCommand(R.id.CREATE_TEMPLATE_COMMAND, null)
             }
         }
         rootBinding.transactionTypes.addOnButtonCheckedListener { _, checkedId, checked ->
@@ -1038,6 +1064,13 @@ open class ExpenseEdit :
             null,
             withAutoFill
         )
+        if (!newInstance && !isTemplate && !isSplitPart && t.id > 0) {
+            TransactionReminder.load(this, t.id)?.let {
+                reminderDays = it.daysBefore
+                reminderMinutes = it.minutes
+            }
+            updateReminderLabel()
+        }
         setupObservers(newInstance)
         if (accountsLoaded) {
             delegate.setAccount(newInstance)
@@ -1059,6 +1092,59 @@ open class ExpenseEdit :
         } else {
             PrefKey.EXPENSE_EDIT_SAVE_AND_NEW
         }
+
+    private fun orderTransactionFields() {
+        val table = rootBinding.Table
+        val ordered = listOfNotNull(
+            rootBinding.PayeeRow, methodRowBinding.ReferenceNumberRow, rootBinding.CommentRow,
+            rootBinding.DateAmountRow, rootBinding.CategoryRow,
+            rootBinding.AccountRow, rootBinding.RecurringRow, rootBinding.PlanRow,
+            rootBinding.ReminderRow, rootBinding.AttachmentsRow
+        )
+        ordered.forEach(table::removeView)
+        ordered.forEachIndexed { index, view -> table.addView(view, index) }
+    }
+
+    private fun updateReminderLabel() {
+        val label = when (reminderDays) {
+            0 -> R.string.transaction_reminder_day
+            1 -> R.string.transaction_reminder_before_one
+            7 -> R.string.transaction_reminder_before_week
+            else -> R.string.transaction_reminder_none
+        }
+        rootBinding.ReminderSelection.text = if (reminderDays < 0) getString(label) else {
+            val time = LocalTime.of(reminderMinutes / 60, reminderMinutes % 60)
+                .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+            "${getString(label)} · $time"
+        }
+    }
+
+    private fun showReminderOptions() {
+        val days = intArrayOf(-1, 0, 1, 7)
+        val labels = arrayOf(R.string.transaction_reminder_none, R.string.transaction_reminder_day,
+            R.string.transaction_reminder_before_one, R.string.transaction_reminder_before_week)
+            .map(::getString).toTypedArray()
+        MaterialAlertDialogBuilder(this).setTitle(R.string.transaction_reminder)
+            .setSingleChoiceItems(labels, days.indexOf(reminderDays)) { dialog, selected ->
+                dialog.dismiss()
+                if (days[selected] < 0) {
+                    reminderDays = -1
+                    updateReminderLabel()
+                    setDirty()
+                } else {
+                    TimePickerDialog(this, { _, hour, minute ->
+                        reminderDays = days[selected]
+                        reminderMinutes = hour * 60 + minute
+                        updateReminderLabel()
+                        setDirty()
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) requestNotificationPermission(PermissionHelper.PERMISSIONS_REQUEST_NOTIFICATIONS_PLANNER)
+                    }, reminderMinutes / 60, reminderMinutes % 60, DateFormat.is24HourFormat(this)).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
 
     private fun selectTransactionType(checkedId: Int) {
         val spinner = rootBinding.toolbar.OperationType
@@ -1095,6 +1181,9 @@ open class ExpenseEdit :
     }
 
     private fun configureSaveBar() {
+        rootBinding.ReminderRow.isVisible = !isSplitPartOrTemplate
+        rootBinding.RecurringRow.isVisible = !isSplitPartOrTemplate && shouldShowCreateTemplate
+        rootBinding.RecurringTransaction.isChecked = createTemplate
         rootBinding.fab.isEnabled = true
         rootBinding.saveAndNew.isEnabled = true
         val saveAndNew = createNew && delegate.createNewOverride
@@ -1328,6 +1417,7 @@ open class ExpenseEdit :
             R.id.CREATE_TEMPLATE_COMMAND -> {
                 if (::delegate.isInitialized) {
                     createTemplate = !createTemplate
+                    rootBinding.RecurringTransaction.isChecked = createTemplate
                     delegate.setCreateTemplate(
                         createTemplate
                     )
@@ -1429,6 +1519,12 @@ open class ExpenseEdit :
         get() = intent.getBooleanExtra(EXTRA_START_FROM_WIDGET, false)
 
     override fun saveState() {
+        if (!isSplitPartOrTemplate && reminderDays >= 0 &&
+            !ReminderChoice(reminderDays, reminderMinutes).at(dateEditBinding.DateButton.date).isAfter(Instant.now())
+        ) {
+            showSnackBar(getString(R.string.transaction_reminder_future))
+            return
+        }
         if (::delegate.isInitialized) {
             delegate.syncStateAndValidate(true)?.let { t ->
                 val transaction = t.copy(tags = viewModel.tagsLiveData.value ?: emptyList())
@@ -1588,6 +1684,14 @@ open class ExpenseEdit :
 
     private fun onSaved(result: Result<TransactionEditResult>) {
         result.onSuccess { transaction ->
+            if (!isSplitPartOrTemplate) {
+                TransactionReminder.save(this, transaction.id, dateEditBinding.DateButton.date,
+                    if (reminderDays < 0) null else ReminderChoice(reminderDays, reminderMinutes))
+                if (createNew) {
+                    reminderDays = -1
+                    updateReminderLabel()
+                }
+            }
             if (isSplitParent) {
                 recordUsage(ContribFeature.SPLIT_TRANSACTION)
             }

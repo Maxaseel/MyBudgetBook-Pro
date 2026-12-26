@@ -170,10 +170,11 @@ fun TransactionScreen(
         label: String?,
         commodityType: CommodityType
     ) -> CurrencyUnit? = { _, _, _, _, _ -> null },
-    onAccountEvent: AccountEventHandler
+    onAccountEvent: AccountEventHandler,
+    embeddedInDashboard: Boolean = false
 ) {
-    LaunchedEffect(Unit) {
-        viewModel.setLastVisited(StartScreen.Transactions)
+    LaunchedEffect(embeddedInDashboard) {
+        if (!embeddedInDashboard) viewModel.setLastVisited(StartScreen.Transactions)
     }
 
     val activeFilter by viewModel.activeFilter.collectAsStateWithLifecycle()
@@ -219,7 +220,7 @@ fun TransactionScreen(
         topBar = {
             val isInSelectionMode = viewModel.selectionState.value.isNotEmpty()
             val height = 52.dp + 30.dp * (LocalDensity.current.fontScale - 1)
-            Crossfade(
+            if (!embeddedInDashboard || isInSelectionMode) Crossfade(
                 targetState = isInSelectionMode,
                 label = "TopBarTransition"
             ) { selectionMode ->
@@ -367,7 +368,9 @@ fun TransactionScreen(
         floatingActionButton = {
             val scope = rememberCoroutineScope()
 
-            if ((currentAccount as? FullAccount)?.sealed == true) {
+            if (embeddedInDashboard && (currentAccount as? FullAccount)?.isPortfolio != true) {
+                // The dashboard owns the add button for ordinary accounts.
+            } else if ((currentAccount as? FullAccount)?.sealed == true) {
                 FloatingActionButton(
                     onClick = { },
                     modifier = Modifier
@@ -448,7 +451,7 @@ fun TransactionScreen(
                 .padding(paddingValues)
                 .nestedScroll(tabRowState.nestedScrollConnection)
         ) {
-            if (availableFilters.size > 1 || accountList.size > 1) {
+            if (!embeddedInDashboard && (availableFilters.size > 1 || accountList.size > 1)) {
                 Row(
                     modifier = Modifier
                         .optional(tabRowState.heightPx) {
@@ -522,6 +525,7 @@ fun TransactionScreen(
                         },
                     state = pagerState,
                     pageSpacing = 10.dp,
+                    userScrollEnabled = !embeddedInDashboard,
                     key = { pageIndex ->
                         accountList.getOrNull(pageIndex)?.id ?: pageIndex
                     },
