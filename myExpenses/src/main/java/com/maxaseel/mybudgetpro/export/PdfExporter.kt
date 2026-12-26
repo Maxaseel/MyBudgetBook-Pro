@@ -104,6 +104,7 @@ class PdfExporter(
         ): Result<DocumentFile> = runCatching {
             require(pdfColumnsAreValid(columns, withSummary)) { context.getString(R.string.export_pdf_columns_error) }
             val summaries = linkedMapOf<Pair<String, String>, Pair<BigDecimal, BigDecimal>>()
+            var rowNumber = 0L
             val staged = File.createTempFile("export-pdf-", ".pdf", context.cacheDir)
             try {
                 val borders = PdfBorders(top = true, bottom = true, left = true, right = true)
@@ -116,7 +117,7 @@ class PdfExporter(
                             padding = padding, borders = borders) }
                     ) {
                         files.forEach { file -> file.useLines { lines -> lines.forEach { line ->
-                            val entry = JSONObject(line)
+                            val entry = JSONObject(line).put("rowNumber", ++rowNumber)
                             val amount = BigDecimal(entry.getString("amount"))
                             val values = pdfRowValues(entry, columns)
                             row(columns.zip(values).map { (column, value) ->

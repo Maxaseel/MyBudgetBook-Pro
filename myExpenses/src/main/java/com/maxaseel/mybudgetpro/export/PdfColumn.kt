@@ -7,6 +7,7 @@ import java.math.BigDecimal
 import org.json.JSONObject
 
 enum class PdfColumn(@param:StringRes val label: Int, val key: String, val weight: Float = 1.4f) {
+    ROW_NUMBER(R.string.export_pdf_row_number, "rowNumber", 0.7f),
     NAME(R.string.transaction_person_name, "name", 2.5f),
     DATE(R.string.date, "date"),
     REFERENCE(R.string.reference_number, "reference"),
@@ -27,7 +28,7 @@ enum class PdfColumn(@param:StringRes val label: Int, val key: String, val weigh
 }
 
 internal val defaultPdfColumns = listOf(
-    PdfColumn.NAME, PdfColumn.DATE, PdfColumn.REFERENCE, PdfColumn.MAIN_CATEGORY,
+    PdfColumn.ROW_NUMBER, PdfColumn.NAME, PdfColumn.DATE, PdfColumn.REFERENCE, PdfColumn.MAIN_CATEGORY,
     PdfColumn.SUBCATEGORY, PdfColumn.ACCOUNT, PdfColumn.AMOUNT, PdfColumn.NOTES
 )
 

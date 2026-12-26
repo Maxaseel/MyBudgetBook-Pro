@@ -1051,6 +1051,7 @@ class ExportTest : BaseTestWithRepository() {
     @Test
     fun pdfColumnSelectionProjectsOnlySelectedFields() {
         val entry = org.json.JSONObject().apply {
+            put("rowNumber", 42)
             put("name", "أحمد")
             put("date", "26/12/2026")
             put("reference", "private reference")
@@ -1061,6 +1062,8 @@ class ExportTest : BaseTestWithRepository() {
         }
         val selected = listOf(PdfColumn.NAME, PdfColumn.DATE, PdfColumn.AMOUNT)
         expect.that(pdfRowValues(entry, selected)).containsExactly("أحمد", "26/12/2026", "-12.50").inOrder()
+        expect.that(pdfRowValues(entry, listOf(PdfColumn.ROW_NUMBER) + selected))
+            .containsExactly("42", "أحمد", "26/12/2026", "-12.50").inOrder()
         expect.that(pdfColumnsAreValid(selected, false)).isTrue()
         expect.that(pdfColumnsAreValid(selected, true)).isFalse()
         expect.that(pdfColumnsAreValid(selected + PdfColumn.MAIN_CATEGORY, true)).isTrue()

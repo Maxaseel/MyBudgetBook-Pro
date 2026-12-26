@@ -199,6 +199,7 @@
         <item quantity="other">%1$d objects are mapped to templates and cannot be deleted.</item>
     </plurals>
     <string name="numbered">numbered</string>
+    <string name="export_pdf_row_number">Row number</string>
     <string name="opening_balance">Opening balance</string>
     <string name="parse_error_file_not_found">Could not find file %1$s</string>
     <string name="parse_error_grisbi_version_not_supported">Unsupported Grisbi File Version: %1$s</string>

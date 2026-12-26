@@ -197,6 +197,7 @@
         <item quantity="other">تم تعيين %1$d كائنات إلى قوالب ولا يمكن حذفها.</item>
     </plurals>
     <string name="numbered">مرقم</string>
+    <string name="export_pdf_row_number">م</string>
     <string name="opening_balance">الرصيد الافتتاحي</string>
     <string name="parse_error_file_not_found">لم يتم العثور على الملف %1$s</string>
     <string name="parse_error_grisbi_version_not_supported">نسخة ملف Grisbi غير مدعومة: %1$s</string>
