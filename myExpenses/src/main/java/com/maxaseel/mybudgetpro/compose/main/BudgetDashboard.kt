@@ -48,6 +48,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -237,6 +238,11 @@ fun BudgetDashboard(
         .sumOf { it.equivalentEffectiveBalance }
 
     fun format(amount: Long) = if (amountsVisible) formatter.convAmount(amount, currency) else "•••"
+    fun formatCalendar(amount: Long) = if (amountsVisible) {
+        formatter.convAmount(amount, currency) { numberFormat ->
+            numberFormat.decimalFormatSymbols = numberFormat.decimalFormatSymbols.apply { currencySymbol = "" }
+        }.trim()
+    } else "•••"
     fun command(item: MenuItem) {
         when (item) {
             MenuItem.Reset -> viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
@@ -448,6 +454,10 @@ fun BudgetDashboard(
                                     Modifier.weight(1f),
                                     if (tab == DashboardTab.Savings) {
                                         if (comparableGoals) format(goals.sumOf { it.criterion ?: 0L }) else "—"
+                                    } else if (tab == DashboardTab.Calendar) {
+                                        format(account?.currentBalance ?: accounts
+                                            .filter { !it.excludeFromTotals && it.parentId == null }
+                                            .sumOf { it.equivalentCurrentBalance })
                                     } else format(currentBalance),
                                     if (tab == DashboardTab.Savings) R.string.dashboard_savings
                                     else R.string.dashboard_current_balance
@@ -468,6 +478,34 @@ fun BudgetDashboard(
                         LocalDashboardTransactionStyle provides true,
                         LocalDashboardDefaultDailyGrouping provides !groupingChosen
                     ) { transactionContent() }
+                } else if (pageTab == DashboardTab.Calendar) {
+                    var calendarRetry by remember(account?.id) { mutableStateOf(0) }
+                    val calendarFlow = remember(viewModel, account?.id, calendarRetry) {
+                        viewModel.dashboardCalendarGroups(account?.id)
+                    }
+                    val calendarResult = key(calendarFlow) {
+                        calendarFlow.collectAsStateWithLifecycle(initialValue = null).value
+                    }
+                    val openingBalance = account?.openingBalance ?: accounts
+                        .filter { !it.excludeFromTotals && it.parentId == null }
+                        .sumOf { it.equivalentOpeningBalance }
+                    if (calendarResult == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else if (calendarResult.isFailure) {
+                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.dashboard_calendar_error))
+                            TextButton(onClick = { calendarRetry++ }) {
+                                Text(stringResource(R.string.dashboard_calendar_retry))
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            DashboardCalendar(month, calendarResult.getOrThrow(), openingBalance, locale, ::formatCalendar)
+                        }
+                    }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -561,10 +599,6 @@ fun BudgetDashboard(
                     DashboardTab.Diagram -> DashboardPanel(R.string.dashboard_diagram) {
                         CashFlowPie(totals)
                         DailyChart(month, month.lengthOfMonth(), inMonth)
-                    }
-
-                    DashboardTab.Calendar -> DashboardPanel(R.string.dashboard_calendar) {
-                        CalendarTotals(month, inMonth, locale, ::format)
                     }
 
                     DashboardTab.Budgets -> DashboardBudgets(month, account?.id)
@@ -869,25 +903,6 @@ private fun StatisticsLine(
             format(amount),
             color = if (amount < 0) LocalColors.current.expense else LocalColors.current.income
         )
-    }
-}
-
-@Composable
-private fun CalendarTotals(
-    month: LocalDate,
-    entries: List<DashboardEntry>,
-    locale: Locale,
-    format: (Long) -> String
-) {
-    val days = remember(entries) { entries.groupBy { it.date } }
-    val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM", locale) }
-    repeat(month.lengthOfMonth()) { offset ->
-        val date = month.plusDays(offset.toLong())
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(date.format(dateFormatter))
-            Text(format(days[date].orEmpty().dashboardTotals().balance))
-        }
-        HorizontalDivider()
     }
 }
 

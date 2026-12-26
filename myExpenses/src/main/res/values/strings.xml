@@ -1258,4 +1258,6 @@
     <string name="transaction_reminder_before_week">One week before</string>
     <string name="transaction_reminder_future">Choose a future reminder time</string>
     <string name="transaction_reminder_message">You have a transaction reminder</string>
+    <string name="dashboard_calendar_error">Could not load calendar data</string>
+    <string name="dashboard_calendar_retry">Retry</string>
 </resources>

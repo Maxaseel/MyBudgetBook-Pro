@@ -1206,4 +1206,6 @@
     <string name="transaction_reminder_before_week">قبل أسبوع</string>
     <string name="transaction_reminder_future">اختر وقت تذكير في المستقبل</string>
     <string name="transaction_reminder_message">لديك تذكير بمعاملة</string>
+    <string name="dashboard_calendar_error">تعذّر تحميل بيانات التقويم</string>
+    <string name="dashboard_calendar_retry">إعادة المحاولة</string>
 </resources>

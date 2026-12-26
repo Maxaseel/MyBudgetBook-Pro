@@ -23,6 +23,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -102,6 +105,11 @@ import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
 import com.maxaseel.mybudgetpro.provider.KEY_PATH
 import com.maxaseel.mybudgetpro.provider.KEY_PAYEE_NAME
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
+import com.maxaseel.mybudgetpro.provider.KEY_YEAR
+import com.maxaseel.mybudgetpro.provider.KEY_SECOND_GROUP
+import com.maxaseel.mybudgetpro.provider.KEY_SUM_INCOME
+import com.maxaseel.mybudgetpro.provider.KEY_SUM_EXPENSES
+import com.maxaseel.mybudgetpro.provider.KEY_SUM_TRANSFERS
 import com.maxaseel.mybudgetpro.provider.KEY_TRANSFER_PEER
 import com.maxaseel.mybudgetpro.provider.KEY_UUID
 import com.maxaseel.mybudgetpro.provider.PORTFOLIO_ASSET
@@ -663,6 +671,43 @@ open class MyExpensesV2ViewModel(
 
     val dashboardCurrency: CurrencyUnit
         get() = currencyContext.homeCurrencyUnit
+
+    fun dashboardCalendarGroups(accountId: Long?): Flow<Result<List<CalendarGroup>>> {
+        val account = PageAccount(
+            id = accountId ?: HOME_AGGREGATE_ID,
+            label = "",
+            currencyUnit = dashboardCurrency,
+            grouping = Grouping.DAY
+        )
+        val query = account.groupingQuery(null)
+        return contentResolver.observeQuery(
+            uri = TransactionProvider.TRANSACTIONS_URI,
+            notifyForDescendants = true
+        ).map {
+            try {
+                val cursor = checkNotNull(contentResolver.query(query.first.build(), null, query.second, query.third, null))
+                Result.success(cursor.use {
+                    buildList {
+                        while (cursor.moveToNext()) {
+                            fun longColumn(name: String) = cursor.getLong(cursor.getColumnIndexOrThrow(name))
+                            add(CalendarGroup(
+                                date = LocalDate.ofYearDay(
+                                    cursor.getInt(cursor.getColumnIndexOrThrow(KEY_YEAR)),
+                                    cursor.getInt(cursor.getColumnIndexOrThrow(KEY_SECOND_GROUP))
+                                ),
+                                income = longColumn(KEY_SUM_INCOME),
+                                expenses = longColumn(KEY_SUM_EXPENSES),
+                                transfers = longColumn(KEY_SUM_TRANSFERS)
+                            ))
+                        }
+                    }
+                })
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                Result.failure(error)
+            }
+        }.flowOn(Dispatchers.IO)
+    }
 
     fun dashboardEntries(accountId: Long?, first: LocalDate, endExclusive: LocalDate) =
         contentResolver.observeQuery(
