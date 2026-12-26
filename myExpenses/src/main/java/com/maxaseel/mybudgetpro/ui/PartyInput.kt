@@ -23,6 +23,8 @@ import com.evernote.android.state.StateSaver
 import com.google.android.material.chip.Chip
 import kotlinx.parcelize.Parcelize
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.injector
+import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.activity.ExpenseEdit
 import com.maxaseel.mybudgetpro.databinding.PartyInputBinding
 import com.maxaseel.mybudgetpro.dialog.buildPartyEditDialog
@@ -37,7 +39,6 @@ import com.maxaseel.mybudgetpro.provider.TransactionProvider
 import com.maxaseel.mybudgetpro.provider.getLongOrNull
 import com.maxaseel.mybudgetpro.provider.getString
 import com.maxaseel.mybudgetpro.provider.getStringOrNull
-import com.maxaseel.mybudgetpro.util.Utils
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
 
 @Parcelize
@@ -176,10 +177,11 @@ class PartyInput @JvmOverloads constructor(
         autoCompleteTextView.setAdapter(payeeAdapter)
         payeeAdapter.filterQueryProvider = FilterQueryProvider { constraint: CharSequence? ->
             if (constraint != null) {
-                val (selection, selectArgs) =
-                    " AND ${Party.SELECTION}" to Party.selectionArgs(
-                        Utils.escapeSqlLikeExpression(Utils.normalize(constraint.toString()))
-                    )
+                val (predicate, selectArgs) = Party.completionSelection(
+                    constraint.toString(),
+                    context.injector.prefHandler().getBoolean(PrefKey.PERSON_AUTOCOMPLETE_CONTAINS, false)
+                )
+                val selection = " AND $predicate"
                 context.contentResolver.query(
                     TransactionProvider.PAYEES_URI,
                     arrayOf(KEY_ROWID, KEY_PAYEE_NAME, KEY_SHORT_NAME),

@@ -1245,4 +1245,14 @@
     <string name="export_pdf_custom_color">لون مخصص (رمز سداسي)</string>
     <string name="export_pdf_invalid_color">أدخل اللون بالشكل ‎#RRGGBB</string>
     <string name="export_pdf_size_picker">حجم خط العناوين</string>
+    <string name="settings_general">عام</string>
+    <string name="settings_completion_order">ترتيب الإكمال التلقائي حسب</string>
+    <string name="settings_completion_alphabet">أبجديًا</string>
+    <string name="settings_completion_full_text">البحث في النص الكامل</string>
+    <string name="settings_completion_full_text_summary">ابحث عن الشخص بالنص في أي موضع من الاسم.</string>
+    <string name="settings_default_account">الحساب الافتراضي</string>
+    <string name="settings_default_account_summary">يُستخدم عند عدم تحديد حساب.</string>
+    <string name="settings_default_method">نوع الدفع الافتراضي</string>
+    <string name="settings_default_person">الشخص الافتراضي</string>
+    <string name="settings_not_assigned">غير مخصص</string>
 </resources>

@@ -18,6 +18,11 @@
     xmlns:my="http://schemas.android.com/apk/res-auto">
 
     <Preference
+        android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.GeneralPreferenceFragment"
+        android:key="general"
+        android:title="@string/settings_general" />
+
+    <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferenceDataFragment"
         android:key="data"
         android:title="@string/data" />

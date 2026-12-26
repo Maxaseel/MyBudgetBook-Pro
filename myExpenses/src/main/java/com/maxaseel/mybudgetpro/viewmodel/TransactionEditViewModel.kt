@@ -46,6 +46,7 @@ import com.maxaseel.mybudgetpro.db2.entities.Template
 import com.maxaseel.mybudgetpro.db2.getCurrencyUnitForAccount
 import com.maxaseel.mybudgetpro.db2.getLastUsedOpenAccount
 import com.maxaseel.mybudgetpro.db2.linkTemplateWithTransaction
+import com.maxaseel.mybudgetpro.db2.loadAccount
 import com.maxaseel.mybudgetpro.db2.loadActiveTagsForAccount
 import com.maxaseel.mybudgetpro.db2.loadAttachments
 import com.maxaseel.mybudgetpro.db2.loadPlan
@@ -79,6 +80,7 @@ import com.maxaseel.mybudgetpro.provider.KEY_ICON
 import com.maxaseel.mybudgetpro.provider.KEY_IS_PORTFOLIO
 import com.maxaseel.mybudgetpro.provider.KEY_LABEL
 import com.maxaseel.mybudgetpro.provider.KEY_METHODID
+import com.maxaseel.mybudgetpro.provider.KEY_PAYEE_NAME
 import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
 import com.maxaseel.mybudgetpro.provider.KEY_PLANID
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
@@ -510,9 +512,37 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                         accountId to it
                     }
                 } else {
-                    null
+                    val defaultId = prefHandler.getString(PrefKey.DEFAULT_TRANSACTION_ACCOUNT, "")?.toLongOrNull()
+                    defaultId?.takeIf { it > 0 }?.let { repository.loadAccount(it) }
+                        ?.takeIf { !it.isSealed && it.parentId == null && it.portfolioRole == PORTFOLIO_NONE }
+                        ?.let { it.id to currencyContext[it.currency] }
                 }
                 ) ?: repository.getLastUsedOpenAccount()
+        }
+    }
+
+    private fun defaultPerson(): DisplayParty? {
+        val id = prefHandler.getString(PrefKey.DEFAULT_TRANSACTION_PERSON, "")?.toLongOrNull() ?: return null
+        if (id <= 0) return null
+        return contentResolver.query(
+            ContentUris.withAppendedId(TransactionProvider.PAYEES_URI, id),
+            arrayOf(KEY_PAYEE_NAME), "$KEY_PARENTID IS NULL", null, null
+        )?.use { if (it.moveToFirst()) DisplayParty(id, it.getString(0)) else null }
+    }
+
+    private fun defaultExpenseMethod(accountId: Long): Pair<Long, String>? {
+        val id = prefHandler.getString(PrefKey.DEFAULT_TRANSACTION_METHOD, "")?.toLongOrNull() ?: return null
+        val typeId = repository.loadAccount(accountId)?.type?.id ?: return null
+        val uri = TransactionProvider.METHODS_URI.buildUpon()
+            .appendPath(TransactionProvider.URI_SEGMENT_TYPE_FILTER).appendPath("-1")
+            .appendQueryParameter(QUERY_PARAMETER_ACCOUNT_TYPE_LIST, typeId.toString()).build()
+        return contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            var result: Pair<Long, String>? = null
+            while (cursor.moveToNext()) {
+                val method = PaymentMethod.from(cursor)
+                if (method.id == id) { result = method.id to method.label; break }
+            }
+            result
         }
     }
 
@@ -522,12 +552,19 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
         parentId: Long?
     ): TransactionEditData? =
         ensureLoadData(accountId, currencyUnit)?.let { (accountId, currencyUnit) ->
-            TransactionEditData(
-                amount = Money(currencyUnit, 0L),
-                accountId = accountId,
-                parentId = parentId,
-                uuid = generateUuid()
-            )
+            withContext(coroutineContext()) {
+                val person = if (parentId == null) defaultPerson() else null
+                val method = if (parentId == null) defaultExpenseMethod(accountId) else null
+                TransactionEditData(
+                    amount = Money(currencyUnit, 0L),
+                    accountId = accountId,
+                    party = person,
+                    methodId = method?.first,
+                    methodLabel = method?.second,
+                    parentId = parentId,
+                    uuid = generateUuid()
+                )
+            }
         }
 
     suspend fun newTransfer(

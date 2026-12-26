@@ -37,6 +37,13 @@ data class Party(
             "*[ (.;,]$search*"
         )
 
+        fun completionSelection(input: String, fullText: Boolean): Pair<String, Array<String>> {
+            val search = Utils.escapeSqlLikeExpression(Utils.normalize(input))
+            return if (fullText) {
+                "$KEY_PAYEE_NAME_NORMALIZED LIKE ? ESCAPE '\\'" to arrayOf("%$search%")
+            } else SELECTION to selectionArgs(search)
+        }
+
         fun validate(name: String) = name.trim().takeIf { it.isNotEmpty() }
 
         fun create(

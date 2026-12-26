@@ -65,6 +65,8 @@ import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.model.CommodityType
 import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.model.CrStatus
+import com.maxaseel.mybudgetpro.preference.PrefKey
+import com.maxaseel.mybudgetpro.provider.PORTFOLIO_NONE
 import com.maxaseel.mybudgetpro.provider.KEY_COMMODITY
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_SORT_KEY
@@ -592,9 +594,11 @@ class MyExpensesV2 :
         when (currentAccount) {
             is FullAccount -> currentAccount as? FullAccount
 
-            is AggregateAccount -> viewModel.accountDataV2.value?.getOrNull()
-                ?.filter { it.currency == currentAccount?.currency }
-                ?.maxByOrNull { it.lastUsed }
+            is AggregateAccount -> chooseAggregateDefaultAccount(
+                viewModel.accountDataV2.value?.getOrNull().orEmpty(),
+                currentAccount?.currency,
+                prefHandler.getString(PrefKey.DEFAULT_TRANSACTION_ACCOUNT, "")?.toLongOrNull()
+            )
 
             null -> null
         }
@@ -711,4 +715,16 @@ class MyExpensesV2 :
             )
         }
     }
+}
+
+
+/** Prefer the configured open account when creating from an aggregate of the same currency. */
+internal fun chooseAggregateDefaultAccount(
+    accounts: List<FullAccount>,
+    currency: String?,
+    defaultId: Long?
+): FullAccount? {
+    val candidates = accounts.filter { it.currency == currency }
+    return candidates.firstOrNull { it.id == defaultId && !it.sealed && it.parentId == null && it.portfolioRole == PORTFOLIO_NONE }
+        ?: candidates.maxByOrNull { it.lastUsed }
 }

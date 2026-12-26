@@ -601,7 +601,9 @@ open class ExpenseEdit :
                             var accountId = intent.getLongExtra(KEY_ACCOUNTID, 0)
                             when (operationType) {
                                 TYPE_TRANSACTION -> {
-                                    if (accountId == 0L) {
+                                    if (accountId == 0L &&
+                                        prefHandler.getString(PrefKey.DEFAULT_TRANSACTION_ACCOUNT, "").isNullOrEmpty()
+                                    ) {
                                         accountId = prefHandler.getLong(
                                             PrefKey.TRANSACTION_LAST_ACCOUNT_FROM_WIDGET,
                                             0L

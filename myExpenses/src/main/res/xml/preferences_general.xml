@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:title="@string/settings_general">
+    <com.maxaseel.mybudgetpro.preference.HeaderPreference />
+    <Preference android:title="@string/settings_completion_order"
+        android:summary="@string/settings_completion_alphabet" android:selectable="false" />
+    <SwitchPreferenceCompat android:key="@string/pref_auto_fill_key"
+        android:defaultValue="false" android:title="@string/autofill"
+        android:summary="@string/pref_auto_fill_summary" />
+    <SwitchPreferenceCompat android:key="general_person_search_contains"
+        android:defaultValue="false" android:title="@string/settings_completion_full_text"
+        android:summary="@string/settings_completion_full_text_summary" />
+    <ListPreference android:key="general_default_account"
+        android:title="@string/settings_default_account" android:defaultValue=""
+        app:useSimpleSummaryProvider="true" />
+    <Preference android:title="@string/pref_manage_methods_title"
+        android:summary="@string/pref_manage_methods_summary">
+        <intent android:targetClass="com.maxaseel.mybudgetpro.activity.ManageMethods"
+            android:targetPackage="@string/application_id" />
+    </Preference>
+    <ListPreference android:key="general_default_method"
+        android:title="@string/settings_default_method" android:defaultValue=""
+        app:useSimpleSummaryProvider="true" />
+    <ListPreference android:key="general_default_person"
+        android:title="@string/settings_default_person" android:defaultValue=""
+        app:useSimpleSummaryProvider="true" />
+</PreferenceScreen>

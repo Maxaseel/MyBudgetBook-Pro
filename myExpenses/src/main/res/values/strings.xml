@@ -1293,4 +1293,14 @@
     <string name="export_pdf_custom_color">Custom color (hex)</string>
     <string name="export_pdf_invalid_color">Enter a color as #RRGGBB</string>
     <string name="export_pdf_size_picker">Header font size</string>
+    <string name="settings_general">General</string>
+    <string name="settings_completion_order">Sort auto-completion by</string>
+    <string name="settings_completion_alphabet">Alphabetical</string>
+    <string name="settings_completion_full_text">Full text search</string>
+    <string name="settings_completion_full_text_summary">Find a person by text anywhere in the name.</string>
+    <string name="settings_default_account">Default account</string>
+    <string name="settings_default_account_summary">Used when no account is selected.</string>
+    <string name="settings_default_method">Default payment method</string>
+    <string name="settings_default_person">Default person</string>
+    <string name="settings_not_assigned">Not assigned</string>
 </resources>
