@@ -299,6 +299,7 @@
                 android:resource="@xml/searchable" />
         </activity>
         <activity android:name=".activity.HistoryActivity" />
+        <activity android:name=".activity.BudgetBookShellActivity" />
 
         <activity
             android:name=".activity.SafSetup"
