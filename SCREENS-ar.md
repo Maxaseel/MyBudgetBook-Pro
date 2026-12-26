@@ -26,49 +26,6 @@
 
 ---
 
-## 1. شاشة البداية Onboarding (OnboardingActivity)
-
-تظهر في أول تشغيل فقط، على شكل 5 صفحات أفقية مع زر Next / Skip ونقاط تقدّم:
-
-1. **Welcome**: شعار + "Welcome to My Budget Book Pro" + نص "Manage your income and expenses and get a complete overview of your finances." + زر Get started.
-2. **More overview**: عنوان "More overview of your finances?" + 5 نقاط:
-   - "Offline! For security reasons no internet permission is available"
-   - "Record recurring payments and revenues via the recurring transactions"
-   - "Various evaluation options to see the distribution of your money"
-   - "Set limits on budgets or create savings goals"
-   - "Split a transaction into multiple categories and much much more"
-3. **Accounts & categories**: "A few accounts and categories have already been created…" + بطاقتان: Account management (مثال: إنشاء حساب "Cash")، Category management (إسناد تصنيف لكل معاملة).
-4. **Many more settings**: 6 نقاط: كلمة سر، تهيئة التبويبات، تفعيل حقول الدفع/الأشخاص/المجموعات، مطابقة كشف الحساب البنكي، تخصيص الألوان والخط، استيراد CSV.
-5. **Try it out**: "Data already available?" إن وُجد ملف نسخة احتياطية `.mhs` يمكن تحميله مباشرة + زر "Restore backup" وزر "Start".
-
-> ملاحظة: نص "Premium" و"7 days trial" في التطبيق الأصلي يجب **إلغاؤه** في النسخة الجديدة (كل الميزات مجانية).
-
----
-
-## 2. الشاشة الرئيسية Home / Start page
-
-شاشة قابلة للتمرير تحتوي **بطاقات (Cards)** قابلة للتهيئة بالكامل:
-
-| البطاقة (المفتاح الأصلي) | العنوان الإنجليزي | المحتوى |
-|---|---|---|
-| SaldoKreisdiagramm | Cash flow pie chart | مخطط دائري للدخل/المصروف للفترة المختارة |
-| SaldoBalkendiagramm | Cash flow bar chart | مخطط أعمدة للدخل/المصروف |
-| AusgabenNachKategorien | Top 5 costs by category | أعلى 5 تصنيفات مصروفات مع نسب |
-| EinnahmenNachKategorien | Top 5 income by category | أعلى 5 تصنيفات دخل |
-| Kontostandsentwicklung | Account balance development | تطوّر رصيد الحسابات |
-| Saldoentwicklung | Cash flow development | تطوّر التدفق النقدي |
-| Durchschnittswerte | Average values | Average income / Average expenses + شهري/سنوي |
-| AusgabenDerLetzten7Tage / EinnahmenDerLetzten7Tage / SaldenDerLetzten7Tage / BuchungenDerLetzten7Tage / KontostaendeDerLetzten7Tage | Costs/Income/Cash flow/Transactions/Account balances of the last 7 days | بطاقات آخر 7 أيام |
-| SummeDerBudgets | Sum of the budgets | مجموع الميزانيات (متبقّي/مصروف) |
-| Monatliche/Jaehrliche Gesamt… | Total monthly income/expenses/balance, Total annual income/expenses/balance | إجماليات |
-| AnzahlEinnahmen / AnzahlAusgaben / AnzahlGesamt | Number of income / Number of expenses / Number total | عدّادات |
-
-- **Configure home** (في أسفل الشاشة أو من القائمة): قائمة بالبطاقات مع مفاتيح إظهار/إخفاء (Show card)، اختيار `Height of the cards` (Very small / Small / Medium / Large / Very large)، وإعادة الترتيب بالسحب المطوّل.
-- البطاقات تتحدّث تلقائيًا مع الفترة والحسابات والفلتر المختار.
-- لا توجد بطاقة "Widget" هنا (الودجات في شاشة الهوم).
-
----
-
 ## 3. تبويب المعاملات Transactions
 
 - **القائمة**: كل المعاملات ضمن الفترة + الحسابات + الفلتر. الدخل **أخضر** والمصروف **أحمر**، التحويلات والقيود المستقبلية بالرمادي، أيقونة 🔁 للمعاملات المتكررة وأيقونة ⇄ للتحويلات.
@@ -120,6 +77,49 @@
 ### 3.3 حوار Pre-populate transaction
 
 - قائمة المعاملات المطابقة للعنوان المُدخل، مع بحث؛ النقر يملأ الحقول فورًا. عند عدم وجود نتائج: "There are no transactions for the entered title."
+
+---
+
+## 1. شاشة البداية Onboarding (OnboardingActivity)
+
+تظهر في أول تشغيل فقط، على شكل 5 صفحات أفقية مع زر Next / Skip ونقاط تقدّم:
+
+1. **Welcome**: شعار + "Welcome to My Budget Book Pro" + نص "Manage your income and expenses and get a complete overview of your finances." + زر Get started.
+2. **More overview**: عنوان "More overview of your finances?" + 5 نقاط:
+   - "Offline! For security reasons no internet permission is available"
+   - "Record recurring payments and revenues via the recurring transactions"
+   - "Various evaluation options to see the distribution of your money"
+   - "Set limits on budgets or create savings goals"
+   - "Split a transaction into multiple categories and much much more"
+3. **Accounts & categories**: "A few accounts and categories have already been created…" + بطاقتان: Account management (مثال: إنشاء حساب "Cash")، Category management (إسناد تصنيف لكل معاملة).
+4. **Many more settings**: 6 نقاط: كلمة سر، تهيئة التبويبات، تفعيل حقول الدفع/الأشخاص/المجموعات، مطابقة كشف الحساب البنكي، تخصيص الألوان والخط، استيراد CSV.
+5. **Try it out**: "Data already available?" إن وُجد ملف نسخة احتياطية `.mhs` يمكن تحميله مباشرة + زر "Restore backup" وزر "Start".
+
+> ملاحظة: نص "Premium" و"7 days trial" في التطبيق الأصلي يجب **إلغاؤه** في النسخة الجديدة (كل الميزات مجانية).
+
+---
+
+## 2. الشاشة الرئيسية Home / Start page
+
+شاشة قابلة للتمرير تحتوي **بطاقات (Cards)** قابلة للتهيئة بالكامل:
+
+| البطاقة (المفتاح الأصلي) | العنوان الإنجليزي | المحتوى |
+|---|---|---|
+| SaldoKreisdiagramm | Cash flow pie chart | مخطط دائري للدخل/المصروف للفترة المختارة |
+| SaldoBalkendiagramm | Cash flow bar chart | مخطط أعمدة للدخل/المصروف |
+| AusgabenNachKategorien | Top 5 costs by category | أعلى 5 تصنيفات مصروفات مع نسب |
+| EinnahmenNachKategorien | Top 5 income by category | أعلى 5 تصنيفات دخل |
+| Kontostandsentwicklung | Account balance development | تطوّر رصيد الحسابات |
+| Saldoentwicklung | Cash flow development | تطوّر التدفق النقدي |
+| Durchschnittswerte | Average values | Average income / Average expenses + شهري/سنوي |
+| AusgabenDerLetzten7Tage / EinnahmenDerLetzten7Tage / SaldenDerLetzten7Tage / BuchungenDerLetzten7Tage / KontostaendeDerLetzten7Tage | Costs/Income/Cash flow/Transactions/Account balances of the last 7 days | بطاقات آخر 7 أيام |
+| SummeDerBudgets | Sum of the budgets | مجموع الميزانيات (متبقّي/مصروف) |
+| Monatliche/Jaehrliche Gesamt… | Total monthly income/expenses/balance, Total annual income/expenses/balance | إجماليات |
+| AnzahlEinnahmen / AnzahlAusgaben / AnzahlGesamt | Number of income / Number of expenses / Number total | عدّادات |
+
+- **Configure home** (في أسفل الشاشة أو من القائمة): قائمة بالبطاقات مع مفاتيح إظهار/إخفاء (Show card)، اختيار `Height of the cards` (Very small / Small / Medium / Large / Very large)، وإعادة الترتيب بالسحب المطوّل.
+- البطاقات تتحدّث تلقائيًا مع الفترة والحسابات والفلتر المختار.
+- لا توجد بطاقة "Widget" هنا (الودجات في شاشة الهوم).
 
 ---
 
