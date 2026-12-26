@@ -10,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreHorizontal
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.*
@@ -74,7 +74,7 @@ fun TopBar(
         Text("My Budget Book Pro", style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.weight(1f))
         IconButton(onClick = onViewOptions) {
-            Icon(Icons.Filled.MoreHorizontal, contentDescription = "View options")
+            Icon(Icons.Filled.MoreHoriz, contentDescription = "View options")
         }
         IconButton(onClick = onSortBy) {
             Icon(Icons.Filled.Sort, contentDescription = "Sort by")
@@ -145,9 +145,7 @@ fun TransactionsList() {
     } else {
         LazyColumn {
             items(days) { d ->
-                item {
-                    Text("${d.day} ${d.weekday}, ${d.monthYear} — total: ${d.dailyTotal}")
-                }
+                Text("${d.day} ${d.weekday}, ${d.monthYear} — total: ${d.dailyTotal}")
             }
         }
     }
@@ -155,7 +153,7 @@ fun TransactionsList() {
 
 @Composable
 fun ViewOptionsDialog(onDismiss: () -> Unit) {
-    Dialog(onDismiss = onDismiss) {
+    Dialog(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.width(280.dp)) {
             Text("View options")
             Text("Daily balance")
@@ -170,7 +168,7 @@ fun ViewOptionsDialog(onDismiss: () -> Unit) {
 
 @Composable
 fun SortBySheet(onDismiss: () -> Unit) {
-    Dialog(onDismiss = onDismiss) {
+    Dialog(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.width(280.dp)) {
             Text("Sort by")
             Text("Date (most recent)")
