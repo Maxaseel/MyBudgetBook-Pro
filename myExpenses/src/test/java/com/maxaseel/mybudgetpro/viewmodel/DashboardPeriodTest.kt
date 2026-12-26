@@ -2,11 +2,18 @@ package com.maxaseel.mybudgetpro.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.paging.PagingSource
+import androidx.paging.PagingConfig
+import androidx.paging.PagingState
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.maxaseel.mybudgetpro.db2.insertTransaction
+import com.maxaseel.mybudgetpro.db2.createAccount
+import com.maxaseel.mybudgetpro.db2.findAccountType
+import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_CASH
+import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.model.Grouping
+import com.maxaseel.mybudgetpro.model.AccountGrouping
 import com.maxaseel.mybudgetpro.provider.filter.AndCriterion
 import com.maxaseel.mybudgetpro.provider.filter.CommentCriterion
 import com.maxaseel.mybudgetpro.viewmodel.data.HeaderData
@@ -97,6 +104,59 @@ class DashboardPeriodTest : BaseViewModelTest() {
         assertThat(viewModel.selectAllTransactions(account)).isTrue()
         assertThat(viewModel.selectionState.value.map { it.id }).containsExactlyElementsIn(expected)
         Unit
+    }
+
+    @Test fun multipleAccountsRestrictTransactionsAndSelectAllWithoutChangingSavedFilter() = runBlocking {
+        val viewModel = MyExpensesViewModel(ApplicationProvider.getApplicationContext(), SavedStateHandle())
+        application.appComponent.inject(viewModel)
+        val firstAccount = insertAccount("First selected")
+        val otherAccount = insertAccount("Not selected")
+        val secondAccount = repository.createAccount(Account(
+            label = "Second selected",
+            type = repository.findAccountType(PREDEFINED_NAME_CASH)!!,
+            currency = currencyContext.homeCurrencyString,
+            parentId = otherAccount,
+            excludeFromTotals = true
+        )).id
+        val month = LocalDate.of(2026, 12, 1)
+        val first = repository.insertTransaction(firstAccount, -100, comment = "keep", date = month.atStartOfDay()).id
+        val second = repository.insertTransaction(secondAccount, -200, comment = "keep", date = month.atStartOfDay()).id
+        val other = repository.insertTransaction(otherAccount, -300, comment = "keep", date = month.atStartOfDay()).id
+        repository.insertTransaction(firstAccount, -400, comment = "omit", date = month.atStartOfDay())
+        repository.insertTransaction(secondAccount, -500, comment = "keep", date = month.plusMonths(1).atStartOfDay())
+        val saved = CommentCriterion("keep")
+        viewModel.filterPersistence.getValue(0L).persist(saved)
+        viewModel.setDashboardMonth(month)
+        viewModel.setDashboardAccounts(listOf(firstAccount, secondAccount))
+        val filter = viewModel.dashboardEffectiveFilter(0L)
+        pumpUntil { filter.value is AndCriterion && filter.value.toString().contains("CommentCriterion") }
+        val aggregate = PageAccount(id = 0, currencyUnit = currencyContext.homeCurrencyUnit,
+            label = "Selected", grouping = Grouping.DAY, accountGrouping = AccountGrouping.NONE)
+        val source = viewModel.buildTransactionPagingSource(aggregate)
+        val page = source.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))
+            as PagingSource.LoadResult.Page
+        assertThat(page.data.map { it.id }).containsExactly(first, second)
+        viewModel.setDashboardAccounts(listOf(firstAccount, otherAccount))
+        pumpUntil { source.invalid }
+        val next = viewModel.buildTransactionPagingSource(aggregate)
+        next.compareWithLast(source)
+        val state = PagingState(pages = listOf(page), anchorPosition = 1,
+            config = PagingConfig(pageSize = PAGE_SIZE), leadingPlaceholderCount = 0)
+        assertThat(next.getRefreshKey(state)).isNull()
+        val nextPage = next.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))
+            as PagingSource.LoadResult.Page
+        assertThat(nextPage.data.map { it.id }).containsExactly(first, other)
+        next.invalidate()
+        viewModel.setDashboardAccounts(listOf(firstAccount, secondAccount))
+        assertThat(viewModel.selectAllTransactions(aggregate)).isTrue()
+        assertThat(viewModel.selectionState.value.map { it.id }).containsExactly(first, second)
+        assertThat(viewModel.filterPersistence.getValue(0L).getValue()).isEqualTo(saved)
+        viewModel.setDashboardAccounts(null)
+        val all = viewModel.buildTransactionPagingSource(aggregate)
+        val allPage = all.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))
+            as PagingSource.LoadResult.Page
+        assertThat(allPage.data).hasSize(2)
+        all.invalidate()
     }
 
 }

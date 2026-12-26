@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,6 +23,8 @@ import com.maxaseel.mybudgetpro.model.CurrencyContext
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.provider.DatabaseConstants.WHERE_NOT_SPLIT_PART
 import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import com.maxaseel.mybudgetpro.provider.QUERY_PARAMETER_INCLUDE_SUBACCOUNTS
+import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
 import com.maxaseel.mybudgetpro.provider.asSequence
 import com.maxaseel.mybudgetpro.provider.filter.Criterion
 import com.maxaseel.mybudgetpro.provider.withLimit
@@ -39,7 +42,8 @@ open class TransactionPagingSource(
     val tags: StateFlow<Map<String, Pair<String, Int?>>>,
     val currencyContext: CurrencyContext,
     coroutineScope: CoroutineScope,
-    prefHandler: PrefHandler
+    prefHandler: PrefHandler,
+    accountSelection: StateFlow<List<Long>?>? = null
 ) : ClearingPagingSource<Int, Transaction2, TransactionPagingSource>() {
 
     val contentResolver: ContentResolver
@@ -52,10 +56,13 @@ open class TransactionPagingSource(
 
     private val filterJob: Job
     private val tagsJob: Job
+    private val selectedAccounts = accountSelection?.value
 
     init {
         account.loadingInfo(prefHandler).also {
-            uri = it.first
+            uri = if (selectedAccounts != null) it.first.buildUpon()
+                .appendQueryParameter(TransactionProvider.QUERY_PARAMETER_INCLUDE_ALL, "true")
+                .appendQueryParameter(QUERY_PARAMETER_INCLUDE_SUBACCOUNTS, "true").build() else it.first
             projection = it.second
         }
         observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -71,8 +78,13 @@ open class TransactionPagingSource(
         )
         criterion = whereFilter.value
         filterJob = coroutineScope.launch {
-            whereFilter.collect { updated ->
-                if (updated != criterion) invalidate()
+            if (accountSelection == null) {
+                whereFilter.collect { updated -> if (updated != criterion) invalidate() }
+            } else {
+                combine(whereFilter, accountSelection) { filter, accounts -> filter to accounts }
+                    .collect { (filter, accounts) ->
+                        if (filter != criterion || accounts != selectedAccounts) invalidate()
+                    }
             }
         }
         tagsJob = coroutineScope.launch {
@@ -80,7 +92,6 @@ open class TransactionPagingSource(
                 invalidate()
             }
         }
-
         registerInvalidatedCallback {
             clear()
         }
@@ -96,7 +107,8 @@ open class TransactionPagingSource(
     }
 
     override fun compareWithLast(lastPagingSource: TransactionPagingSource?) {
-        hasNewCriterion = criterion != lastPagingSource?.criterion
+        hasNewCriterion = criterion != lastPagingSource?.criterion ||
+            selectedAccounts != lastPagingSource?.selectedAccounts
     }
 
     override fun getRefreshKey(state: PagingState<Int, Transaction2>) =
@@ -129,6 +141,7 @@ open class TransactionPagingSource(
             loadSize
         )
         var selection = WHERE_NOT_SPLIT_PART
+        selectedAccounts?.let { ids -> selection += " AND $KEY_ACCOUNTID IN (${ids.joinToString()})" }
         var selectionArgs: Array<String>? = null
         criterion?.let { filter ->
             val selectionForParents = filter.getSelectionForParents()

@@ -69,6 +69,7 @@ class DashboardDataTest : BaseTestWithRepository() {
                 label = "Excluded",
                 type = repository.findAccountType(PREDEFINED_NAME_CASH)!!,
                 currency = currencyContext.homeCurrencyString,
+                parentId = cash,
                 excludeFromTotals = true
             )
         ).id
@@ -93,6 +94,14 @@ class DashboardDataTest : BaseTestWithRepository() {
 
         val allAccounts = model.dashboardEntries(null, month, month.plusMonths(1)).first()
         assertThat(allAccounts.dashboardTotals()).isEqualTo(DashboardTotals(2500, -1050, 1, 2))
+
+        val selected = listOf(cash, excluded)
+        val selectedEntries = model.dashboardEntries(null, month, month.plusMonths(1), selected).first()
+        assertThat(selectedEntries.dashboardTotals()).isEqualTo(DashboardTotals(2500, -1000, 1, 2))
+        val selectedCalendar = model.dashboardCalendarGroups(null, selected).first().getOrThrow()
+        assertThat(selectedCalendar.single { it.date == month }).isEqualTo(
+            CalendarGroup(month, income = 2500, expenses = -1000, transfers = -100)
+        )
 
         val cashCalendar = model.dashboardCalendarGroups(cash).first().getOrThrow()
         assertThat(cashCalendar.single { it.date == month }).isEqualTo(

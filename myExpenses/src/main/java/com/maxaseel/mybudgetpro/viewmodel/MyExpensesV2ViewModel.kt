@@ -90,6 +90,7 @@ import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.HOME_AGGREGAT
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.SORT_BY_AGGREGATE
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.uriBuilderForTransactionList
 import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
+import com.maxaseel.mybudgetpro.provider.QUERY_PARAMETER_INCLUDE_SUBACCOUNTS
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT_HOME_EQUIVALENT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
@@ -344,9 +345,10 @@ open class MyExpensesV2ViewModel(
             accountDataV2.mapNotNull { it?.getOrNull() },
             _activeFilter,
             accountGrouping.flow,
-            aggregateAccountBalanceType.flow
-        ) { accounts, activeFilter, accountGrouping, aggregateAccountBalanceType ->
-            Tuple4(accounts, activeFilter, accountGrouping, aggregateAccountBalanceType)
+            aggregateAccountBalanceType.flow,
+            dashboardAccounts
+        ) { accounts, activeFilter, accountGrouping, aggregateAccountBalanceType, selectedAccounts ->
+            Tuple4(accounts, if (selectedAccounts != null) null else activeFilter, accountGrouping, aggregateAccountBalanceType)
         }.flatMapLatest { (accounts, activeFilter, grouping, aggregateAccountBalanceType) ->
 
             combine(
@@ -672,14 +674,20 @@ open class MyExpensesV2ViewModel(
     val dashboardCurrency: CurrencyUnit
         get() = currencyContext.homeCurrencyUnit
 
-    fun dashboardCalendarGroups(accountId: Long?): Flow<Result<List<CalendarGroup>>> {
+    fun dashboardCalendarGroups(accountId: Long?, accountIds: List<Long>? = null): Flow<Result<List<CalendarGroup>>> {
         val account = PageAccount(
             id = accountId ?: HOME_AGGREGATE_ID,
             label = "",
             currencyUnit = dashboardCurrency,
             grouping = Grouping.DAY
         )
-        val query = account.groupingQuery(null)
+        val query = account.groupingQuery(accountIds?.let {
+            com.maxaseel.mybudgetpro.provider.filter.AccountCriterion("", it)
+        })
+        if (accountIds != null) {
+            query.first.appendQueryParameter(TransactionProvider.QUERY_PARAMETER_INCLUDE_ALL, "true")
+                .appendQueryParameter(QUERY_PARAMETER_INCLUDE_SUBACCOUNTS, "true")
+        }
         return contentResolver.observeQuery(
             uri = TransactionProvider.TRANSACTIONS_URI,
             notifyForDescendants = true
@@ -709,9 +717,14 @@ open class MyExpensesV2ViewModel(
         }.flowOn(Dispatchers.IO)
     }
 
-    fun dashboardEntries(accountId: Long?, first: LocalDate, endExclusive: LocalDate) =
+    fun dashboardEntries(accountId: Long?, first: LocalDate, endExclusive: LocalDate, accountIds: List<Long>? = null) =
         contentResolver.observeQuery(
-            uriBuilderForTransactionList(accountId = accountId ?: HOME_AGGREGATE_ID).build(),
+            uriBuilderForTransactionList(accountId = accountId ?: HOME_AGGREGATE_ID).apply {
+                if (accountIds != null) {
+                    appendQueryParameter(TransactionProvider.QUERY_PARAMETER_INCLUDE_ALL, "true")
+                    appendQueryParameter(QUERY_PARAMETER_INCLUDE_SUBACCOUNTS, "true")
+                }
+            }.build(),
             projection = arrayOf(
                 KEY_DATE,
                 if (accountId == null) KEY_AMOUNT_HOME_EQUIVALENT else KEY_AMOUNT,
@@ -722,12 +735,13 @@ open class MyExpensesV2ViewModel(
                 KEY_CATID
             ),
             selection = "$KEY_TRANSFER_PEER IS NULL AND " +
-                "$KEY_CR_STATUS != ? AND $KEY_DATE >= ? AND $KEY_DATE < ?",
-            selectionArgs = arrayOf(
+                "$KEY_CR_STATUS != ? AND $KEY_DATE >= ? AND $KEY_DATE < ?" +
+                (accountIds?.let { " AND $KEY_ACCOUNTID IN (${it.joinToString(",") { "?" }})" } ?: ""),
+            selectionArgs = (listOf(
                 "VOID",
                 first.toStartOfDayEpoch().toString(),
                 endExclusive.toStartOfDayEpoch().toString()
-            )
+            ) + accountIds.orEmpty().map(Long::toString)).toTypedArray()
         ).mapToList { cursor ->
             DashboardEntry(
                 date = epoch2LocalDate(cursor.getLong(0)),

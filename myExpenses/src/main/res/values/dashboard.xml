@@ -86,4 +86,6 @@
     <string name="selection_new_comment">Set a new note</string>
     <string name="selection_one">Transaction</string>
     <string name="selection_count">%1$d transactions</string>
+    <string name="dashboard_deselect_all_accounts">Deselect all</string>
+    <string name="dashboard_invert_account_selection">Invert selection</string>
 </resources>

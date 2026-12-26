@@ -103,6 +103,7 @@ import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.GROUPING_AGGR
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.SORT_BY_AGGREGATE
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.SORT_DIRECTION_AGGREGATE
 import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
+import com.maxaseel.mybudgetpro.provider.QUERY_PARAMETER_INCLUDE_SUBACCOUNTS
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
 import com.maxaseel.mybudgetpro.provider.KEY_BUDGET
@@ -130,6 +131,7 @@ import com.maxaseel.mybudgetpro.provider.KEY_VALUE
 import com.maxaseel.mybudgetpro.provider.KEY_VALUE_DATE
 import com.maxaseel.mybudgetpro.provider.KEY_YEAR
 import com.maxaseel.mybudgetpro.provider.TABLE_ACCOUNTS
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
 import com.maxaseel.mybudgetpro.provider.TransactionProvider.DUAL_URI
 import com.maxaseel.mybudgetpro.provider.TransactionProvider.KEY_REPLACE
 import com.maxaseel.mybudgetpro.provider.TransactionProvider.KEY_RESULT
@@ -147,6 +149,7 @@ import com.maxaseel.mybudgetpro.provider.TransactionProvider.URI_SEGMENT_UNLINK_
 import com.maxaseel.mybudgetpro.provider.appendBooleanQueryParameter
 import com.maxaseel.mybudgetpro.provider.asSequence
 import com.maxaseel.mybudgetpro.provider.filter.CrStatusCriterion
+import com.maxaseel.mybudgetpro.provider.filter.AccountCriterion
 import com.maxaseel.mybudgetpro.provider.filter.Criterion
 import com.maxaseel.mybudgetpro.provider.filter.AndCriterion
 import com.maxaseel.mybudgetpro.provider.filter.DateCriterion
@@ -383,6 +386,7 @@ open class MyExpensesViewModel(
     suspend fun selectAllTransactions(account: PageAccount): Boolean {
         val previousSelection = selectionState.value
         val originalFilter = dashboardEffectiveFilter(account.id).value
+        val originalAccounts = dashboardAccounts.value.takeIf { account.id == 0L }
         val source = buildTransactionPagingSource(account)
         val selected = mutableListOf<SelectionInfo>()
         try {
@@ -401,6 +405,7 @@ open class MyExpensesViewModel(
                 key = nextKey
             } while (key != null)
             if (source.invalid || originalFilter != dashboardEffectiveFilter(account.id).value ||
+                (account.id == 0L && originalAccounts != dashboardAccounts.value) ||
                 selectionState.value != previousSelection) return false
             selectionState.value = selected.distinctBy { it.id }
             return true
@@ -486,11 +491,24 @@ open class MyExpensesViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun buildHeaderData(account: PageAccount, v2: Boolean = false) =
-        dashboardEffectiveFilter(account.id).flatMapLatest { filter ->
+        combine(dashboardEffectiveFilter(account.id), dashboardAccounts) { filter, accounts ->
+            val selected = accounts?.takeIf { account.id == 0L }?.let { AccountCriterion("", it) }
+            val combined = when {
+                selected == null -> filter
+                filter == null -> selected
+                else -> AndCriterion(setOf(filter, selected))
+            }
+            combined to (selected != null)
+        }.flatMapLatest { (filter, includeSelectedAccounts) ->
             val groupingQuery =
                 if (v2) account.groupingQueryV2(filter) else account.groupingQuery(filter)
             contentResolver.observeQuery(
-                uri = groupingQuery.first.build(),
+                uri = groupingQuery.first.apply {
+                    if (includeSelectedAccounts) {
+                        appendQueryParameter(TransactionProvider.QUERY_PARAMETER_INCLUDE_ALL, "true")
+                        appendQueryParameter(QUERY_PARAMETER_INCLUDE_SUBACCOUNTS, "true")
+                    }
+                }.build(),
                 selection = groupingQuery.second,
                 selectionArgs = groupingQuery.third
             ).map { query ->
@@ -528,8 +546,15 @@ open class MyExpensesViewModel(
             tags,
             currencyContext,
             viewModelScope,
-            prefHandler
+            prefHandler,
+            accountSelection = dashboardAccounts.takeIf { account.id == 0L }
         )
+
+    protected val dashboardAccounts = MutableStateFlow<List<Long>?>(null)
+
+    fun setDashboardAccounts(accountIds: List<Long>?) {
+        dashboardAccounts.value = accountIds?.distinct()?.sorted()?.takeIf { it.size > 1 }
+    }
 
     private val dashboardPeriod = MutableStateFlow<DateCriterion?>(null)
 

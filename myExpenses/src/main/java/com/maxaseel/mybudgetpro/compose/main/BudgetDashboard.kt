@@ -87,6 +87,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -130,6 +131,7 @@ import com.maxaseel.mybudgetpro.viewmodel.DashboardTotals
 import com.maxaseel.mybudgetpro.viewmodel.MyExpensesV2ViewModel
 import com.maxaseel.mybudgetpro.viewmodel.dashboardTotals
 import com.maxaseel.mybudgetpro.viewmodel.dashboardCategoryGroups
+import com.maxaseel.mybudgetpro.viewmodel.dashboardCombinedBalance
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -179,7 +181,10 @@ fun BudgetDashboard(
     val pagerState = rememberPagerState(pageCount = { DashboardTab.entries.size })
     val tab = DashboardTab.entries[pagerState.currentPage]
     var monthKey by rememberSaveable { mutableStateOf(LocalDate.now().withDayOfMonth(1).toString()) }
-    var accountId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedAccountIds by rememberSaveable { mutableStateOf<List<Long>?>(null) }
+    var pendingAccountIds by rememberSaveable { mutableStateOf<List<Long>>(emptyList()) }
+    val accountId = selectedAccountIds?.singleOrNull()
+    val multipleAccountIds = selectedAccountIds?.takeIf { it.size > 1 }
     var showAccountPicker by rememberSaveable { mutableStateOf(false) }
     var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
     var showCardPicker by rememberSaveable { mutableStateOf(false) }
@@ -198,10 +203,22 @@ fun BudgetDashboard(
     val last = minOf(month.plusMonths(1).minusDays(1), LocalDate.now())
     val weekStart = last.minusDays(6)
     val currency = account?.currencyUnit ?: viewModel.dashboardCurrency
-    val accountTitle = account?.label ?: stringResource(R.string.dashboard_accounts)
-    val goals = visibleAccounts.filter { (it.criterion ?: 0L) > 0L }
+    val chosenAccounts = visibleAccounts.filter { selectedAccountIds == null || it.id in selectedAccountIds!! }
+    val includedAccounts = if (selectedAccountIds == null) chosenAccounts.filterNot { it.excludeFromTotals } else chosenAccounts
+    val accountTitle = when {
+        account != null -> account.label
+        multipleAccountIds != null -> chosenAccounts.joinToString(", ") { it.label }
+        else -> stringResource(R.string.dashboard_accounts)
+    }
+    val goals = chosenAccounts.filter { (it.criterion ?: 0L) > 0L }
     val comparableGoals = goals.all { it.currencyUnit == currency }
-    LaunchedEffect(tab, accountId, visibleAccounts.size) {
+    LaunchedEffect(tab, selectedAccountIds, visibleAccounts) {
+        val valid = selectedAccountIds?.filter { id -> visibleAccounts.any { it.id == id } }
+        if (valid != selectedAccountIds) {
+            selectedAccountIds = valid?.takeIf { it.isNotEmpty() }
+            return@LaunchedEffect
+        }
+        viewModel.setDashboardAccounts(if (tab == DashboardTab.Transactions) multipleAccountIds else null)
         if (tab == DashboardTab.Transactions) {
             viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
         } else {
@@ -213,7 +230,10 @@ fun BudgetDashboard(
         viewModel.setDashboardMonth(if (tab == DashboardTab.Transactions) month else null)
     }
     DisposableEffect(viewModel) {
-        onDispose { viewModel.setDashboardMonth(null) }
+        onDispose {
+            viewModel.setDashboardMonth(null)
+            viewModel.setDashboardAccounts(null)
+        }
     }
     val enabledCardNames by viewModel.dashboardCards.collectAsStateWithLifecycle(
         initialValue = DashboardCard.entries.map { it.name }.toSet()
@@ -222,8 +242,8 @@ fun BudgetDashboard(
         initialValue = DashboardCard.entries.map { it.name }
     )
     val orderedCards = activeCardOrder.mapNotNull { name -> DashboardCard.entries.find { it.name == name } }
-    val flow = remember(viewModel, account?.id, month, weekStart) {
-        viewModel.dashboardEntries(account?.id, minOf(month, weekStart), month.plusMonths(1))
+    val flow = remember(viewModel, account?.id, multipleAccountIds, month, weekStart) {
+        viewModel.dashboardEntries(account?.id, minOf(month, weekStart), month.plusMonths(1), multipleAccountIds)
     }
     val entries = key(flow) {
         flow.collectAsStateWithLifecycle(initialValue = emptyList()).value
@@ -241,11 +261,10 @@ fun BudgetDashboard(
     }
     val totals = remember(inMonth) { inMonth.dashboardTotals() }
     val categoryGroups = remember(entries, month) { entries.dashboardCategoryGroups(month) }
-    var collapsedCategories by remember(monthKey, accountId) { mutableStateOf(emptySet<String>()) }
+    var collapsedCategories by remember(monthKey, selectedAccountIds) { mutableStateOf(emptySet<String>()) }
 
-    val currentBalance = account?.effectiveBalance ?: visibleAccounts
-        .filterNot { it.excludeFromTotals }
-        .sumOf { it.equivalentEffectiveBalance }
+    val currentBalance = account?.effectiveBalance
+        ?: includedAccounts.dashboardCombinedBalance(avoidDoubleCountingChildren = multipleAccountIds != null)
 
     fun format(amount: Long) = if (amountsVisible) formatter.convAmount(amount, currency) else "•••"
     fun formatCalendar(amount: Long) = if (amountsVisible) {
@@ -489,7 +508,7 @@ fun BudgetDashboard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (tab == DashboardTab.Budgets) {
-                            DashboardBudgetFooter(month, account?.id, currency.code, amountsVisible)
+                            DashboardBudgetFooter(month, selectedAccountIds, currency.code, amountsVisible)
                         } else {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -522,8 +541,8 @@ fun BudgetDashboard(
                                     if (tab == DashboardTab.Savings) {
                                         if (comparableGoals) format(goals.sumOf { it.criterion ?: 0L }) else "—"
                                     } else if (tab == DashboardTab.Calendar) {
-                                        format(account?.currentBalance ?: accounts
-                                            .filter { !it.excludeFromTotals && it.parentId == null }
+                                        format(account?.currentBalance ?: includedAccounts
+                                            .filter { multipleAccountIds != null || it.parentId == null }
                                             .sumOf { it.equivalentCurrentBalance })
                                     } else format(currentBalance),
                                     if (tab == DashboardTab.Savings) R.string.dashboard_savings
@@ -531,7 +550,10 @@ fun BudgetDashboard(
                                 )
                             }
                             if (tab != DashboardTab.Savings) {
-                                TextButton(onClick = { showAccountPicker = true }) { Text(accountTitle) }
+                                TextButton(onClick = {
+                                    pendingAccountIds = selectedAccountIds ?: includedAccounts.map { it.id }
+                                    showAccountPicker = true
+                                }) { Text(accountTitle, maxLines = 2) }
                             }
                         }
                     }
@@ -546,15 +568,15 @@ fun BudgetDashboard(
                         LocalDashboardDefaultDailyGrouping provides !groupingChosen
                     ) { transactionContent() }
                 } else if (pageTab == DashboardTab.Calendar) {
-                    var calendarRetry by remember(account?.id) { mutableStateOf(0) }
-                    val calendarFlow = remember(viewModel, account?.id, calendarRetry) {
-                        viewModel.dashboardCalendarGroups(account?.id)
+                    var calendarRetry by remember(selectedAccountIds) { mutableStateOf(0) }
+                    val calendarFlow = remember(viewModel, account?.id, multipleAccountIds, calendarRetry) {
+                        viewModel.dashboardCalendarGroups(account?.id, multipleAccountIds)
                     }
                     val calendarResult = key(calendarFlow) {
                         calendarFlow.collectAsStateWithLifecycle(initialValue = null).value
                     }
-                    val openingBalance = account?.openingBalance ?: accounts
-                        .filter { !it.excludeFromTotals && it.parentId == null }
+                    val openingBalance = account?.openingBalance ?: includedAccounts
+                        .filter { multipleAccountIds != null || it.parentId == null }
                         .sumOf { it.equivalentOpeningBalance }
                     if (calendarResult == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -677,7 +699,7 @@ fun BudgetDashboard(
                         DailyChart(month, month.lengthOfMonth(), inMonth)
                     }
 
-                    DashboardTab.Budgets -> DashboardBudgets(month, account?.id)
+                    DashboardTab.Budgets -> DashboardBudgets(month, selectedAccountIds)
 
                     DashboardTab.Savings -> DashboardPanel(R.string.dashboard_savings) {
                         if (goals.isEmpty()) Text(stringResource(R.string.dashboard_empty))
@@ -712,20 +734,51 @@ fun BudgetDashboard(
             title = { Text(stringResource(R.string.accounts)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TextButton(onClick = { accountId = null; showAccountPicker = false }) {
-                        Text(stringResource(R.string.dashboard_accounts))
+                    TextButton(onClick = {
+                        viewModel.clearSelection()
+                        viewModel.setDashboardAccounts(null)
+                        selectedAccountIds = null
+                        showAccountPicker = false
+                    }) { Text(stringResource(R.string.dashboard_accounts)) }
+                    TextButton(onClick = { pendingAccountIds = visibleAccounts.map { it.id } }) {
+                        Text(stringResource(android.R.string.selectAll))
                     }
+                    TextButton(onClick = { pendingAccountIds = emptyList() }) {
+                        Text(stringResource(R.string.dashboard_deselect_all_accounts))
+                    }
+                    TextButton(onClick = {
+                        pendingAccountIds = visibleAccounts.map { it.id }.filterNot { it in pendingAccountIds }
+                    }) { Text(stringResource(R.string.dashboard_invert_account_selection)) }
                     visibleAccounts.forEach { item ->
-                        TextButton(onClick = { accountId = item.id; showAccountPicker = false }) {
-                            Text(item.label)
+                        val checked = item.id in pendingAccountIds
+                        Row(Modifier.fillMaxWidth().alpha(if (item.sealed) 0.6f else 1f).clickable {
+                            pendingAccountIds = if (checked) pendingAccountIds - item.id else pendingAccountIds + item.id
+                        }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checked, onCheckedChange = { selected ->
+                                pendingAccountIds = if (selected) pendingAccountIds + item.id else pendingAccountIds - item.id
+                            })
+                            Column(Modifier.weight(1f)) {
+                                Text(item.label)
+                                Text(
+                                    if (amountsVisible) formatter.convAmount(item.effectiveBalance, item.currencyUnit) else "•••",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAccountPicker = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                TextButton(enabled = pendingAccountIds.isNotEmpty(), onClick = {
+                    val chosen = pendingAccountIds.distinct().sorted()
+                    viewModel.clearSelection()
+                    viewModel.setDashboardAccounts(chosen.takeIf { tab == DashboardTab.Transactions && it.size > 1 })
+                    selectedAccountIds = chosen
+                    showAccountPicker = false
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAccountPicker = false }) { Text(stringResource(android.R.string.cancel)) }
             }
         )
     }
@@ -784,13 +837,13 @@ fun BudgetDashboard(
 }
 
 @Composable
-private fun DashboardBudgetFooter(month: LocalDate, accountId: Long?, currencyCode: String, amountsVisible: Boolean) {
+private fun DashboardBudgetFooter(month: LocalDate, accountIds: List<Long>?, currencyCode: String, amountsVisible: Boolean) {
     val context = LocalContext.current
     val budgetViewModel: BudgetListViewModel = viewModel()
     remember(budgetViewModel) { context.injector.inject(budgetViewModel) }
     val (_, groups) = budgetViewModel.dataGrouped.collectAsStateWithLifecycle().value
     val budgets = groups.flatMap { it.second }.filter { budget ->
-        (accountId == null || budget.accountId == accountId) &&
+        (accountIds == null || budget.accountId in accountIds) &&
             (budget.start == null || budget.start <= month.plusMonths(1).minusDays(1)) &&
             (budget.end == null || budget.end >= month)
     }
@@ -815,13 +868,13 @@ private fun DashboardBudgetFooter(month: LocalDate, accountId: Long?, currencyCo
 }
 
 @Composable
-private fun DashboardBudgets(month: LocalDate, accountId: Long?) {
+private fun DashboardBudgets(month: LocalDate, accountIds: List<Long>?) {
     val context = LocalContext.current
     val budgetViewModel: BudgetListViewModel = viewModel()
     remember(budgetViewModel) { context.injector.inject(budgetViewModel) }
     val (_, groups) = budgetViewModel.dataGrouped.collectAsStateWithLifecycle().value
     val budgets = groups.flatMap { it.second }.filter { budget ->
-        (accountId == null || budget.accountId == accountId) &&
+        (accountIds == null || budget.accountId in accountIds) &&
             (budget.start == null || budget.start <= month.plusMonths(1).minusDays(1)) &&
             (budget.end == null || budget.end >= month)
     }

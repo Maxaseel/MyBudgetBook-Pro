@@ -1,6 +1,9 @@
 package com.maxaseel.mybudgetpro.viewmodel
 
 import com.google.common.truth.Truth.assertThat
+import com.maxaseel.mybudgetpro.model.AccountType
+import com.maxaseel.mybudgetpro.model.CurrencyUnit
+import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import java.time.LocalDate
 import org.junit.Test
 
@@ -34,4 +37,16 @@ class DashboardCalendarTest {
         assertThat(days.map { it.date }).contains(LocalDate.of(2024, 2, 29))
         assertThat(days.last().date).isEqualTo(LocalDate.of(2024, 3, 10))
     }
+    @Test
+    fun selectedPortfolioAndChildDoNotDoubleCountBalance() {
+        val parent = FullAccount(id = 1, label = "Portfolio", currencyUnit = CurrencyUnit.DebugInstance,
+            type = AccountType.BANK, equivalentCurrentBalance = 1000, equivalentChildrenValuation = 500)
+        val child = FullAccount(id = 2, label = "Cash", currencyUnit = CurrencyUnit.DebugInstance,
+            type = AccountType.CASH, parentId = 1, equivalentCurrentBalance = 500)
+        val other = FullAccount(id = 3, label = "Other", currencyUnit = CurrencyUnit.DebugInstance,
+            type = AccountType.BANK, equivalentCurrentBalance = 300)
+        assertThat(listOf(parent, child, other).dashboardCombinedBalance(true)).isEqualTo(1800)
+        assertThat(listOf(child, other).dashboardCombinedBalance(true)).isEqualTo(800)
+    }
+
 }

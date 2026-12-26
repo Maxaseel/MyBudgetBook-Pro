@@ -519,33 +519,38 @@ class MyExpensesViewModelTest : BaseViewModelTest() {
             label = "$homeCode (Σ)",
             accountGrouping = AccountGrouping.CURRENCY
         )
-        val currencyPage = viewModel.buildTransactionPagingSource(currencyAggregate).load(
-            PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false)
-        ) as PagingSource.LoadResult.Page
-        // 5 items: 1 expense + 2 merged internal transfers + 1 transfer to excluded + 1 transfer to foreign
-        assertThat(currencyPage.data).hasSize(5)
-        currencyPage.data.forEach { viewModel.selectionHandler.select(it) }
-        // -1200 (expense) + 0 + 0 (internal) - 2000 (to excluded) - 1500 (to foreign) = -4700
-        assertThat(viewModel.selectedTransactionSum).isEqualTo(-4700L)
+        val sources = mutableListOf<androidx.paging.PagingSource<*, *>>()
+        try {
+            val currencyPage = viewModel.buildTransactionPagingSource(currencyAggregate).also { sources.add(it) }.load(
+                PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false)
+            ) as PagingSource.LoadResult.Page
+            // 5 items: 1 expense + 2 merged internal transfers + 1 transfer to excluded + 1 transfer to foreign
+            assertThat(currencyPage.data).hasSize(5)
+            currencyPage.data.forEach { viewModel.selectionHandler.select(it) }
+            // -1200 (expense) + 0 + 0 (internal) - 2000 (to excluded) - 1500 (to foreign) = -4700
+            assertThat(viewModel.selectedTransactionSum).isEqualTo(-4700L)
 
-        // Grand Total: includes account1, account2 & foreignAccount; excludes excludedAccount
-        viewModel.clearSelection()
-        val grandTotal = PageAccount(
-            id = 0L,
-            currencyUnit = currencyContext[homeCode],
-            label = "Grand Total",
-            accountGrouping = AccountGrouping.NONE
-        )
-        val grandTotalPage = viewModel.buildTransactionPagingSource(grandTotal).load(
-            PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false)
-        ) as PagingSource.LoadResult.Page
-        // 5 items: 1 expense + 2 merged same-currency transfers + 1 transfer to excluded
-        // + 1 merged cross-currency transfer
-        assertThat(grandTotalPage.data).hasSize(5)
-        grandTotalPage.data.forEach { viewModel.selectionHandler.select(it) }
-        // -1200 (expense) + 0 + 0 (same-currency internal) - 2000 (to excluded)
-        // + 0 (foreign internal, rate=1) = -3200
-        assertThat(viewModel.selectedTransactionSum).isEqualTo(-3200L)
+            // Grand Total: includes account1, account2 & foreignAccount; excludes excludedAccount
+            viewModel.clearSelection()
+            val grandTotal = PageAccount(
+                id = 0L,
+                currencyUnit = currencyContext[homeCode],
+                label = "Grand Total",
+                accountGrouping = AccountGrouping.NONE
+            )
+            val grandTotalPage = viewModel.buildTransactionPagingSource(grandTotal).also { sources.add(it) }.load(
+                PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false)
+            ) as PagingSource.LoadResult.Page
+            // 5 items: 1 expense + 2 merged same-currency transfers + 1 transfer to excluded
+            // + 1 merged cross-currency transfer
+            assertThat(grandTotalPage.data).hasSize(5)
+            grandTotalPage.data.forEach { viewModel.selectionHandler.select(it) }
+            // -1200 (expense) + 0 + 0 (same-currency internal) - 2000 (to excluded)
+            // + 0 (foreign internal, rate=1) = -3200
+            assertThat(viewModel.selectedTransactionSum).isEqualTo(-3200L)
+        } finally {
+            sources.forEach { it.invalidate() }
+        }
     }
 
     @Test

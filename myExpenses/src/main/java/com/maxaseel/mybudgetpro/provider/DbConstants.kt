@@ -59,9 +59,15 @@ val Uri.templateQuerySelector: String?
  * excluded from totals) = Grand total account. With include_all passed in exclude from totals is ignored
  */
 
+const val QUERY_PARAMETER_INCLUDE_SUBACCOUNTS = "includeSubaccounts"
+
 val Uri.accountSelector: String
     get() = if (getBooleanQueryParameter(QUERY_PARAMETER_INCLUDE_ALL, false)) {
-        "$KEY_ACCOUNTID IN (SELECT $KEY_ROWID FROM $TABLE_ACCOUNTS WHERE $KEY_PARENTID IS NULL)"
+        if (getBooleanQueryParameter(QUERY_PARAMETER_INCLUDE_SUBACCOUNTS, false)) {
+            "$KEY_ACCOUNTID IN (SELECT $KEY_ROWID FROM $TABLE_ACCOUNTS)"
+        } else {
+            "$KEY_ACCOUNTID IN (SELECT $KEY_ROWID FROM $TABLE_ACCOUNTS WHERE $KEY_PARENTID IS NULL)"
+        }
     } else {
         getQueryParameter(KEY_ACCOUNTID)?.let {
             requireIdParameter(it)

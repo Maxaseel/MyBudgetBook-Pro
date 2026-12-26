@@ -1,6 +1,7 @@
 package com.maxaseel.mybudgetpro.viewmodel
 
 import java.time.LocalDate
+import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import com.maxaseel.mybudgetpro.db2.DEFAULT_CATEGORY_PATH_SEPARATOR
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
@@ -55,6 +56,12 @@ fun Iterable<DashboardEntry>.dashboardCategoryGroups(month: LocalDate): List<Das
             DashboardCategoryGroup(root, entries.sumOf { it.amount }, children)
         }
         .sortedByDescending { kotlin.math.abs(it.amount.toDouble()) }
+
+fun List<FullAccount>.dashboardCombinedBalance(avoidDoubleCountingChildren: Boolean): Long {
+    val selectedIds = map { it.id }.toSet()
+    return filter { !avoidDoubleCountingChildren || it.parentId !in selectedIds }
+        .sumOf { it.equivalentEffectiveBalance }
+}
 
 data class CalendarGroup(
     val date: LocalDate,
