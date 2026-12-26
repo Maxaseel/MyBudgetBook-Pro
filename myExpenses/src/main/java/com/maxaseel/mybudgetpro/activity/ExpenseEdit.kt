@@ -324,6 +324,10 @@ open class ExpenseEdit :
     val categorySelectionLauncher = registerForActivityResult(StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             result.data?.let {
+                if (it.getBooleanExtra(ManageCategories.KEY_REQUEST_SPLIT, false)) {
+                    delegate.restartWithType(TYPE_SPLIT)
+                    return@registerForActivityResult
+                }
                 delegate.setCategory(
                     it.getStringExtra(KEY_LABEL),
                     it.getStringExtra(KEY_ICON),
@@ -1398,6 +1402,7 @@ open class ExpenseEdit :
     fun startSelectCategory() {
         categorySelectionLauncher.launch(
             Intent(this, ManageCategories::class.java).apply {
+                putExtra(ManageCategories.KEY_ALLOW_SPLIT, !isSplitPart && !isSplitParent && operationType == TYPE_TRANSACTION)
                 forwardDataEntryFromWidget(this)
                 // we pass the currently selected category in to prevent
                 // it from being deleted, which can theoretically lead

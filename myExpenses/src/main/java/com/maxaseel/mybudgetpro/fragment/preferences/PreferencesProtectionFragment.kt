@@ -9,10 +9,12 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.View
 import androidx.annotation.Keep
+import androidx.biometric.BiometricManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.model.ContribFeature
@@ -33,6 +35,7 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         super.onCreatePreferences(savedInstanceState, rootKey)
         setProtectionDependentsState()
+        updateDelaySummary()
 
         requirePreference<Preference>(
             PrefKey.PROTECTION_DEVICE_LOCK_SCREEN
@@ -48,6 +51,19 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
                     false
                 } else if (prefHandler.getBoolean(PrefKey.PROTECTION_LEGACY, false)) {
                     showOnlyOneProtectionWarning(true)
+                    false
+                } else {
+                    true
+                }
+            }
+
+        requirePreference<Preference>(PrefKey.BIOMETRIC_UNLOCK).onPreferenceChangeListener =
+            Preference.OnPreferenceChangeListener { _, newValue ->
+                if (newValue as Boolean && BiometricManager.from(requireContext()).canAuthenticate(
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG
+                    ) != BiometricManager.BIOMETRIC_SUCCESS
+                ) {
+                    preferenceActivity.showDismissibleSnackBar(R.string.security_biometric_unavailable)
                     false
                 } else {
                     true
@@ -111,6 +127,7 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
             isLegacy || prefHandler.getBoolean(PrefKey.PROTECTION_DEVICE_LOCK_SCREEN, false)
 
         setEnabled(PrefKey.SECURITY_QUESTION, isLegacy)
+        setEnabled(PrefKey.BIOMETRIC_UNLOCK, isLegacy)
         setEnabled(PrefKey.PROTECTION_DELAY_SECONDS, isProtected)
         setEnabled(PrefKey.PROTECTION_ALLOW_SCREENSHOT, isProtected)
         setEnabled(PrefKey.PROTECTION_ENABLE_ACCOUNT_WIDGET, isProtected)
@@ -118,9 +135,32 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
         setEnabled(PrefKey.PROTECTION_ENABLE_DATA_ENTRY_FROM_WIDGET, isProtected)
         setEnabled(PrefKey.PROTECTION_ENABLE_BUDGET_WIDGET, isProtected)
 
-        with(requirePreference<PreferenceCategory>(PrefKey.CATEGORY_PROTECTION)) {
-            initialExpandedChildrenCount = preferenceCount - (if (isLegacy) 1 else 2)
-        }
+    }
+
+    private fun delayLabel(seconds: Int): String = when {
+        seconds == 1 -> getString(R.string.security_delay_one_second)
+        seconds == 60 -> getString(R.string.security_delay_one_minute)
+        seconds >= 60 && seconds % 60 == 0 -> getString(R.string.security_delay_minutes, seconds / 60)
+        else -> getString(R.string.security_delay_seconds, seconds)
+    }
+
+    private fun updateDelaySummary() {
+        val seconds = prefHandler.getInt(PrefKey.PROTECTION_DELAY_SECONDS, 15)
+        requirePreference<Preference>(PrefKey.PROTECTION_DELAY_SECONDS).summary = delayLabel(seconds)
+    }
+
+    private fun selectDelay() {
+        val current = prefHandler.getInt(PrefKey.PROTECTION_DELAY_SECONDS, 15)
+        val options = (listOf(1, 30, 60, 180, 300, 600, 900) + current).distinct().sorted()
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.pref_protection_delay_seconds_title)
+            .setSingleChoiceItems(options.map(::delayLabel).toTypedArray(), options.indexOf(current)) { dialog, which ->
+                prefHandler.putInt(PrefKey.PROTECTION_DELAY_SECONDS, options[which])
+                updateDelaySummary()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun setEnabled(prefKey: PrefKey, enabled: Boolean) {
@@ -129,6 +169,11 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
 
     override fun onPreferenceTreeClick(preference: Preference) = when {
         super.onPreferenceTreeClick(preference) -> true
+
+        matches(preference, PrefKey.PROTECTION_DELAY_SECONDS) -> {
+            selectDelay()
+            true
+        }
 
         matches(preference, PrefKey.PERSONALIZED_AD_CONSENT) -> {
             preferenceActivity.checkGdprConsent(true)
@@ -147,6 +192,7 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
         when (key) {
             getKey(PrefKey.PROTECTION_LEGACY), getKey(PrefKey.PROTECTION_DEVICE_LOCK_SCREEN) ->
                 setProtectionDependentsState()
+            getKey(PrefKey.PROTECTION_DELAY_SECONDS) -> updateDelaySummary()
         }
     }
 }

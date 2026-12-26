@@ -31,6 +31,8 @@ enum class PrefKey(internal val resId: Int, internal val _key: String?) {
     SECURITY_ANSWER(R.string.pref_security_answer_key),
     SECURITY_QUESTION(R.string.pref_security_question_key),
     PROTECTION_DELAY_SECONDS(R.string.pref_protection_delay_seconds_key),
+    BLOCK_SCREENSHOTS(R.string.pref_block_screenshots_key),
+    BIOMETRIC_UNLOCK(R.string.pref_biometric_unlock_key),
     PROTECTION_ENABLE_ACCOUNT_WIDGET(R.string.pref_protection_enable_account_widget_key),
     PROTECTION_ENABLE_TEMPLATE_WIDGET(R.string.pref_protection_enable_template_widget_key),
     PROTECTION_ENABLE_BUDGET_WIDGET(R.string.pref_protection_enable_budget_widget_key),

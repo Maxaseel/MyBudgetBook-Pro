@@ -39,6 +39,10 @@ class LegacyPasswordPreferenceDialogFragmentCompat :
                 (requireContext().applicationContext as MyApplication).appComponent.prefHandler()
                     .putString(PrefKey.SET_PASSWORD, hash)
             }
+            if (!boolProtect) {
+                (requireContext().applicationContext as MyApplication).appComponent.prefHandler()
+                    .putBoolean(PrefKey.BIOMETRIC_UNLOCK, false)
+            }
             (getPreference() as LegacyPasswordPreference).setValue(boolProtect)
         }
     }

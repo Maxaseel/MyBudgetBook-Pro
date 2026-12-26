@@ -1,5 +1,20 @@
 package com.maxaseel.mybudgetpro.compose
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,109 +106,112 @@ fun CategoryEdit(
         null
     }
 
-    DialogFrame(
-        title = if (dialogState.isNew) {
-            if (selectedParent == null) {
-                stringResource(R.string.menu_create_main_cat)
-            } else {
-                stringResource(R.string.menu_create_sub_cat) + " (${selectedParent!!.label})"
-            }
-        } else {
-            stringResource(R.string.menu_edit_cat)
-        },
-        onDismissRequest = onDismissRequest,
-        cancelEnabled = !dialogState.saving,
-        positiveButton = ButtonDefinition(
-            text = if (dialogState.isNew) R.string.menu_add else R.string.menu_save,
-            enabled = !dialogState.saving && isError == null
-        ) {
-            shouldValidate = true
-            if (label.isNotBlank()) {
-                onSave(label, icon.value, typeFlags, selectedParent?.id)
-            }
-        }
+    val title = stringResource(if (dialogState.isNew) R.string.category_new_title else R.string.menu_edit_cat)
+    Dialog(
+        onDismissRequest = { if (!dialogState.saving) onDismissRequest() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        if (eligibleParentCategories.isNotEmpty() || selectedParent != null) {
-            ExposedDropdownMenuBox(
-                expanded = parentDropdownExpanded,
-                onExpandedChange = { parentDropdownExpanded = !parentDropdownExpanded },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedTextField(
-                    modifier = Modifier
-                        .menuAnchor(PrimaryNotEditable)
-                        .fillMaxWidth(),
-                    readOnly = true,
-                    label = { Text(stringResource(id = R.string.parent_category)) },
-                    value = selectedParent?.path
-                        ?: stringResource(id = R.string.category_type_main),
-                    onValueChange = {},
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = parentDropdownExpanded)
-                    },
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
-                )
-                ExposedDropdownMenu(
-                    expanded = parentDropdownExpanded,
-                    onDismissRequest = { parentDropdownExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(id = R.string.category_type_main)) },
-                        onClick = {
-                            selectedParent = null
-                            shouldValidate = false
-                            parentDropdownExpanded = false
-                        },
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-                    )
-                    eligibleParentCategories.forEach { cat ->
-                        DropdownMenuItem(
-                            text = { Text(cat.path) },
-                            onClick = {
-                                selectedParent = cat
-                                shouldValidate = false
-                                parentDropdownExpanded = false
-                            },
-                            contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-                        )
+        Surface(modifier = Modifier.fillMaxSize(), shape = RectangleShape) {
+            Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismissRequest, enabled = !dialogState.saving) {
+                        androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(android.R.string.cancel))
                     }
+                    Text(title, style = MaterialTheme.typography.titleLarge)
                 }
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)
+                ) {
+                    OutlinedTextField(
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.EDIT_TEXT),
+                        label = { Text(stringResource(id = R.string.label)) },
+                        value = label,
+                        isError = isError != null,
+                        singleLine = true,
+                        onValueChange = {
+                            shouldValidate = false
+                            label = it
+                        }
+                    )
+                    if (isError != null) {
+                        Text(isError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(modifier = Modifier.height(fieldPadding))
+                    ExposedDropdownMenuBox(
+                        expanded = parentDropdownExpanded,
+                        onExpandedChange = { parentDropdownExpanded = !parentDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            modifier = Modifier
+                                .menuAnchor(PrimaryNotEditable)
+                                .fillMaxWidth(),
+                            readOnly = true,
+                            label = { Text(stringResource(id = R.string.parent_category)) },
+                            value = selectedParent?.path
+                                ?: stringResource(id = R.string.category_type_main),
+                            onValueChange = {},
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = parentDropdownExpanded)
+                            },
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = parentDropdownExpanded,
+                            onDismissRequest = { parentDropdownExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(id = R.string.category_type_main)) },
+                                onClick = {
+                                    selectedParent = null
+                                    shouldValidate = false
+                                    parentDropdownExpanded = false
+                                },
+                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                            )
+                            eligibleParentCategories.forEach { cat ->
+                                DropdownMenuItem(
+                                    text = { Text(cat.path) },
+                                    onClick = {
+                                        selectedParent = cat
+                                        shouldValidate = false
+                                        parentDropdownExpanded = false
+                                    },
+                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(fieldPadding))
+
+                if (selectedParent == null) {
+                    TypeConfiguration(
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                        typeFlags = typeFlags,
+                        onCheckedChange = { typeFlags = it }
+                    )
+                    Spacer(modifier = Modifier.height(fieldPadding))
+                }
+                Text(stringResource(R.string.category_parent_explanation), style = MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(fieldPadding))
+                Text(stringResource(id = R.string.icon))
+                Button(onClick = { showIconSelection.value = true }) {
+                    icon.value?.let {
+                        Icon(it)
+                    } ?: Text(stringResource(id = R.string.select))
+                }
+                }
+                Button(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).testTag(TestTags.POSITIVE_BUTTON),
+                    enabled = !dialogState.saving,
+                    onClick = {
+                        shouldValidate = true
+                        if (label.isNotBlank()) {
+                            onSave(label, icon.value, typeFlags, selectedParent?.id)
+                        }
+                    }
+                ) { Text(stringResource(R.string.menu_save)) }
             }
-            Spacer(modifier = Modifier.height(fieldPadding))
-        }
-
-        if (selectedParent == null) {
-            TypeConfiguration(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                typeFlags = typeFlags,
-                onCheckedChange = { typeFlags = it }
-            )
-            Spacer(modifier = Modifier.height(fieldPadding))
-        }
-        OutlinedTextField(
-            modifier = Modifier.testTag(TestTags.EDIT_TEXT),
-            label = { Text(stringResource(id = R.string.label)) },
-            value = label,
-            isError = isError != null,
-            onValueChange = {
-                shouldValidate = false
-                label = it
-            }
-        )
-        Text(
-            text = isError ?: "",
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(start = 16.dp, top = 0.dp)
-        )
-
-        Spacer(modifier = Modifier.height(fieldPadding))
-
-        Text(stringResource(id = R.string.icon))
-        Button(onClick = { showIconSelection.value = true }) {
-            icon.value?.let {
-                Icon(it)
-            } ?: Text(stringResource(id = R.string.select))
         }
     }
     IconSelectorDialog(showIconSelection, icon)

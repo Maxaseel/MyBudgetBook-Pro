@@ -65,4 +65,25 @@
     <string name="export_period_year">هذه السنة</string>
     <string name="export_clear_date">مسح التاريخ</string>
     <string name="export_invalid_period">يجب ألا يسبق تاريخ النهاية تاريخ البداية.</string>
+    <string name="category_new_title">فئة جديدة</string>
+    <string name="category_parent_explanation">إذا لم تحدد فئة رئيسية، ستكون هذه فئة رئيسية. اختر فئة رئيسية لإنشاء فئة فرعية.</string>
+    <string name="category_favorites">المفضلة</string>
+    <string name="category_categories">الفئات</string>
+    <string name="category_alphabetical">أ–ي</string>
+    <string name="category_add_favorite">إضافة إلى المفضلة</string>
+    <string name="category_remove_favorite">إزالة من المفضلة</string>
+    <string name="category_no_favorites">لا توجد فئات مفضلة بعد.</string>
+    <string name="category_add_split">إضافة معاملة مقسمة</string>
+    <string name="security_other">أخرى</string>
+    <string name="security_block_screenshots">حظر لقطات الشاشة</string>
+    <string name="security_block_screenshots_summary">منع لقطات الشاشة والمعاينة في قائمة التطبيقات الأخيرة.</string>
+    <string name="security_delay_one_second">ثانية واحدة</string>
+    <string name="security_delay_one_minute">دقيقة واحدة</string>
+    <string name="security_delay_seconds">%1$d ثانية</string>
+    <string name="security_delay_minutes">%1$d دقائق</string>
+    <string name="security_biometric">المصادقة بالبصمة</string>
+    <string name="security_biometric_summary">فتح التطبيق بالبصمة المسجلة بعد تعيين كلمة مرور للتطبيق.</string>
+    <string name="security_use_biometric">استخدام البصمة</string>
+    <string name="security_use_password">استخدام كلمة المرور</string>
+    <string name="security_biometric_unavailable">أضف بصمة قوية في إعدادات الجهاز أولًا.</string>
 </resources>

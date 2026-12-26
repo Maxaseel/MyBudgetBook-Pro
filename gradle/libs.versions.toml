@@ -131,6 +131,7 @@ androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayo
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidSupportTestVersion" }
+androidx-biometric = { module = "androidx.biometric:biometric", version = "1.1.0" }
 androidx-core = { module = "androidx.core:core", version.ref = "androidXCoreVersion" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidXCoreVersion" }
 androidx-core-remoteviews = { module = "androidx.core:core-remoteviews", version.ref = "coreRemoteviews" }

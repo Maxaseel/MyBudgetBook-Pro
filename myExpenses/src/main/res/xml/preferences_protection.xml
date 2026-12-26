@@ -10,14 +10,14 @@
         <SwitchPreferenceCompat
             android:key="@string/pref_protection_device_lock_screen_key"
             android:title="@string/pref_protection_device_lock_screen_title" />
-        <SeekBarPreference
-            android:defaultValue="15"
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/pref_biometric_unlock_key"
+            android:title="@string/security_biometric"
+            android:summary="@string/security_biometric_summary" />
+        <Preference
             android:key="@string/pref_protection_delay_seconds_key"
-            android:max="300"
-            android:summary="@string/pref_protection_delay_seconds_summary"
-            android:title="@string/pref_protection_delay_seconds_title"
-            my:min="1"
-            my:showSeekBarValue="true" />
+            android:title="@string/pref_protection_delay_seconds_title" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="@string/pref_protection_allow_screenshot_key"
@@ -32,6 +32,13 @@
             android:key="@string/pref_security_question_key"
             android:summary="@string/pref_security_question_summary"
             android:title="@string/pref_security_question_title" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/security_other">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/pref_block_screenshots_key"
+            android:title="@string/security_block_screenshots"
+            android:summary="@string/security_block_screenshots_summary" />
     </PreferenceCategory>
     <PreferenceCategory
         android:key="category_widgets"

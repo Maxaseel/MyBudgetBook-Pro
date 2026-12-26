@@ -39,6 +39,8 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -172,6 +174,7 @@ abstract class BaseActivity :
     OcrHost {
     private var snackBar: Snackbar? = null
     private var pwDialog: AlertDialog? = null
+    private var biometricInProgress = false
 
     private var focusAfterRestoreInstanceState: Pair<Int, Int>? = null
 
@@ -658,7 +661,7 @@ abstract class BaseActivity :
                 }
                 confirmCredentialResult = null
             } ?: run {
-                if (requireApplication().shouldLock(this)) {
+                if (!biometricInProgress && requireApplication().shouldLock(this)) {
                     confirmCredentials(CONFIRM_DEVICE_CREDENTIALS_UNLOCK_REQUEST)
                 }
             }
@@ -735,6 +738,55 @@ abstract class BaseActivity :
             if (shouldLock) {
                 requireApplication().lock()
             }
+            val canUseBiometric = requestCode == CONFIRM_DEVICE_CREDENTIALS_UNLOCK_REQUEST &&
+                legacyUnlockCallback == null &&
+                prefHandler.isBiometricUnlockEnabled &&
+                BiometricManager.from(this).canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG
+                ) == BiometricManager.BIOMETRIC_SUCCESS
+            pwDialog?.findViewById<View>(R.id.biometric_unlock)?.apply {
+                visibility = if (canUseBiometric) View.VISIBLE else View.GONE
+                setOnClickListener { authenticateWithBiometric() }
+            }
+        }
+    }
+
+    private fun authenticateWithBiometric() {
+        if (biometricInProgress || !requireApplication().isLocked) return
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                biometricInProgress = false
+                if (!isFinishing && !isDestroyed && !isChangingConfigurations &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                    requireApplication().isLocked
+                ) {
+                    pwDialog?.dismiss()
+                    requireApplication().unlock()
+                    showWindow()
+                }
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                biometricInProgress = false
+                if (!isFinishing && !isDestroyed && !isChangingConfigurations &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                    requireApplication().isLocked && pwDialog?.isShowing != true
+                ) {
+                    confirmCredentials(CONFIRM_DEVICE_CREDENTIALS_UNLOCK_REQUEST)
+                }
+            }
+        }
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), callback)
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(getString(R.string.security_biometric))
+            .setNegativeButtonText(getString(R.string.security_use_password))
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .build()
+        biometricInProgress = true
+        try {
+            prompt.authenticate(promptInfo)
+        } catch (_: IllegalStateException) {
+            biometricInProgress = false
         }
     }
 
@@ -759,6 +811,20 @@ abstract class BaseActivity :
     ) {
         if (key != null && prefHandler.matches(
                 key,
+                PrefKey.BLOCK_SCREENSHOTS,
+                PrefKey.PROTECTION_ALLOW_SCREENSHOT,
+                PrefKey.PROTECTION_DEVICE_LOCK_SCREEN,
+                PrefKey.PROTECTION_LEGACY
+            )
+        ) {
+            if (prefHandler.shouldSecureWindow) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
+        if (key != null && prefHandler.matches(
+                key,
                 PrefKey.CUSTOM_DATE_FORMAT,
                 PrefKey.DB_SAFE_MODE,
                 PrefKey.GROUP_MONTH_STARTS,
@@ -766,6 +832,7 @@ abstract class BaseActivity :
                 PrefKey.GROUP_YEAR_STARTS,
                 PrefKey.HOME_CURRENCY,
                 PrefKey.PROTECTION_ALLOW_SCREENSHOT,
+                PrefKey.BLOCK_SCREENSHOTS,
                 PrefKey.PROTECTION_DEVICE_LOCK_SCREEN,
                 PrefKey.PROTECTION_LEGACY,
                 PrefKey.UI_FONT_SIZE,

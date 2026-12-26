@@ -130,6 +130,8 @@
     <string name="pref_attachment_mime_types_key">attachment_mime_types</string>
     <string name="default_attachment_mime_types">image/*,application/pdf</string>
     <string name="pref_unmapped_transaction_as_transfer_key">unmapped_transaction_as_transfer</string>
+    <string name="pref_biometric_unlock_key" translatable="false">biometric_unlock</string>
+    <string name="pref_block_screenshots_key" translatable="false">block_screenshots_independent</string>
     <string name="pref_protection_allow_screenshot_key">protection_allow_screenshot</string>
     <string name="pref_default_transfer_category_key">default_transfer_category</string>
     <string name="pref_camera_app_key">camera_app</string>

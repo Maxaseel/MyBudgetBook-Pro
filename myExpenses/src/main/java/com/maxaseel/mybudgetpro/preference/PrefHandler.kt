@@ -155,8 +155,13 @@ interface PrefHandler {
         get() = getBoolean(PrefKey.PROTECTION_LEGACY, false) ||
             getBoolean(PrefKey.PROTECTION_DEVICE_LOCK_SCREEN, false)
 
+    val isBiometricUnlockEnabled
+        get() = getBoolean(PrefKey.PROTECTION_LEGACY, false) &&
+            getBoolean(PrefKey.BIOMETRIC_UNLOCK, false)
+
     val shouldSecureWindow
-        get() = isProtected && !getBoolean(PrefKey.PROTECTION_ALLOW_SCREENSHOT, false)
+        get() = getBoolean(PrefKey.BLOCK_SCREENSHOTS, false) ||
+            (isProtected && !getBoolean(PrefKey.PROTECTION_ALLOW_SCREENSHOT, false))
 
     var defaultTransferCategory: Long?
         get() = getLong(PrefKey.DEFAULT_TRANSFER_CATEGORY, -1L).takeIf { it != -1L }

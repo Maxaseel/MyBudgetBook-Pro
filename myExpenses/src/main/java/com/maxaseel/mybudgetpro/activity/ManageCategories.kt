@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -26,7 +27,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
@@ -233,7 +241,41 @@ class ManageCategories :
             finishActionMode()
         }
         val typeFlags = viewModel.typeFilterLiveData.observeAsState(null).value
+        var selectedTab by rememberSaveable { mutableStateOf(1) }
+        var query by rememberSaveable { mutableStateOf(viewModel.filter.orEmpty()) }
+        val preferences = remember { getSharedPreferences("category_favorites", MODE_PRIVATE) }
+        var favoriteIds by remember {
+            mutableStateOf(preferences.getStringSet("ids", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet())
+        }
+        val toggleFavorite: (Category) -> Unit = { category ->
+            favoriteIds = if (category.id in favoriteIds) favoriteIds - category.id else favoriteIds + category.id
+            preferences.edit().putStringSet("ids", favoriteIds.map { it.toString() }.toSet()).apply()
+        }
         Column(modifier = Modifier.fillMaxSize()) {
+            if (action == Action.SELECT_MAPPING) {
+                val tabs = listOf(R.string.category_favorites, R.string.category_categories, R.string.category_alphabetical)
+                TabRow(selectedTabIndex = selectedTab) {
+                    tabs.forEachIndexed { index, title ->
+                        Tab(selected = selectedTab == index, onClick = { selectedTab = index },
+                            text = { Text(stringResource(title)) })
+                    }
+                }
+                OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    value = query,
+                    onValueChange = { query = it; viewModel.filter = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.search_category)) }
+                )
+            }
+            if (action == Action.SELECT_MAPPING && intent.getBooleanExtra(KEY_ALLOW_SPLIT, false)) {
+                TextButton(onClick = {
+                    setResult(RESULT_OK, Intent().putExtra(KEY_REQUEST_SPLIT, true))
+                    finish()
+                }) {
+                    Text(stringResource(R.string.category_add_split))
+                }
+            }
             if (typeFlags != null) {
                 TypeConfiguration(
                     modifier = Modifier.align(CenterHorizontally),
@@ -262,7 +304,10 @@ class ManageCategories :
                         data = state.data,
                         action = action,
                         preSelected = preSelected,
-                        selectionState = selectionState
+                        selectionState = selectionState,
+                        selectedTab = selectedTab,
+                        favoriteIds = favoriteIds,
+                        onFavoriteChange = toggleFavorite
                     )
                 }
             }
@@ -343,7 +388,10 @@ class ManageCategories :
         data: Category,
         action: Action,
         preSelected: List<Long>?,
-        selectionState: SnapshotStateList<Long>
+        selectionState: SnapshotStateList<Long>,
+        selectedTab: Int,
+        favoriteIds: Set<Long>,
+        onFavoriteChange: (Category) -> Unit
     ) {
         LaunchedEffect(selectionState.size) {
             if (selectionState.isNotEmpty()) {
@@ -361,10 +409,19 @@ class ManageCategories :
             }
         }
         val nestedScrollInterop = rememberNestedScrollInteropConnection()
-        val displayedCategory = if (action == Action.SELECT_FILTER) {
-            data.withUnmappedChild(stringResource(id = R.string.unmapped))
-        } else {
-            data
+        val displayedCategory = when {
+            action == Action.SELECT_FILTER -> data.withUnmappedChild(stringResource(id = R.string.unmapped))
+            action == Action.SELECT_MAPPING && selectedTab != 1 -> {
+                val categories = data.flatten().filter { it.id != data.id }
+                    .filter { selectedTab != 0 || it.id in favoriteIds }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.path })
+                    .map { it.copy(level = 1, label = it.path, children = emptyList()) }
+                data.copy(children = categories)
+            }
+            else -> data
+        }
+        if (action == Action.SELECT_MAPPING && selectedTab == 0 && displayedCategory.children.isEmpty()) {
+            Text(stringResource(R.string.category_no_favorites), Modifier.padding(16.dp))
         }
         Category(
             modifier = Modifier.nestedScroll(nestedScrollInterop),
@@ -372,14 +429,18 @@ class ManageCategories :
             expansionMode = ExpansionMode.DefaultCollapsed(
                 rememberMutableStateListOf(preExpanded)
             ),
-            menuGenerator = remember(action) {
+            menuGenerator = remember(action, data) {
                 if (action == Action.SELECT_FILTER) {
                     { null }
                 } else {
-                    ::buildCategoryMenu
+                    { category ->
+                        buildCategoryMenu(data.flatten().find { it.id == category.id } ?: category)
+                    }
                 }
             },
             choiceMode = choiceMode,
+            favoriteIds = favoriteIds,
+            onFavoriteChange = onFavoriteChange.takeIf { action == Action.SELECT_MAPPING },
             contentPadding = WindowInsets.navigationBars
                 .add(
                     WindowInsets(
@@ -881,6 +942,8 @@ class ManageCategories :
 
     companion object {
         const val KEY_PROTECTION_INFO = "protection_info"
+        const val KEY_ALLOW_SPLIT = "allow_category_split"
+        const val KEY_REQUEST_SPLIT = "request_category_split"
     }
 
     @Parcelize

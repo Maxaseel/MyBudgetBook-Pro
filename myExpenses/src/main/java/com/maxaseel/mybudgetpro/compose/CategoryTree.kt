@@ -19,6 +19,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,7 +93,9 @@ fun Category(
     sumCurrency: CurrencyUnit? = null,
     withTypeColors: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    listState: LazyListState? = null
+    listState: LazyListState? = null,
+    favoriteIds: Set<Long> = emptySet(),
+    onFavoriteChange: ((Category) -> Unit)? = null
 ) {
     val activatedBackgroundColor = colorResource(id = R.color.activatedBackground)
 
@@ -121,7 +127,9 @@ fun Category(
                     choiceMode.toggleSelection(selectedAncestor, category)
                 },
                 sumCurrency = sumCurrency,
-                withTypeColors = withTypeColors
+                withTypeColors = withTypeColors,
+                isFavorite = category.id in favoriteIds,
+                onFavoriteChange = onFavoriteChange
             )
         }
         if (category.level > 0) {
@@ -146,7 +154,9 @@ fun Category(
                             excludedSubTree = excludedSubTree,
                             startPadding = subTreePadding,
                             sumCurrency = sumCurrency,
-                            withTypeColors = withTypeColors
+                            withTypeColors = withTypeColors,
+                            favoriteIds = favoriteIds,
+                            onFavoriteChange = onFavoriteChange
                         )
                     }
                 }
@@ -178,7 +188,9 @@ fun Category(
                                     excludedSubTree = excludedSubTree,
                                     startPadding = subTreePadding,
                                     sumCurrency = sumCurrency,
-                                    withTypeColors = withTypeColors
+                                    withTypeColors = withTypeColors,
+                                    favoriteIds = favoriteIds,
+                                    onFavoriteChange = onFavoriteChange
                                 )
                                 HorizontalDivider(
                                     thickness = if (index2 ==
@@ -210,7 +222,9 @@ fun Category(
                                 excludedSubTree = excludedSubTree,
                                 startPadding = subTreePadding,
                                 sumCurrency = sumCurrency,
-                                withTypeColors = withTypeColors
+                                withTypeColors = withTypeColors,
+                                favoriteIds = favoriteIds,
+                                onFavoriteChange = onFavoriteChange
                             )
                             HorizontalDivider()
                         }
@@ -256,7 +270,9 @@ fun CategoryRenderer(
     startPadding: Dp,
     onToggleSelection: () -> Unit,
     sumCurrency: CurrencyUnit?,
-    withTypeColors: Boolean
+    withTypeColors: Boolean,
+    isFavorite: Boolean,
+    onFavoriteChange: ((Category) -> Unit)?
 ) {
     val activatedBackgroundColor = colorResource(id = R.color.activatedBackground)
     val isExpanded = expansionMode.isExpanded(category.id)
@@ -367,6 +383,14 @@ fun CategoryRenderer(
             )
         }
 
+        onFavoriteChange?.let { toggleFavorite ->
+            IconButton(onClick = { toggleFavorite(category) }) {
+                androidx.compose.material3.Icon(
+                    if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    stringResource(if (isFavorite) R.string.category_remove_favorite else R.string.category_add_favorite)
+                )
+            }
+        }
         menu?.let {
             HierarchicalMenu(showMenu, menu)
         }
