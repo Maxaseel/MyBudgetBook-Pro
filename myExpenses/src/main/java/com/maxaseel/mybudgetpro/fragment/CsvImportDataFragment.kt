@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import org.apache.commons.csv.CSVRecord
 import org.json.JSONException
 import org.json.JSONObject
+import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
@@ -249,9 +250,16 @@ class CsvImportDataFragment : Fragment() {
                 viewModel.mapping?.get(i)?.let { cell.setSelection(it) }
             }
         }
-        if (viewModel.arabicStatement && viewModel.headerLine == -1 && viewModel.mapping == null) {
-            viewModel.unselectRow(0)
-            setHeader(0)
+        if (viewModel.mapping == null) {
+            val headerRow = viewModel.headerLine.takeIf { it in data.indices }
+                ?: 0.takeIf {
+                    viewModel.arabicStatement ||
+                        hasCsvNotesHeader(requireContext(), data.first().toList(), fields)
+                }
+            headerRow?.let {
+                viewModel.unselectRow(it)
+                setHeader(it)
+            }
         }
     }
 
@@ -495,7 +503,7 @@ class CsvImportDataFragment : Fragment() {
 
 // Recognize headers exported in either supported language, regardless of the current app language.
 internal fun matchCsvHeader(context: Context, header: String, fields: List<Pair<Int, String?>>): Int {
-    fun normalized(value: String) = Utils.normalize(value.trim().removePrefix("\uFEFF").replace("ـ", ""))
+    fun normalized(value: String) = ArabicStatementCsv.header(value)
     val label = normalized(header)
     val localizedContexts = listOf(Locale.ENGLISH, Locale("ar")).map { locale ->
         context.createConfigurationContext(Configuration(context.resources.configuration).apply {
@@ -506,13 +514,22 @@ internal fun matchCsvHeader(context: Context, header: String, fields: List<Pair<
         resourceId != R.string.discard &&
             (localizedContexts.any { normalized(it.getString(resourceId)) == label } ||
                 when (key) {
-                    "COMMENT" -> label in setOf("comment", "comments", "memo", "note", "notes", "تعليق", "ملاحظات")
+                    "COMMENT" -> ArabicStatementCsv.isNotesHeader(header)
                     "PAYEE" -> label == "الاسم"
                     "NUMBER" -> label == "رقم الحوالة"
                     "CATEGORY" -> label == normalized("الفئة الرئيسية")
                     "SUB_CATEGORY" -> label == normalized("فئة فرعية")
-                    "BOOKING_DATE" -> label == "التاريخ"
+                    "BOOKING_DATE" -> label == "التاريخ" || label == "date"
                     else -> false
                 })
     }
+}
+
+// Require a date and a monetary column before treating the first row as a header.
+internal fun hasCsvNotesHeader(context: Context, row: List<String>, fields: List<Pair<Int, String?>>): Boolean {
+    if (row.none(ArabicStatementCsv::isNotesHeader)) return false
+    val mapped = row.mapNotNull { fields.getOrNull(matchCsvHeader(context, it, fields))?.first }.toSet()
+    return R.string.notes in mapped &&
+        (R.string.date in mapped || R.string.booking_date in mapped) &&
+        (R.string.amount in mapped || R.string.income in mapped || R.string.expense in mapped)
 }

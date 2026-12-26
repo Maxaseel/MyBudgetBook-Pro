@@ -54,6 +54,8 @@ import com.maxaseel.mybudgetpro.db2.saveTagsForTransaction
 import com.maxaseel.mybudgetpro.db2.writeTag
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.UTF_8_BOM
 import com.maxaseel.mybudgetpro.io.CSVParser
+import com.maxaseel.mybudgetpro.fragment.hasCsvNotesHeader
+import com.maxaseel.mybudgetpro.fragment.matchCsvHeader
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.viewmodel.TestImportDataViewModel
@@ -391,6 +393,36 @@ class ExportTest : BaseTestWithRepository() {
             importViewModel.insertTransactions(imported, CurrencyUnit.DebugInstance, false)
             val importedAccount = repository.findAnyOpenByLabel("Roundtrip imported")!!
             expect.that(repository.loadTransactions(importedAccount).single().comment).isEqualTo(note)
+        }
+    }
+
+    @Test
+    fun csvHeaderMapsArabicNotesAndPreservesNumericTextInDatabase() {
+        val csv = "Date;Amount;Account;\u200fالملاحظات\u200e;Notes extra\n" +
+            "15/12/2017;-12;Notes import;000١٢٣;ignored\n" +
+            "16/12/2017;-13;Notes import;\"نص; مع رقم 001\nسطر آخر\";ignored"
+        val records = CSVFormat.DEFAULT.withDelimiter(';').parse(csv.reader()).use { it.records }
+        val fields = listOf(
+            R.string.discard to null, R.string.date to "DATE", R.string.amount to "AMOUNT",
+            R.string.account to "ACCOUNT", R.string.notes to "COMMENT"
+        )
+        val header = records.first().toList()
+        expect.that(hasCsvNotesHeader(context, header, fields)).isTrue()
+        expect.that(hasCsvNotesHeader(context, records[1].toList(), fields)).isFalse()
+        val mapping = header.map {
+            fields.getOrNull(matchCsvHeader(context, it, fields))?.first ?: R.string.discard
+        }.toIntArray()
+        val parser = CSVParser(context, records.drop(1), mapping, QifDateFormat.EU,
+            CurrencyUnit.DebugInstance, AccountType.BANK)
+        parser.parse()
+        val importViewModel = TestImportDataViewModel(application)
+        application.appComponent.inject(importViewModel)
+        importViewModel.insertAccounts(parser.accounts, CurrencyUnit.DebugInstance, "file:///notes.csv".toUri())
+        runBlocking {
+            importViewModel.insertTransactions(parser.accounts, CurrencyUnit.DebugInstance, false)
+            val importedAccount = repository.findAnyOpenByLabel("Notes import")!!
+            expect.that(repository.loadTransactions(importedAccount).map { it.comment })
+                .containsExactly("000١٢٣", "نص; مع رقم 001\nسطر آخر")
         }
     }
 

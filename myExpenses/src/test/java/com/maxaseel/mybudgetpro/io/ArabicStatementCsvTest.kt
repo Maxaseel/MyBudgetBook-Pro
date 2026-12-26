@@ -23,6 +23,8 @@ class ArabicStatementCsvTest {
     @Test fun recognizesOnlyTheExpectedHeader() {
         assertThat(ArabicStatementCsv.matches(header)).isTrue()
         assertThat(ArabicStatementCsv.matches("\uFEFF" + header)).isTrue()
+        assertThat(ArabicStatementCsv.matches(header.replace("ملاحظات", "\u200fالملاحظات"))).isTrue()
+        assertThat(ArabicStatementCsv.matches(header.replace("ملاحظات", "عمود آخر"))).isFalse()
         assertThat(ArabicStatementCsv.matches(header.replace("المبلغ", "مبلغ آخر"))).isFalse()
     }
 

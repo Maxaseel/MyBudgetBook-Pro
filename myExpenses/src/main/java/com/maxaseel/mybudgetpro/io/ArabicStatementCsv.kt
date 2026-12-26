@@ -26,15 +26,22 @@ internal object ArabicStatementCsv {
         return matches(bytes.toString(Charsets.UTF_8).trimEnd('\r', '\n'))
     }
 
-    private fun header(value: String) = Normalizer.normalize(
-        value.trim().removePrefix("\uFEFF").replace("ـ", "")
-            .replace("\u200f", "").replace("\u200e", ""), Normalizer.Form.NFD
+    internal fun header(value: String) = Normalizer.normalize(
+        value.replace(Regex("[\\p{Cf}ـ]"), "").trim().lowercase(java.util.Locale.ROOT), Normalizer.Form.NFD
     ).replace(Regex("\\p{M}"), "")
+
+    private val notesHeaders = setOf(
+        "comment", "comments", "memo", "note", "notes", "تعليق", "التعليق",
+        "ملاحظة", "الملاحظة", "ملاحظات", "الملاحظات"
+    ).map(::header).toSet()
+
+    fun isNotesHeader(value: String): Boolean = header(value) in notesHeaders
 
     fun matches(firstLine: String): Boolean = try {
         val columns = CSVFormat.DEFAULT.withDelimiter(';').parse(firstLine.removePrefix("\uFEFF").reader()).records.single()
-        columns.size() == 8 && columns.map(::header) == listOf(
-            "التاريخ", "الاسم", "رقم الحوالة", "الفئة الرئيسية", "فئة فرعية", "الحساب", "المبلغ", "ملاحظات"
+        columns.size() == 8 && isNotesHeader(columns[7]) &&
+            columns.take(7).map(::header) == listOf(
+            "التاريخ", "الاسم", "رقم الحوالة", "الفئة الرئيسية", "فئة فرعية", "الحساب", "المبلغ"
         ).map(::header)
     } catch (_: Exception) {
         false
