@@ -385,4 +385,8 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:fitsSystemWindows">true</item>
     </style>
+    <style name="BackupFullscreenDialog" parent="FullscreenDialog">
+        <item name="android:windowBackground">?attr/colorSurface</item>
+        <item name="android:windowIsTranslucent">false</item>
+    </style>
 </resources>

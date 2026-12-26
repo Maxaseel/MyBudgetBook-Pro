@@ -1,6 +1,7 @@
 package com.maxaseel.mybudgetpro.dialog
 
 import android.net.Uri
+import android.text.TextUtils
 import android.text.format.Formatter
 import android.view.View
 import android.widget.TextView
@@ -76,7 +77,12 @@ internal class BackupFolderBrowser(
                 files.forEach { file ->
                     val row = android.view.LayoutInflater.from(context)
                         .inflate(android.R.layout.simple_list_item_2, binding.backupFiles, false)
-                    row.findViewById<TextView>(android.R.id.text1).text = file.name
+                    row.findViewById<TextView>(android.R.id.text1).apply {
+                        text = file.name
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.MIDDLE
+                        textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                    }
                     val size = Formatter.formatFileSize(context, file.size)
                     row.findViewById<TextView>(android.R.id.text2).text =
                         if (file.modified > 0L) "${dateFormat.format(Date(file.modified))} ($size)" else size

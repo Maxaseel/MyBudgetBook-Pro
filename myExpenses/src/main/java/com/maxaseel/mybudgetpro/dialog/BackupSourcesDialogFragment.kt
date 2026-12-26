@@ -18,6 +18,7 @@ import com.maxaseel.mybudgetpro.util.ImportFileResultHandler
 class BackupSourcesDialogFragment() : ImportSourceDialogFragment() {
     private lateinit var encrypt: CheckBox
     override val fullScreenIfNotLarge = true
+    override val fullScreenTheme = R.style.BackupFullscreenDialog
     private var browser: BackupFolderBrowser? = null
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
         it?.let { uri -> browser?.selected(uri) }

@@ -39,6 +39,7 @@ abstract class BaseDialogFragment : DialogFragment() {
     lateinit var dataStore: DataStore<Preferences>
 
     open val fullScreenIfNotLarge = false
+    protected open val fullScreenTheme = R.style.FullscreenDialog
 
     protected open fun configureArguments(requestKey: String) = Bundle(1).apply {
         putString(KEY_REQUEST_KEY, requestKey)
@@ -90,7 +91,7 @@ abstract class BaseDialogFragment : DialogFragment() {
     @SuppressLint("UseGetLayoutInflater")
     open fun initBuilder(): AlertDialog.Builder = (
         if (fullScreen) {
-            AlertDialog.Builder(requireContext(), R.style.FullscreenDialog)
+            AlertDialog.Builder(requireContext(), fullScreenTheme)
         } else {
             MaterialAlertDialogBuilder(requireContext())
         }
