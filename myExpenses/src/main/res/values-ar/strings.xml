@@ -23,7 +23,7 @@
     <string name="account_type_ccard">بطاقة ائتمانية</string>
     <string name="account_type_liability">التزامات أخرى</string>
     <string name="already_defined">%1$s معرّف مسبقاً</string>
-    <string name="amount">القيمة</string>
+    <string name="amount">المبلغ</string>
     <string name="app_name">ميزانيتي برو</string>
     <string name="backup_success">تم حفظ قاعدة البيانات والتفضيلات في الذاكرة بنجاح (%1$s).</string>
     <string name="category">التصنيف</string>
