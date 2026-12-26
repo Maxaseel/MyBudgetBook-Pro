@@ -1,6 +1,7 @@
 package com.maxaseel.mybudgetpro.viewmodel
 
 import java.time.LocalDate
+import java.time.YearMonth
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import com.maxaseel.mybudgetpro.db2.DEFAULT_CATEGORY_PATH_SEPARATOR
 import java.time.DayOfWeek
@@ -69,6 +70,36 @@ data class CalendarGroup(
     val expenses: Long,
     val transfers: Long
 )
+
+data class OverviewMonth(
+    val month: YearMonth,
+    val income: Long,
+    val expenses: Long,
+    val balance: Long
+) {
+    val cashFlow: Long get() = income + expenses
+}
+
+/** Cash flow may be filtered, while the running balance uses the complete account history. */
+fun overviewMonths(
+    month: LocalDate,
+    openingBalance: Long,
+    balanceGroups: List<CalendarGroup>,
+    displayedGroups: List<CalendarGroup> = balanceGroups
+): List<OverviewMonth> {
+    val first = YearMonth.from(month).minusMonths(3)
+    val balancesByMonth = balanceGroups.groupBy { YearMonth.from(it.date) }
+    val displayedByMonth = displayedGroups.groupBy { YearMonth.from(it.date) }
+    var balance = openingBalance + balanceGroups.asSequence()
+        .filter { YearMonth.from(it.date) < first }
+        .sumOf { it.income + it.expenses + it.transfers }
+    return List(12) { offset ->
+        val current = first.plusMonths(offset.toLong())
+        balance += balancesByMonth[current].orEmpty().sumOf { it.income + it.expenses + it.transfers }
+        val displayed = displayedByMonth[current].orEmpty()
+        OverviewMonth(current, displayed.sumOf { it.income }, displayed.sumOf { it.expenses }, balance)
+    }
+}
 
 data class CalendarDay(
     val date: LocalDate,

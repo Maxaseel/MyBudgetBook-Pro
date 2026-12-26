@@ -13,6 +13,8 @@ import com.maxaseel.mybudgetpro.model.CrStatus
 import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_CASH
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import com.maxaseel.mybudgetpro.provider.filter.AmountCriterion
+import com.maxaseel.mybudgetpro.provider.filter.Operation
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -102,6 +104,14 @@ class DashboardDataTest : BaseTestWithRepository() {
         assertThat(selectedCalendar.single { it.date == month }).isEqualTo(
             CalendarGroup(month, income = 2500, expenses = -1000, transfers = -100)
         )
+        val onlyExpense = AmountCriterion(Operation.EQ, listOf(-300L), currencyContext.homeCurrencyString, false)
+        val filteredCalendar = model.dashboardCalendarGroups(null, selected, onlyExpense).first().getOrThrow()
+        assertThat(filteredCalendar.single { it.date == month }).isEqualTo(
+            CalendarGroup(month, income = 0, expenses = -300, transfers = 0)
+        )
+        val overview = overviewMonths(month, 0, selectedCalendar, filteredCalendar)[3]
+        assertThat(overview.expenses).isEqualTo(-300)
+        assertThat(overview.balance).isEqualTo(1400)
 
         val cashCalendar = model.dashboardCalendarGroups(cash).first().getOrThrow()
         assertThat(cashCalendar.single { it.date == month }).isEqualTo(

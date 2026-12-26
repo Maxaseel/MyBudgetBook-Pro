@@ -600,7 +600,7 @@ fun BudgetDashboard(
                         LocalDashboardTransactionStyle provides true,
                         LocalDashboardDefaultDailyGrouping provides !groupingChosen
                     ) { transactionContent() }
-                } else if (pageTab == DashboardTab.Calendar) {
+                } else if (pageTab == DashboardTab.Calendar || pageTab == DashboardTab.Overview) {
                     var calendarRetry by remember(selectedAccountIds) { mutableStateOf(0) }
                     val calendarFlow = remember(viewModel, account?.id, multipleAccountIds, calendarRetry) {
                         viewModel.dashboardCalendarGroups(account?.id, multipleAccountIds)
@@ -608,25 +608,46 @@ fun BudgetDashboard(
                     val calendarResult = key(calendarFlow) {
                         calendarFlow.collectAsStateWithLifecycle(initialValue = null).value
                     }
+                    val savedFilter = viewModel.filterPersistence.getValue(account?.id ?: 0L)
+                        .whereFilter.collectAsStateWithLifecycle().value
+                    val filteredFlow = remember(viewModel, account?.id, multipleAccountIds, savedFilter, calendarFlow, pageTab) {
+                        if (pageTab == DashboardTab.Overview && savedFilter != null) {
+                            viewModel.dashboardCalendarGroups(account?.id, multipleAccountIds, savedFilter)
+                        } else calendarFlow
+                    }
+                    val filteredResult = if (filteredFlow === calendarFlow) calendarResult else key(filteredFlow) {
+                        filteredFlow.collectAsStateWithLifecycle(initialValue = null).value
+                    }
                     val openingBalance = account?.openingBalance ?: includedAccounts
                         .filter { multipleAccountIds != null || it.parentId == null }
                         .sumOf { it.equivalentOpeningBalance }
-                    if (calendarResult == null) {
+                    if (calendarResult == null || filteredResult == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator()
                         }
-                    } else if (calendarResult.isFailure) {
+                    } else if (calendarResult.isFailure || filteredResult.isFailure) {
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.dashboard_calendar_error))
+                            Text(stringResource(if (pageTab == DashboardTab.Overview)
+                                R.string.dashboard_overview_error else R.string.dashboard_calendar_error))
                             TextButton(onClick = { calendarRetry++ }) {
                                 Text(stringResource(R.string.dashboard_calendar_retry))
                             }
                         }
-                    } else {
+                    } else if (pageTab == DashboardTab.Calendar) {
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             DashboardCalendar(month, calendarResult.getOrThrow(), openingBalance, locale, ::formatCalendar)
                         }
+                    } else {
+                        DashboardOverview(
+                            month, calendarResult.getOrThrow(), filteredResult.getOrThrow(),
+                            openingBalance, locale, amountsVisible, ::formatCalendar,
+                            onMonth = { selectedMonth ->
+                                monthKey = selectedMonth.toString()
+                                scope.launch { pagerState.animateScrollToPage(DashboardTab.Transactions.ordinal) }
+                            },
+                            onHistory = { command(MenuItem.History) }
+                        )
                     }
                 } else {
                     Column(
@@ -670,14 +691,6 @@ fun BudgetDashboard(
                         }
                         Button(onClick = { showCardPicker = true }) {
                             Text(stringResource(R.string.dashboard_configure))
-                        }
-                    }
-
-                    DashboardTab.Overview -> DashboardPanel(R.string.dashboard_overview) {
-                        IncomeSummary(totals, ::format)
-                        DailyChart(month, month.lengthOfMonth(), inMonth)
-                        TextButton(onClick = { command(MenuItem.History) }) {
-                            Text(stringResource(R.string.menu_history))
                         }
                     }
 

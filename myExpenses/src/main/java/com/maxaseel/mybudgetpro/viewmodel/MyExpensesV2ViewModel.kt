@@ -674,16 +674,26 @@ open class MyExpensesV2ViewModel(
     val dashboardCurrency: CurrencyUnit
         get() = currencyContext.homeCurrencyUnit
 
-    fun dashboardCalendarGroups(accountId: Long?, accountIds: List<Long>? = null): Flow<Result<List<CalendarGroup>>> {
+    fun dashboardCalendarGroups(
+        accountId: Long?,
+        accountIds: List<Long>? = null,
+        filter: com.maxaseel.mybudgetpro.provider.filter.Criterion? = null
+    ): Flow<Result<List<CalendarGroup>>> {
         val account = PageAccount(
             id = accountId ?: HOME_AGGREGATE_ID,
             label = "",
             currencyUnit = dashboardCurrency,
             grouping = Grouping.DAY
         )
-        val query = account.groupingQuery(accountIds?.let {
+        val selected = accountIds?.let {
             com.maxaseel.mybudgetpro.provider.filter.AccountCriterion("", it)
-        })
+        }
+        val combined = when {
+            selected == null -> filter
+            filter == null -> selected
+            else -> com.maxaseel.mybudgetpro.provider.filter.AndCriterion(setOf(filter, selected))
+        }
+        val query = account.groupingQuery(combined)
         if (accountIds != null) {
             query.first.appendQueryParameter(TransactionProvider.QUERY_PARAMETER_INCLUDE_ALL, "true")
                 .appendQueryParameter(QUERY_PARAMETER_INCLUDE_SUBACCOUNTS, "true")

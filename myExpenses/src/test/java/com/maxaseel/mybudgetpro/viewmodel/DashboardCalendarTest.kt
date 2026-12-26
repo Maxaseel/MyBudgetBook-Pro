@@ -5,9 +5,42 @@ import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import java.time.LocalDate
+import java.time.YearMonth
 import org.junit.Test
 
 class DashboardCalendarTest {
+    @Test
+    fun overviewCarriesPreviousHistoryAndTransfersIntoFutureMonths() {
+        val december = LocalDate.of(2026, 12, 1)
+        val groups = listOf(
+            CalendarGroup(LocalDate.of(2026, 8, 31), 500, -100, 25),
+            CalendarGroup(LocalDate.of(2026, 11, 29), 200, -50, -25),
+            CalendarGroup(december, 300, -450, 75),
+            CalendarGroup(december.plusDays(2), 50, -25, 0),
+            CalendarGroup(LocalDate.of(2027, 2, 1), 0, 0, -100)
+        )
+        val rows = overviewMonths(december, 1000, groups)
+        assertThat(rows).hasSize(12)
+        assertThat(rows.first()).isEqualTo(OverviewMonth(YearMonth.of(2026, 9), 0, 0, 1425))
+        assertThat(rows[2]).isEqualTo(OverviewMonth(YearMonth.of(2026, 11), 200, -50, 1550))
+        assertThat(rows[3]).isEqualTo(OverviewMonth(YearMonth.of(2026, 12), 350, -475, 1500))
+        assertThat(rows[3].cashFlow).isEqualTo(-125)
+        assertThat(rows[4]).isEqualTo(OverviewMonth(YearMonth.of(2027, 1), 0, 0, 1500))
+        assertThat(rows[5].balance).isEqualTo(1400)
+        assertThat(rows.last().month).isEqualTo(YearMonth.of(2027, 8))
+        assertThat(rows.last().balance).isEqualTo(1400)
+    }
+
+    @Test
+    fun overviewShowsFilteredCashFlowWithoutChangingActualBalance() {
+        val month = LocalDate.of(2026, 12, 1)
+        val all = listOf(CalendarGroup(month, 500, -300, -50))
+        val filtered = listOf(CalendarGroup(month, 0, -300, 0))
+        val december = overviewMonths(month, 1000, all, filtered)[3]
+        assertThat(december).isEqualTo(OverviewMonth(YearMonth.of(2026, 12), 0, -300, 1150))
+        assertThat(december.cashFlow).isEqualTo(-300)
+    }
+
     @Test
     fun calendarCarriesBalancesAcrossMonthBoundariesAndTransfers() {
         val month = LocalDate.of(2026, 12, 1)
