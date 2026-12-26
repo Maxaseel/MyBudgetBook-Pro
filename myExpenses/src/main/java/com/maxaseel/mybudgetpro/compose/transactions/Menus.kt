@@ -70,7 +70,7 @@ fun AccountFilterMenu(
 }
 
 @Composable
-private fun viewOptions(currentAccount: BaseAccount, onEvent: AppEventHandler) =
+private fun viewOptions(currentAccount: BaseAccount, onEvent: AppEventHandler, groupingOverride: Grouping? = null) =
     listOfNotNull(
         SubMenuEntry(
             label = R.string.display_options_sort_list_by,
@@ -99,7 +99,7 @@ private fun viewOptions(currentAccount: BaseAccount, onEvent: AppEventHandler) =
                 subMenu = Grouping.entries.map { grouping ->
                     CheckableMenuEntry(
                         label = UiText.StringResource(grouping.label),
-                        isChecked = grouping == currentAccount.grouping,
+                        isChecked = grouping == (groupingOverride ?: currentAccount.grouping),
                         isRadio = true
                     ) { onEvent(AppEvent.SetTransactionGrouping(grouping)) }
                 },
@@ -127,7 +127,8 @@ fun ActionMenu(
     currentAccount: BaseAccount,
     items: List<MenuItem>,
     onEvent: AppEventHandler,
-    isChecked: @Composable (MenuItem) -> Boolean
+    isChecked: @Composable (MenuItem) -> Boolean,
+    groupingOverride: Grouping? = null
 ) {
     if (items.isNotEmpty()) {
         OverFlowMenu(
@@ -138,7 +139,7 @@ fun ActionMenu(
                         it == MenuItem.Tune -> SubMenuEntry(
                             label = UiText.StringValue(it.getLabel(LocalContext.current)),
                             icon = { it.painter },
-                            subMenu = viewOptions(currentAccount, onEvent),
+                            subMenu = viewOptions(currentAccount, onEvent, groupingOverride),
                             command = it.testTag
                         )
 

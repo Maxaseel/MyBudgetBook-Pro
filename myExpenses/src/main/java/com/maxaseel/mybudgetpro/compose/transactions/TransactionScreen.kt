@@ -121,6 +121,8 @@ import com.maxaseel.mybudgetpro.compose.optional
 import com.maxaseel.mybudgetpro.compose.transactions.Action.Companion.PORTFOLIO_ACTIONS
 import com.maxaseel.mybudgetpro.dialog.MenuItem
 import com.maxaseel.mybudgetpro.model.AccountGroupingKey
+import com.maxaseel.mybudgetpro.provider.KEY_DATE
+import com.maxaseel.mybudgetpro.model.Grouping
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.BalanceType
 import com.maxaseel.mybudgetpro.model.CommodityType
@@ -611,9 +613,18 @@ private fun TransactionListPage(
     pageContent: @Composable (PageAccount, Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    val pageAccount = remember(account) { account.toPageAccount(context = context) }
+    val dashboardStyle = LocalDashboardTransactionStyle.current
+    val defaultDaily = LocalDashboardDefaultDailyGrouping.current
+    val pageAccount = remember(account, dashboardStyle, defaultDaily) {
+        dashboardListAccount(account.toPageAccount(context = context), dashboardStyle, defaultDaily)
+    }
     pageContent(pageAccount, isCurrent)
 }
+
+internal fun dashboardListAccount(account: PageAccount, dashboardStyle: Boolean, defaultDaily: Boolean = true): PageAccount =
+    if (dashboardStyle && defaultDaily && !account.isPortfolio && account.grouping == Grouping.NONE && account.sortBy == KEY_DATE) {
+        account.copy(grouping = Grouping.DAY)
+    } else account
 
 @Composable
 private fun BalanceHeader(

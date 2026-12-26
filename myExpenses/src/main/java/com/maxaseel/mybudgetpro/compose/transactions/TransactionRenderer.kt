@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +66,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
@@ -108,6 +111,9 @@ import com.maxaseel.mybudgetpro.viewmodel.data.TradeType
 import com.maxaseel.mybudgetpro.viewmodel.data.Transaction2
 import com.maxaseel.mybudgetpro.viewmodel.data.getIndicatorCharForLabel
 import com.maxaseel.mybudgetpro.viewmodel.data.getIndicatorPrefixForLabel
+
+val LocalDashboardTransactionStyle = staticCompositionLocalOf { false }
+val LocalDashboardDefaultDailyGrouping = staticCompositionLocalOf { true }
 
 val inlineIconSize = 13.sp
 const val ANNOTATION_TAG = "TAG_BG"
@@ -716,6 +722,58 @@ class NewTransactionRenderer(
     }
 
     override fun Modifier.height() = this.heightIn(min = 48.dp)
+}
+
+class DashboardTransactionRenderer(
+    withCategoryIcon: Boolean,
+    colorSource: ColorSource,
+    onToggleCrStatus: ((Long) -> Unit)?,
+    tagStyle: TagStyle,
+    private val dateFormatter: DateTimeFormatter,
+    private val fallbackAccountLabel: String?
+) : ItemRenderer(withCategoryIcon, colorSource, onToggleCrStatus, true, tagStyle, IIconInfo::resolveIcon) {
+    @Composable
+    override fun RowScope.RenderInner(transaction: Transaction2, resolvedExtraInfo: ResolvedExtraInfo?) {
+        val context = LocalContext.current
+        val primary = transaction.buildPrimaryInfo(context, resolvedExtraInfo, false).toString()
+        val title = transaction.party?.displayName?.takeIf { it.isNotBlank() }
+            ?: primary.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.unmapped)
+        transaction.CategoryIcon(resolvedExtraInfo)
+        transaction.StatusToggle()
+        Column(Modifier.weight(1f).padding(horizontal = 5.dp, vertical = 5.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val details = listOfNotNull(
+                primary.takeIf { it.isNotBlank() && it != title },
+                (transaction.accountLabel ?: fallbackAccountLabel)?.takeIf { it.isNotBlank() },
+                transaction.referenceNumber?.takeIf { it.isNotBlank() }
+            ).joinToString(", ")
+            if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            transaction.comment?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (transaction.tagList.isNotEmpty() || transaction.attachmentCount > 0) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.Center) {
+                    transaction.tagList.forEach { (_, label, color) ->
+                        InlineChip(text = label, color = color?.let { Color(it) }, tagStyle = tagStyle)
+                    }
+                    if (transaction.attachmentCount > 0) {
+                        Icon(Icons.Default.AttachFile, stringResource(R.string.content_description_attachment),
+                            modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(dateFormatter.format(transaction.date), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            transaction.ColoredAmountText(style = MaterialTheme.typography.titleSmall, resolvedExtraInfo = resolvedExtraInfo)
+        }
+    }
+
+    override fun Modifier.height() = this.heightIn(min = 64.dp)
 }
 
 enum class RenderType {

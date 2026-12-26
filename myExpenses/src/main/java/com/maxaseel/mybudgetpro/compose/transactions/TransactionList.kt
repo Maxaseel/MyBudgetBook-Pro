@@ -5,12 +5,16 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
@@ -19,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.ContentCopy
@@ -44,6 +49,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +74,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
 import java.time.temporal.ChronoUnit
 import java.util.Collections
 import kotlin.math.absoluteValue
@@ -75,6 +84,7 @@ import myiconpack.IcActionTemplateAdd
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.BaseActivity
 import com.maxaseel.mybudgetpro.compose.DonutInABox
+import com.maxaseel.mybudgetpro.compose.ColoredAmountText
 import com.maxaseel.mybudgetpro.compose.ExpansionHandle
 import com.maxaseel.mybudgetpro.compose.HierarchicalMenu
 import com.maxaseel.mybudgetpro.compose.LocalColors
@@ -256,6 +266,7 @@ fun TransactionList(
     onClearHighlight: (() -> Unit)? = null
 ) {
     val listState = rememberLazyListState()
+    val dashboardListStyle = LocalDashboardTransactionStyle.current
     val collapsedIds = if (expansionHandler != null) {
         expansionHandler.state.collectAsState(initial = null).value
     } else {
@@ -535,7 +546,8 @@ fun TransactionList(
                                             } else {
                                                 null
                                             },
-                                            onHeaderEvent = onHeaderEvent
+                                            onHeaderEvent = onHeaderEvent,
+                                            calendarDate = item.date
                                         ) {
                                             headersWithSumDetails[headerId] = it
                                         }
@@ -628,6 +640,11 @@ fun TransactionList(
                                 renderer.Render(
                                     transaction = transaction,
                                     modifier = Modifier
+                                        .conditional(dashboardListStyle) {
+                                            padding(horizontal = 12.dp)
+                                                .clip(if (isLastInGroup) RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp) else RoundedCornerShape(0.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        }
                                         .conditional(transaction.date >= futureCriterionDate) {
                                             background(futureBackgroundColor)
                                         }
@@ -656,7 +673,10 @@ fun TransactionList(
                                     resolvedExtraInfo = resolvedExtraInfoState.value
                                 )
 
-                                if (isLastInGroup) {
+                                if (dashboardListStyle) {
+                                    if (isLastInGroup) Spacer(Modifier.height(8.dp))
+                                    else HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                                } else if (isLastInGroup) {
                                     HorizontalDivider(
                                         thickness = 2.dp,
                                         color = MaterialTheme.colorScheme.primary
@@ -769,6 +789,33 @@ fun HeaderData(
 }
 
 @Composable
+private fun DashboardDayHeader(date: ZonedDateTime, headerRow: HeaderRow, reservedEnd: Boolean,
+    showSumDetails: Boolean, onToggleDetails: () -> Unit) {
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    val digits = DecimalStyle.of(locale)
+    val day = date.format(DateTimeFormatter.ofPattern("d", locale).withDecimalStyle(digits))
+    val weekday = date.format(DateTimeFormatter.ofPattern("EEEE", locale))
+    val month = date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale).withDecimalStyle(digits))
+    Column {
+        Row(Modifier.fillMaxWidth().padding(10.dp).padding(end = if (reservedEnd) 32.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(7.dp), color = Color.Transparent,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.widthIn(min = 42.dp)) {
+                Text(day, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(weekday, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(month, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            ColoredAmountText(money = headerRow.delta, style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.clickable { onToggleDetails() })
+        }
+        if (showSumDetails) SumDetails(headerRow.incomeSum, headerRow.expenseSum, headerRow.transferSum, true)
+    }
+}
+
+@Composable
 fun HeaderRenderer(
     account: PageAccount,
     headerId: Int,
@@ -782,12 +829,15 @@ fun HeaderRenderer(
     showOnlyDelta: Boolean,
     onHeaderSize: ((Int) -> Unit)? = null,
     onHeaderEvent: HeaderEventHandler? = null,
+    calendarDate: ZonedDateTime? = null,
     updateShowSumDetails: (Boolean) -> Unit = {}
 ) {
     val showMenu = remember { mutableStateOf(false) }
+    val dashboardStyle = LocalDashboardTransactionStyle.current
 
     Surface(
         modifier = Modifier
+            .conditional(dashboardStyle) { padding(start = 12.dp, end = 12.dp, top = 8.dp) }
             .headerSemantics(headerId)
             .optional(onHeaderSize) { onHeaderSize ->
                 onGloballyPositioned { layoutCoordinates ->
@@ -797,7 +847,8 @@ fun HeaderRenderer(
             .conditional(onHeaderEvent != null && account.grouping != Grouping.NONE) {
                 clickable { showMenu.value = true }
             },
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = if (dashboardStyle) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
+        shape = if (dashboardStyle) RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp) else RoundedCornerShape(0.dp),
         tonalElevation = 2.dp, // Adds a subtle primary-themed tint
         shadowElevation = if (isExpanded) 0.dp else 1.dp
     ) {
@@ -819,7 +870,11 @@ fun HeaderRenderer(
                         toggle = toggle
                     )
                 }
-                if (budget?.second != null && budget.second != 0L) {
+                if (dashboardStyle && account.grouping == Grouping.DAY && calendarDate != null && budget == null) {
+                    DashboardDayHeader(calendarDate, headerRow, toggle != null, showSumDetails) {
+                        updateShowSumDetails(!showSumDetails)
+                    }
+                } else if (budget?.second != null && budget.second != 0L) {
                     val progress = (-headerRow.expenseSum.amountMinor * 100F / budget.second)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         DonutInABox(

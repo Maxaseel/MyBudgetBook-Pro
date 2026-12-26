@@ -68,6 +68,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -99,12 +101,15 @@ import com.maxaseel.mybudgetpro.activity.ManageMethods
 import com.maxaseel.mybudgetpro.compose.LocalColors
 import com.maxaseel.mybudgetpro.compose.transactions.Action
 import com.maxaseel.mybudgetpro.compose.transactions.ActionMenu
+import com.maxaseel.mybudgetpro.compose.transactions.LocalDashboardTransactionStyle
+import com.maxaseel.mybudgetpro.compose.transactions.LocalDashboardDefaultDailyGrouping
 import com.maxaseel.mybudgetpro.dialog.MenuItem
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.util.convAmount
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
-import com.maxaseel.mybudgetpro.preference.PreferenceState
+import com.maxaseel.mybudgetpro.provider.KEY_DATE
 import com.maxaseel.mybudgetpro.model.Grouping
+import com.maxaseel.mybudgetpro.preference.PreferenceState
 import com.maxaseel.mybudgetpro.viewmodel.BudgetListViewModel
 import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
 import com.maxaseel.mybudgetpro.viewmodel.DashboardTotals
@@ -168,6 +173,9 @@ fun BudgetDashboard(
     val account = accounts.firstOrNull { it.id == accountId }
     val pageAccounts by viewModel.accountList.collectAsStateWithLifecycle()
     val currentPageAccount = pageAccounts.firstOrNull { it.id == selectedAccountId } ?: pageAccounts.firstOrNull()
+    var groupingChosen by rememberSaveable(selectedAccountId) {
+        mutableStateOf(DashboardGroupingChoice.wasChosen(context, selectedAccountId))
+    }
     val transactionMenu = viewModel.transactionMenuAccessor.statefulFlow.collectAsState(PreferenceState.Loading).value
     val isWebUiActive by viewModel.isWebUiActive.collectAsState(initial = false)
     val visibleAccounts = accounts.filter { it.isVisible && !it.isPortfolioAsset }
@@ -185,18 +193,11 @@ fun BudgetDashboard(
             viewModel.clearSelection()
         }
     }
-    val targetAccountId = account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L
-    LaunchedEffect(tab, selectedAccountId, currentPageAccount?.grouping, targetAccountId) {
-        if (tab == DashboardTab.Transactions && selectedAccountId == targetAccountId &&
-            currentPageAccount?.id == targetAccountId
-        ) {
-            val prefs = context.getSharedPreferences("dashboard_grouping_defaults", android.content.Context.MODE_PRIVATE)
-            val key = "day_grouping_$targetAccountId"
-            if (!prefs.getBoolean(key, false)) {
-                if (currentPageAccount.grouping == Grouping.NONE) viewModel.persistGroupingV2(Grouping.DAY)
-                prefs.edit().putBoolean(key, true).apply()
-            }
-        }
+    LaunchedEffect(tab, month) {
+        viewModel.setDashboardMonth(if (tab == DashboardTab.Transactions) month else null)
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.setDashboardMonth(null) }
     }
     val enabledCardNames by viewModel.dashboardCards.collectAsStateWithLifecycle(
         initialValue = DashboardCard.entries.map { it.name }.toSet()
@@ -339,7 +340,16 @@ fun BudgetDashboard(
                                 ActionMenu(
                                     currentAccount = currentPageAccount,
                                     items = transactionMenu.value.filter { onPrepareMenuItem(it.id) },
-                                    onEvent = onAppEvent,
+                                    onEvent = object : AppEventHandler {
+                                        override fun invoke(event: AppEvent) {
+                                            if (event is AppEvent.SetTransactionGrouping) {
+                                                groupingChosen = true
+                                            }
+                                            onAppEvent(event)
+                                        }
+                                    },
+                                    groupingOverride = if (!groupingChosen && currentPageAccount.grouping == Grouping.NONE &&
+                                        currentPageAccount.sortBy == KEY_DATE) Grouping.DAY else null,
                                     isChecked = { item ->
                                         when (item) {
                                             MenuItem.Search -> viewModel.filterPersistence.getValue(selectedAccountId)
@@ -454,7 +464,10 @@ fun BudgetDashboard(
             HorizontalPager(state = pagerState, modifier = Modifier.padding(padding).fillMaxSize()) { page ->
                 val pageTab = DashboardTab.entries[page]
                 if (pageTab == DashboardTab.Transactions) {
-                    transactionContent()
+                    CompositionLocalProvider(
+                        LocalDashboardTransactionStyle provides true,
+                        LocalDashboardDefaultDailyGrouping provides !groupingChosen
+                    ) { transactionContent() }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),

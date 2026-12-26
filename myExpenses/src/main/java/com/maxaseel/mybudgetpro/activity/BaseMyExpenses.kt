@@ -49,6 +49,8 @@ import com.maxaseel.mybudgetpro.compose.filter.FilterDialog
 import com.maxaseel.mybudgetpro.compose.filter.FilterHandler
 import com.maxaseel.mybudgetpro.compose.filter.TYPE_COMPLEX
 import com.maxaseel.mybudgetpro.compose.transactions.CompactTransactionRenderer
+import com.maxaseel.mybudgetpro.compose.transactions.DashboardTransactionRenderer
+import com.maxaseel.mybudgetpro.compose.transactions.LocalDashboardTransactionStyle
 import com.maxaseel.mybudgetpro.compose.transactions.DateTimeFormatInfo
 import com.maxaseel.mybudgetpro.compose.transactions.FutureCriterion
 import com.maxaseel.mybudgetpro.compose.transactions.HeaderEvent
@@ -1769,10 +1771,23 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                         viewModel.withCategoryIcon.collectAsState(initial = true)
                     val renderType = viewModel.renderer.collectAsState(initial = RenderType.New)
                     val tagStyle = viewModel.tagStyle.collectAsState(initial = TagStyle.OUTLINE)
-                    val renderer = remember(account.grouping) {
+                    val dashboardTransactionStyle = LocalDashboardTransactionStyle.current
+                    val renderer = remember(account.queryKey, account.label, dashboardTransactionStyle) {
                         derivedStateOf {
                             Timber.d("init renderer ${renderType.value}")
-                            rendererFactory(
+                            if (dashboardTransactionStyle && renderType.value == RenderType.New) {
+                                DashboardTransactionRenderer(
+                                    withCategoryIcon = withCategoryIcon.value,
+                                    colorSource = colorSource.value,
+                                    onToggleCrStatus = onToggleCrStatus.value,
+                                    tagStyle = tagStyle.value,
+                                    dateFormatter = java.time.format.DateTimeFormatter
+                                        .ofLocalizedDate(java.time.format.FormatStyle.SHORT)
+                                        .withLocale(resources.configuration.locales[0])
+                                        .withDecimalStyle(java.time.format.DecimalStyle.of(resources.configuration.locales[0])),
+                                    fallbackAccountLabel = account.label.takeIf { !account.isAggregate }
+                                )
+                            } else rendererFactory(
                                 renderType.value,
                                 account,
                                 withCategoryIcon.value,

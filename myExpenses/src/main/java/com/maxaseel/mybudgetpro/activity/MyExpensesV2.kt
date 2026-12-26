@@ -50,6 +50,7 @@ import com.maxaseel.mybudgetpro.compose.filter.FilterCard
 import com.maxaseel.mybudgetpro.compose.filter.FilterDialog
 import com.maxaseel.mybudgetpro.compose.filter.FilterHandler
 import com.maxaseel.mybudgetpro.compose.filter.TYPE_COMPLEX
+import com.maxaseel.mybudgetpro.compose.main.DashboardGroupingChoice
 import com.maxaseel.mybudgetpro.compose.main.AppEvent
 import com.maxaseel.mybudgetpro.compose.main.AppEventHandler
 import com.maxaseel.mybudgetpro.compose.main.MainScreenAdaptive
@@ -402,8 +403,10 @@ class MyExpensesV2 :
                                             event.newGrouping
                                         )
 
-                                        is AppEvent.SetTransactionGrouping ->
+                                        is AppEvent.SetTransactionGrouping -> {
+                                            DashboardGroupingChoice.markChosen(this@MyExpensesV2, viewModel.selectedAccountId.value)
                                             viewModel.persistGroupingV2(event.grouping)
+                                        }
 
                                         is AppEvent.SetTransactionSort -> viewModel.persistSortV2(
                                             event.transactionSort

@@ -71,8 +71,8 @@ open class TransactionPagingSource(
         )
         criterion = whereFilter.value
         filterJob = coroutineScope.launch {
-            whereFilter.drop(1).collect {
-                invalidate()
+            whereFilter.collect { updated ->
+                if (updated != criterion) invalidate()
             }
         }
         tagsJob = coroutineScope.launch {

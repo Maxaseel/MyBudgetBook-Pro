@@ -146,6 +146,8 @@ import com.maxaseel.mybudgetpro.provider.appendBooleanQueryParameter
 import com.maxaseel.mybudgetpro.provider.asSequence
 import com.maxaseel.mybudgetpro.provider.filter.CrStatusCriterion
 import com.maxaseel.mybudgetpro.provider.filter.Criterion
+import com.maxaseel.mybudgetpro.provider.filter.AndCriterion
+import com.maxaseel.mybudgetpro.provider.filter.DateCriterion
 import com.maxaseel.mybudgetpro.provider.filter.FilterPersistence
 import com.maxaseel.mybudgetpro.provider.filter.NULL_ITEM_ID
 import com.maxaseel.mybudgetpro.provider.getDouble
@@ -436,7 +438,7 @@ open class MyExpensesViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun buildHeaderData(account: PageAccount, v2: Boolean = false) =
-        filterPersistence.getValue(account.id).whereFilter.flatMapLatest { filter ->
+        dashboardEffectiveFilter(account.id).flatMapLatest { filter ->
             val groupingQuery =
                 if (v2) account.groupingQueryV2(filter) else account.groupingQuery(filter)
             contentResolver.observeQuery(
@@ -474,12 +476,28 @@ open class MyExpensesViewModel(
         TransactionPagingSource(
             getApplication(),
             account,
-            filterPersistence.getValue(account.id).whereFilter,
+            dashboardEffectiveFilter(account.id),
             tags,
             currencyContext,
             viewModelScope,
             prefHandler
         )
+
+    private val dashboardPeriod = MutableStateFlow<DateCriterion?>(null)
+
+    fun setDashboardMonth(month: LocalDate?) {
+        dashboardPeriod.value = month?.withDayOfMonth(1)?.let { start ->
+            DateCriterion(start, start.plusMonths(1).minusDays(1))
+        }
+    }
+
+    private val dashboardFilters: Map<Long, StateFlow<Criterion?>> = lazyMap { accountId ->
+        val saved = filterPersistence.getValue(accountId).whereFilter
+        combine(saved, dashboardPeriod) { filter, period -> combineDashboardPeriod(filter, period) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, combineDashboardPeriod(saved.value, dashboardPeriod.value))
+    }
+
+    internal fun dashboardEffectiveFilter(accountId: Long): StateFlow<Criterion?> = dashboardFilters.getValue(accountId)
 
     val filterPersistence: Map<Long, FilterPersistence> = lazyMap {
         FilterPersistence(
@@ -1113,4 +1131,10 @@ open class MyExpensesViewModel(
         fun prefNameForCriteriaLegacy(accountId: Long) = "filter_%s_$accountId"
         fun prefNameForCriteria(accountId: Long) = "filter_$accountId"
     }
+}
+
+internal fun combineDashboardPeriod(filter: Criterion?, period: DateCriterion?): Criterion? = when {
+    period == null -> filter
+    filter == null -> period
+    else -> AndCriterion(setOf(filter, period))
 }
