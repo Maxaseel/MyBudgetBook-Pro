@@ -86,4 +86,8 @@
     <string name="security_use_biometric">استخدام البصمة</string>
     <string name="security_use_password">استخدام كلمة المرور</string>
     <string name="security_biometric_unavailable">أضف بصمة قوية في إعدادات الجهاز أولًا.</string>
+    <string name="selection_new_title">تعيين عنوان جديد</string>
+    <string name="selection_new_comment">تعيين تعليق جديد</string>
+    <string name="selection_one">معاملة</string>
+    <string name="selection_count">%1$d معاملات</string>
 </resources>

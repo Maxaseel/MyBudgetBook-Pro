@@ -103,4 +103,51 @@ class DashboardDataTest : BaseTestWithRepository() {
             CalendarGroup(month, income = 2500, expenses = -1050, transfers = -200)
         )
     }
+    @Test
+    fun statisticsGroupEverySubcategoryInsteadOfEachTransactionTitle() = runTest {
+        val month = LocalDate.of(2026, 12, 1)
+        val account = insertAccount("Statistics")
+        val root = writeCategory("النقل")
+        val first = writeCategory("العمليات", root)
+        val second = writeCategory("المعلومات", root)
+        val otherRoot = writeCategory("Other")
+        val otherChild = writeCategory("العمليات", otherRoot)
+        repository.insertTransaction(account, 1000, categoryId = root, date = month.atStartOfDay())
+        repository.insertTransaction(account, -200, categoryId = first, comment = "First name", date = month.atStartOfDay())
+        repository.insertTransaction(account, -300, categoryId = first, comment = "Second name", date = month.atStartOfDay())
+        repository.insertTransaction(account, -100, categoryId = second, date = month.atStartOfDay())
+        repository.insertTransaction(account, -50, categoryId = otherChild, date = month.atStartOfDay())
+        repository.insertTransaction(account, -999, categoryId = first, date = month.plusMonths(1).atStartOfDay())
+        val model = MyExpensesV2ViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val groups = model.dashboardEntries(account, month, month.plusMonths(1)).first().dashboardCategoryGroups(month)
+        val transport = groups.single { it.label == "النقل" }
+        assertThat(transport.amount).isEqualTo(400)
+        assertThat(transport.children).containsExactly(
+            DashboardCategoryAmount("النقل", 1000),
+            DashboardCategoryAmount("العمليات", -500),
+            DashboardCategoryAmount("المعلومات", -100)
+        )
+        assertThat(groups.single { it.label == "Other" }.children)
+            .containsExactly(DashboardCategoryAmount("العمليات", -50))
+        Unit
+    }
+
+    @Test
+    fun statisticsCountSplitPartsOnceAndIncludeUnassigned() {
+        val month = LocalDate.of(2026, 12, 1)
+        val entries = listOf(
+            DashboardEntry(month, -1000, null, null, false, true),
+            DashboardEntry(month, -400, "Root > Child", "One", true, false),
+            DashboardEntry(month, -600, null, "Two", true, false),
+            DashboardEntry(month.minusDays(1), -500, "Root > Child", null, false, false),
+            DashboardEntry(month.plusMonths(1), -500, "Root > Child", null, false, false)
+        )
+        val groups = entries.dashboardCategoryGroups(month)
+        assertThat(groups.sumOf { it.amount }).isEqualTo(-1000)
+        assertThat(groups.single { it.label == "Root" }.children)
+            .containsExactly(DashboardCategoryAmount("Child", -400))
+        assertThat(groups.single { it.label == null }.amount).isEqualTo(-600)
+    }
+
 }

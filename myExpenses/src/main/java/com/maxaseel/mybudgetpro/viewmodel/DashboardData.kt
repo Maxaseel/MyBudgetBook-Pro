@@ -1,6 +1,7 @@
 package com.maxaseel.mybudgetpro.viewmodel
 
 import java.time.LocalDate
+import com.maxaseel.mybudgetpro.db2.DEFAULT_CATEGORY_PATH_SEPARATOR
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
 
@@ -32,6 +33,28 @@ fun Iterable<DashboardEntry>.dashboardTotals() =
     fold(DashboardTotals()) { totals, entry ->
         if (entry.isPart) totals else totals.plus(entry.amount)
     }
+
+data class DashboardCategoryAmount(val label: String?, val amount: Long)
+
+data class DashboardCategoryGroup(
+    val label: String?,
+    val amount: Long,
+    val children: List<DashboardCategoryAmount>
+)
+
+/** Split parents are excluded because their parts already carry the category amounts. */
+fun Iterable<DashboardEntry>.dashboardCategoryGroups(month: LocalDate): List<DashboardCategoryGroup> =
+    asSequence()
+        .filter { it.date >= month && it.date < month.plusMonths(1) && !it.isSplit }
+        .groupBy { it.category?.substringBefore(DEFAULT_CATEGORY_PATH_SEPARATOR) }
+        .map { (root, entries) ->
+            val children = entries.groupBy { entry ->
+                entry.category?.substringAfter(DEFAULT_CATEGORY_PATH_SEPARATOR, entry.category)
+            }.map { (label, rows) -> DashboardCategoryAmount(label, rows.sumOf { it.amount }) }
+                .sortedByDescending { kotlin.math.abs(it.amount.toDouble()) }
+            DashboardCategoryGroup(root, entries.sumOf { it.amount }, children)
+        }
+        .sortedByDescending { kotlin.math.abs(it.amount.toDouble()) }
 
 data class CalendarGroup(
     val date: LocalDate,

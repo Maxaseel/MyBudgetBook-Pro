@@ -1,6 +1,7 @@
 package com.maxaseel.mybudgetpro.compose.main
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -25,6 +26,10 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Subject
+import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.ManageSearch
@@ -88,6 +93,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -100,6 +106,13 @@ import com.maxaseel.mybudgetpro.activity.BudgetActivity
 import com.maxaseel.mybudgetpro.activity.ManageCategories
 import com.maxaseel.mybudgetpro.activity.ManageMethods
 import com.maxaseel.mybudgetpro.compose.LocalColors
+import com.maxaseel.mybudgetpro.compose.ColoredAmountText
+import com.maxaseel.mybudgetpro.compose.OverFlowMenu
+import com.maxaseel.mybudgetpro.compose.TestTags
+import androidx.compose.ui.platform.testTag
+import com.maxaseel.mybudgetpro.compose.transactions.SelectionAction
+import com.maxaseel.mybudgetpro.compose.transactions.dashboardSelectionMenu
+import com.maxaseel.mybudgetpro.compose.transactions.canEditComment
 import com.maxaseel.mybudgetpro.compose.transactions.Action
 import com.maxaseel.mybudgetpro.compose.transactions.ActionMenu
 import com.maxaseel.mybudgetpro.compose.transactions.LocalDashboardTransactionStyle
@@ -116,6 +129,7 @@ import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
 import com.maxaseel.mybudgetpro.viewmodel.DashboardTotals
 import com.maxaseel.mybudgetpro.viewmodel.MyExpensesV2ViewModel
 import com.maxaseel.mybudgetpro.viewmodel.dashboardTotals
+import com.maxaseel.mybudgetpro.viewmodel.dashboardCategoryGroups
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -195,6 +209,7 @@ fun BudgetDashboard(
         }
     }
     LaunchedEffect(tab, month) {
+        viewModel.clearSelection()
         viewModel.setDashboardMonth(if (tab == DashboardTab.Transactions) month else null)
     }
     DisposableEffect(viewModel) {
@@ -225,13 +240,8 @@ fun BudgetDashboard(
             .take(5)
     }
     val totals = remember(inMonth) { inMonth.dashboardTotals() }
-    val categoryGroups = remember(entries, month) {
-        entries.asSequence().filter { it.date >= month && !it.isSplit }
-            .groupBy { it.category?.substringBefore(" > ") }
-            .toList()
-            .sortedByDescending { (_, rows) -> rows.sumOf { kotlin.math.abs(it.amount.toDouble()) } }
-    }
-    var openCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    val categoryGroups = remember(entries, month) { entries.dashboardCategoryGroups(month) }
+    var collapsedCategories by remember(monthKey, accountId) { mutableStateOf(emptySet<String>()) }
 
     val currentBalance = account?.effectiveBalance ?: visibleAccounts
         .filterNot { it.excludeFromTotals }
@@ -331,7 +341,64 @@ fun BudgetDashboard(
         Scaffold(
             topBar = {
                 Column {
-                    TopAppBar(
+                    val selection = viewModel.selectionState.value
+                    if (tab == DashboardTab.Transactions && currentPageAccount != null && selection.isNotEmpty()) {
+                        BackHandler { viewModel.clearSelection() }
+                        TopAppBar(
+                            navigationIcon = {
+                                IconButton(onClick = { viewModel.clearSelection() }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.menu_close))
+                                }
+                            },
+                            title = {
+                                Column(Modifier.testTag(TestTags.CAB)) {
+                                    Text(
+                                        if (selection.size == 1) selection.single().title
+                                            ?: stringResource(R.string.selection_one)
+                                        else stringResource(R.string.selection_count, selection.size),
+                                        maxLines = 1
+                                    )
+                                    ColoredAmountText(
+                                        amount = viewModel.selectedTransactionSum,
+                                        currency = currentPageAccount.currencyUnit,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        colorFix = false
+                                    )
+                                }
+                            },
+                            actions = {
+                                fun action(value: SelectionAction) {
+                                    onAppEvent(AppEvent.ContextMenuItemClicked(value))
+                                }
+                                if (selection.size == 1) {
+                                    IconButton(onClick = { action(SelectionAction.Clone) }) {
+                                        Icon(Icons.Default.ContentCopy, stringResource(R.string.menu_clone_transaction))
+                                    }
+                                    IconButton(onClick = { action(SelectionAction.CreateTemplate) }) {
+                                        Icon(Icons.Default.ContentPaste, stringResource(R.string.menu_create_template_from_transaction))
+                                    }
+                                } else {
+                                    if (selection.none { it.isTransfer || it.isPortfolio }) {
+                                        IconButton(onClick = { action(SelectionAction.RemapPayee) }) {
+                                            Icon(Icons.Default.Subject, stringResource(R.string.selection_new_title))
+                                        }
+                                    }
+                                    if (selection.canEditComment()) {
+                                        IconButton(onClick = { action(SelectionAction.EditComment) }) {
+                                            Icon(Icons.Default.Comment, stringResource(R.string.selection_new_comment))
+                                        }
+                                    }
+                                }
+                                OverFlowMenu(
+                                    menu = dashboardSelectionMenu(
+                                        selection, currentPageAccount, accounts.size,
+                                        viewModel::canLinkSelection, ::action
+                                    )
+                                )
+                            }
+                        )
+                    } else TopAppBar(
                         title = { Text(stringResource(tab.label)) },
                         navigationIcon = {
                             IconButton(onClick = { scope.launch { drawer.open() } }) {
@@ -560,30 +627,39 @@ fun BudgetDashboard(
                     }
 
                     DashboardTab.Statistics -> {
-                        DashboardPanel(R.string.dashboard_statistics) { IncomeSummary(totals, ::format) }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(horizontal = 12.dp)) {
+                                StatisticsLine(stringResource(R.string.income), totals.income, ::format, heading = true)
+                                HorizontalDivider()
+                                StatisticsLine(stringResource(R.string.expense), totals.expenses, ::format, heading = true)
+                            }
+                        }
                         if (categoryGroups.isEmpty()) {
                             DashboardPanel(R.string.dashboard_category_breakdown) {
                                 Text(stringResource(R.string.dashboard_empty))
                             }
                         }
-                        categoryGroups.forEachIndexed { index, (category, rows) ->
-                            val categoryKey = "$monthKey/$accountId/$index"
+                        categoryGroups.forEach { group ->
+                            val categoryKey = group.label?.let { "category:$it" } ?: "unassigned"
                             Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp)) {
+                                Column(Modifier.padding(horizontal = 12.dp)) {
                                     StatisticsLine(
-                                        category ?: stringResource(R.string.unmapped),
-                                        rows.sumOf { it.amount },
+                                        group.label ?: stringResource(R.string.unmapped),
+                                        group.amount,
                                         ::format,
                                         Modifier.clickable {
-                                            openCategory = categoryKey.takeIf { openCategory != it }
-                                        }
+                                            collapsedCategories = if (categoryKey in collapsedCategories) {
+                                                collapsedCategories - categoryKey
+                                            } else collapsedCategories + categoryKey
+                                        },
+                                        heading = true
                                     )
-                                    if (openCategory == categoryKey) {
+                                    if (categoryKey !in collapsedCategories) {
                                         HorizontalDivider()
-                                        rows.groupBy { it.category to it.title }.forEach { (labels, values) ->
+                                        group.children.forEach { child ->
                                             StatisticsLine(
-                                                labels.second ?: labels.first ?: stringResource(R.string.unmapped),
-                                                values.sumOf { it.amount },
+                                                child.label ?: stringResource(R.string.unmapped),
+                                                child.amount,
                                                 ::format
                                             )
                                         }
@@ -892,15 +968,17 @@ private fun StatisticsLine(
     title: String,
     amount: Long,
     format: (Long) -> String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    heading: Boolean = false
 ) {
     Row(
         modifier.fillMaxWidth().padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(title, Modifier.weight(1f))
+        Text(title, Modifier.weight(1f), fontWeight = if (heading) FontWeight.Bold else FontWeight.Normal)
         Text(
             format(amount),
+            fontWeight = if (heading) FontWeight.Bold else FontWeight.Normal,
             color = if (amount < 0) LocalColors.current.expense else LocalColors.current.income
         )
     }

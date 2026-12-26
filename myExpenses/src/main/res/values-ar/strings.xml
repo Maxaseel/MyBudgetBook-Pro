@@ -1255,4 +1255,6 @@
     <string name="settings_default_method">نوع الدفع الافتراضي</string>
     <string name="settings_default_person">الشخص الافتراضي</string>
     <string name="settings_not_assigned">غير مخصص</string>
+    <string name="select_all_retry">تعذّر تحديد كل المعاملات. حاول مرة أخرى.</string>
+    <string name="selection_update_failed">تعذّر تحديث جميع المعاملات المحددة.</string>
 </resources>

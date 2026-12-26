@@ -174,6 +174,9 @@ enum class SelectionAction(
     MapTag(R.string.menu_tag, Icons.AutoMirrored.Outlined.Label),
     Split(R.string.menu_split_transaction, Icons.AutoMirrored.Filled.CallSplit),
     UnDelete(R.string.menu_undelete_transaction, Icons.Filled.RestoreFromTrash),
+    EditComment(R.string.selection_new_comment),
+    Clone(R.string.menu_clone_transaction),
+    CreateTemplate(R.string.menu_create_template_from_transaction),
     RemapCategory(R.string.selection_new_category),
     RemapPayee(R.string.selection_new_payee),
     RemapMethod(R.string.selection_new_method),
@@ -216,6 +219,42 @@ fun selectionMenu(
     add(remapSubMenu(selectionState, currentAccount, accountCount, onAction))
     addAll(crStatusMenuEntries(selectionState, currentAccount, onAction))
     add(SelectionAction.SelectAll.toMenuEntry(onAction))
+}
+
+fun List<MyExpensesViewModel.SelectionInfo>.canEditComment(): Boolean =
+    isNotEmpty() && none {
+        it.isPortfolio || it.transferPeerIsPortfolio || it.transferPeerIsArchived || it.transferPeerParent != null
+    }
+
+/** Compact actions for the dashboard selection bar. */
+fun dashboardSelectionMenu(
+    selectionState: List<MyExpensesViewModel.SelectionInfo>,
+    currentAccount: BaseAccount,
+    accountCount: Int,
+    canLinkSelection: () -> Boolean,
+    onAction: (SelectionAction) -> Unit
+): Menu {
+    val allowed = remapSubMenu(selectionState, currentAccount, accountCount, onAction)
+        .subMenu.associateBy { it.command }
+    val advanced = selectionMenu(selectionState, currentAccount, accountCount, canLinkSelection, onAction)
+        .filter { it.command != SelectionAction.Delete.testTag && it.command != SelectionAction.SelectAll.testTag }
+    return buildList {
+        if (selectionState.size == 1) {
+            if (allowed.containsKey(SelectionAction.RemapPayee.testTag)) {
+                add(MenuEntry(R.string.selection_new_title, SelectionAction.RemapPayee.testTag) {
+                    onAction(SelectionAction.RemapPayee)
+                })
+            }
+            if (selectionState.canEditComment()) add(SelectionAction.EditComment.toMenuEntry(onAction))
+        }
+        listOf(SelectionAction.RemapDate, SelectionAction.RemapAmount,
+            SelectionAction.RemapCategory, SelectionAction.RemapAccount).forEach { action ->
+            allowed[action.testTag]?.let { add(it) }
+        }
+        add(SelectionAction.Delete.toMenuEntry(onAction))
+        add(SelectionAction.SelectAll.toMenuEntry(onAction))
+        if (advanced.isNotEmpty()) add(SubMenuEntry(R.string.options, advanced))
+    }
 }
 
 private fun remapSubMenu(

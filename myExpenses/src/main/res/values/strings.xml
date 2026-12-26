@@ -1303,4 +1303,6 @@
     <string name="settings_default_method">Default payment method</string>
     <string name="settings_default_person">Default person</string>
     <string name="settings_not_assigned">Not assigned</string>
+    <string name="select_all_retry">Could not select all transactions. Please try again.</string>
+    <string name="selection_update_failed">Could not update all selected transactions.</string>
 </resources>

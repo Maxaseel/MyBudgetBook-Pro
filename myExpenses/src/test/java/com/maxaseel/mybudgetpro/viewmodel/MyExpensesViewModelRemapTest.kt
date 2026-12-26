@@ -248,4 +248,27 @@ class MyExpensesViewModelRemapTest : BaseViewModelTest() {
         assertThat(clonedTransferFull.data.amount).isEqualTo(-7500L)
         assertThat(clonedTransferFull.transferPeer!!.amount).isEqualTo(7500L)
     }
+    @Test
+    fun selectedCommentsPreserveUnicodeAndAffectOnlySelectedRows() = runTest {
+        val account = createCashAccount("Notes")
+        val first = repository.insertTransaction(accountId = account.id, amount = -100L)
+        val second = repository.insertTransaction(accountId = account.id, amount = -200L)
+        val untouched = repository.insertTransaction(accountId = account.id, amount = -300L, comment = "untouched")
+        val note = "رقم ١٢٣, 456\nسطر آخر"
+        assertThat(viewModel.setSelectedComment(listOf(first.id, second.id), note)).isEqualTo(2)
+        assertThat(viewModel.selectedComment(first.id)).isEqualTo(note)
+        assertThat(repository.loadTransaction(second.id).data.comment).isEqualTo(note)
+        assertThat(repository.loadTransaction(untouched.id).data.comment).isEqualTo("untouched")
+        assertThat(viewModel.setSelectedComment(listOf(first.id), "")).isEqualTo(1)
+        assertThat(viewModel.selectedComment(first.id)).isNull()
+        assertThat(repository.loadTransaction(second.id).data.comment).isEqualTo(note)
+        val otherAccount = createCashAccount("Transfer notes")
+        val transfer = repository.insertTransfer(account.id, otherAccount.id, -500L)
+        assertThat(viewModel.setSelectedComment(listOf(transfer.id), note)).isEqualTo(2)
+        val reloaded = repository.loadTransaction(transfer.id)
+        assertThat(reloaded.data.comment).isEqualTo(note)
+        assertThat(reloaded.transferPeer!!.comment).isEqualTo(note)
+        assertThat(repository.loadTransaction(untouched.id).data.comment).isEqualTo("untouched")
+    }
+
 }

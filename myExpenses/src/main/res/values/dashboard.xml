@@ -82,4 +82,8 @@
     <string name="security_use_biometric">Use biometric</string>
     <string name="security_use_password">Use password</string>
     <string name="security_biometric_unavailable">Set up a strong biometric in your device settings first.</string>
+    <string name="selection_new_title">Set a new title</string>
+    <string name="selection_new_comment">Set a new note</string>
+    <string name="selection_one">Transaction</string>
+    <string name="selection_count">%1$d transactions</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
 import androidx.paging.Pager
+import androidx.paging.PagingSource
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
@@ -103,6 +104,7 @@ import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.SORT_BY_AGGRE
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.SORT_DIRECTION_AGGREGATE
 import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
 import com.maxaseel.mybudgetpro.provider.KEY_BUDGET
 import com.maxaseel.mybudgetpro.provider.KEY_BUDGETID
 import com.maxaseel.mybudgetpro.provider.KEY_BUDGET_ROLLOVER_PREVIOUS
@@ -285,7 +287,12 @@ open class MyExpensesViewModel(
         val sumAmount: Long = amount.amountMinor,
         val currency: String = amount.currencyUnit.code,
         val isSameCurrency: Boolean = true,
-        val isTransferPeerRemappable: Boolean = true
+        val isTransferPeerRemappable: Boolean = true,
+        val title: String? = null,
+        val transferPeerParent: Long? = null,
+        val transferPeerIsArchived: Boolean = false,
+        val transferPeerIsPortfolio: Boolean = false,
+        val color: Int? = null
     ) : Parcelable {
         constructor(transaction: Transaction2) : this(
             transaction.id,
@@ -301,7 +308,12 @@ open class MyExpensesViewModel(
             transaction.isSameCurrency,
             transaction.transferPeerParent == null &&
                 transaction.transferPeerIsArchived != true &&
-                transaction.transferPeerIsPortfolio != true
+                transaction.transferPeerIsPortfolio != true,
+            transaction.party?.displayName,
+            transaction.transferPeerParent,
+            transaction.transferPeerIsArchived == true,
+            transaction.transferPeerIsPortfolio == true,
+            transaction.color
         )
 
         val isTransfer: Boolean
@@ -345,20 +357,56 @@ open class MyExpensesViewModel(
 
     val selectionHandler = object : SelectionHandler {
         override fun toggle(transaction: Transaction2) {
-            selectionState.toggle(SelectionInfo(transaction))
+            if (selectionState.value.any { it.id == transaction.id }) {
+                selectionState.value = selectionState.value.filterNot { it.id == transaction.id }
+            } else {
+                selectionState.value = selectionState.value + SelectionInfo(transaction)
+            }
         }
 
         override fun isSelected(transaction: Transaction2) =
-            selectionState.value.contains(SelectionInfo(transaction))
+            selectionState.value.any { it.id == transaction.id }
 
         override fun select(transaction: Transaction2) {
-            selectionState.addToSelection(SelectionInfo(transaction))
+            if (selectionState.value.none { it.id == transaction.id }) {
+                selectionState.value = selectionState.value + SelectionInfo(transaction)
+            }
         }
 
         override val selectionCount: Int
             get() = selectionState.value.size
 
         override fun isSelectable(transaction: Transaction2) = !transaction.isArchive
+    }
+
+    /** Select exactly the transactions in the current filtered list, including unloaded pages. */
+    suspend fun selectAllTransactions(account: PageAccount): Boolean {
+        val previousSelection = selectionState.value
+        val originalFilter = dashboardEffectiveFilter(account.id).value
+        val source = buildTransactionPagingSource(account)
+        val selected = mutableListOf<SelectionInfo>()
+        try {
+            var key: Int? = null
+            do {
+                val params = if (key == null) {
+                    PagingSource.LoadParams.Refresh<Int>(null, PAGE_SIZE, false)
+                } else {
+                    PagingSource.LoadParams.Append(key, PAGE_SIZE, false)
+                }
+                val result = source.load(params)
+                if (source.invalid || result !is PagingSource.LoadResult.Page) return false
+                selected.addAll(result.data.filter { selectionHandler.isSelectable(it) }.map(::SelectionInfo))
+                val nextKey = result.nextKey
+                if (nextKey != null && nextKey == key) return false
+                key = nextKey
+            } while (key != null)
+            if (source.invalid || originalFilter != dashboardEffectiveFilter(account.id).value ||
+                selectionState.value != previousSelection) return false
+            selectionState.value = selected.distinctBy { it.id }
+            return true
+        } finally {
+            source.invalidate()
+        }
     }
 
     val showSumDetails: Flow<Boolean> by lazy {
@@ -853,6 +901,21 @@ open class MyExpensesViewModel(
         }
     }
 
+    suspend fun selectedComment(id: Long): String? = withContext(coroutineDispatcher) {
+        repository.loadTransaction(id, withTransfer = false).data.comment
+    }
+
+    suspend fun setSelectedComment(ids: List<Long>, comment: String): Int =
+        withContext(coroutineDispatcher) {
+            if (ids.isEmpty()) return@withContext 0
+            contentResolver.update(
+                TRANSACTIONS_URI,
+                ContentValues(1).apply { put(KEY_COMMENT, comment.takeIf { it.isNotEmpty() }) },
+                buildRemapSelection(ids, KEY_COMMENT),
+                null
+            )
+        }
+
     fun remap(
         transactionIds: List<Long>,
         column: String,
@@ -896,7 +959,7 @@ open class MyExpensesViewModel(
         if (column == KEY_ACCOUNTID) {
             selection += " OR $KEY_PARENTID IN ($list)"
         }
-        if (column == KEY_CATID || column == KEY_DATE) {
+        if (column == KEY_CATID || column == KEY_DATE || column == KEY_COMMENT) {
             selection += " OR $KEY_TRANSFER_PEER IN ($list)"
         }
         return selection

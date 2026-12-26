@@ -277,4 +277,29 @@ class SelectionMenuTest {
         assertThat(commands(two, canLink = false))
             .doesNotContain(SelectionAction.LinkTransfer.testTag)
     }
+    @Test
+    fun dashboardSelectionActionsMatchSingleAndMultipleSelection() {
+        fun dashboard(selection: List<SelectionInfo>) = dashboardSelectionMenu(
+            selection, bankAccount, 2, { false }, {}
+        ).map(IMenuEntry::command)
+        assertThat(dashboard(listOf(selectionInfo(1L))).take(8)).containsExactly(
+            SelectionAction.RemapPayee.testTag, SelectionAction.EditComment.testTag,
+            SelectionAction.RemapDate.testTag, SelectionAction.RemapAmount.testTag,
+            SelectionAction.RemapCategory.testTag, SelectionAction.RemapAccount.testTag,
+            SelectionAction.Delete.testTag, SelectionAction.SelectAll.testTag
+        ).inOrder()
+        assertThat(dashboard(listOf(selectionInfo(1L), selectionInfo(2L))).take(6)).containsExactly(
+            SelectionAction.RemapDate.testTag, SelectionAction.RemapAmount.testTag,
+            SelectionAction.RemapCategory.testTag, SelectionAction.RemapAccount.testTag,
+            SelectionAction.Delete.testTag, SelectionAction.SelectAll.testTag
+        ).inOrder()
+        val mixed = dashboard(listOf(selectionInfo(1L, amountMinor = -100), selectionInfo(2L, amountMinor = 100)))
+        assertThat(mixed).doesNotContain(SelectionAction.RemapAmount.testTag)
+        val split = dashboard(listOf(selectionInfo(1L, isSplit = true)))
+        assertThat(split).doesNotContain(SelectionAction.RemapAmount.testTag)
+        assertThat(split).doesNotContain(SelectionAction.RemapCategory.testTag)
+        val archivedPeer = dashboard(listOf(selectionInfo(1L, transferAccount = 2L).copy(transferPeerIsArchived = true)))
+        assertThat(archivedPeer).doesNotContain(SelectionAction.EditComment.testTag)
+    }
+
 }

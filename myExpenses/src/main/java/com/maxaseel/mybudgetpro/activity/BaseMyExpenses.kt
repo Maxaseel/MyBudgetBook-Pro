@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.view.View
 import android.widget.Toast
+import android.widget.EditText
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import eltos.simpledialogfragment.form.AmountInput
 import eltos.simpledialogfragment.form.AmountInputHostDialog
 import java.math.BigDecimal
@@ -59,6 +61,7 @@ import com.maxaseel.mybudgetpro.compose.transactions.ItemRenderer
 import com.maxaseel.mybudgetpro.compose.transactions.NewTransactionRenderer
 import com.maxaseel.mybudgetpro.compose.transactions.RenderType
 import com.maxaseel.mybudgetpro.compose.transactions.SelectionAction
+import com.maxaseel.mybudgetpro.compose.transactions.canEditComment
 import com.maxaseel.mybudgetpro.compose.transactions.TransactionEvent
 import com.maxaseel.mybudgetpro.compose.transactions.TransactionEventHandler
 import com.maxaseel.mybudgetpro.compose.transactions.TransactionList
@@ -1297,6 +1300,12 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                 CrStatus.UNRECONCILED
             )
 
+            SelectionAction.EditComment -> editSelectedComment()
+
+            SelectionAction.Clone -> cloneSelectedTransaction()
+
+            SelectionAction.CreateTemplate -> createTemplateFromSelection()
+
             SelectionAction.RemapAccount -> remapHandler.remapAccount()
 
             SelectionAction.RemapMethod -> remapHandler.remapMethod()
@@ -1308,6 +1317,75 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
             SelectionAction.RemapDate -> remapHandler.remapDate()
 
             SelectionAction.RemapAmount -> remapHandler.remapAmount()
+        }
+    }
+
+    private fun editSelectedComment() {
+        val selected = selectionState
+        if (!selected.canEditComment()) return
+        val ids = selected.map { it.id }
+        lifecycleScope.launch {
+            if (!checkSealed(ids)) return@launch
+            val initial = if (ids.size == 1) {
+                runCatching { viewModel.selectedComment(ids.single()) }
+                    .getOrElse { showSnackBar(it.safeMessage); return@launch }
+            } else null
+            val input = EditText(this@BaseMyExpenses).apply {
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                    android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                setText(initial.orEmpty())
+                minLines = 2
+            }
+            MaterialAlertDialogBuilder(this@BaseMyExpenses)
+                .setTitle(R.string.selection_new_comment)
+                .setView(input)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    val comment = input.text.toString()
+                    lifecycleScope.launch {
+                        if (!checkSealed(ids)) return@launch
+                        runCatching { viewModel.setSelectedComment(ids, comment) }
+                            .onSuccess { count ->
+                                if (count >= ids.size) finishActionMode()
+                                else showSnackBar(R.string.selection_update_failed)
+                            }
+                            .onFailure { showSnackBar(it.safeMessage) }
+                    }
+                }.show()
+        }
+    }
+
+    private fun cloneSelectedTransaction() {
+        val selected = selectionState.singleOrNull() ?: return
+        lifecycleScope.launch {
+            if (!checkSealed(listOf(selected.id))) return@launch
+            if (selected.transferPeerIsArchived) {
+                showSnackBar(R.string.warning_archived_transfer_cannot_be_edited)
+            } else if (selected.isPortfolio || selected.transferPeerIsPortfolio) {
+                (this@BaseMyExpenses as? MyExpensesV2)?.editTrade(selected.transferPeerParent ?: selected.id)
+            } else {
+                startEdit(Intent(this@BaseMyExpenses, ExpenseEdit::class.java).apply {
+                    putExtra(KEY_ROWID, selected.transferPeerParent ?: selected.id)
+                    putExtra(KEY_COLOR, selected.color ?: currentAccount?.color(resources))
+                    putExtra(ExpenseEdit.KEY_CLONE, true)
+                })
+            }
+        }
+    }
+
+    private fun createTemplateFromSelection() {
+        val selected = selectionState.singleOrNull() ?: return
+        lifecycleScope.launch {
+            if (!checkSealed(listOf(selected.id))) return@launch
+            if (selected.isSplit && !prefHandler.getBoolean(PrefKey.NEW_SPLIT_TEMPLATE_ENABLED, true)) {
+                showContribDialog(ContribFeature.SPLIT_TEMPLATE, null)
+            } else {
+                startActivity(Intent(this@BaseMyExpenses, ExpenseEdit::class.java).apply {
+                    action = ExpenseEdit.ACTION_CREATE_TEMPLATE_FROM_TRANSACTION
+                    putExtra(KEY_ROWID, selected.id)
+                })
+            }
         }
     }
 
@@ -1743,25 +1821,13 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                     if (!account.sealed && isCurrentPage) {
                         LaunchedEffect(viewModel.selectAllState.value) {
                             if (viewModel.selectAllState.value) {
-                                if (lazyPagingItems.loadState.prepend.endOfPaginationReached &&
-                                    lazyPagingItems.loadState.append.endOfPaginationReached
-                                ) {
-                                    var index = 0
-                                    while (index < lazyPagingItems.itemCount) {
-                                        lazyPagingItems.peek(index)?.let {
-                                            viewModel.selectionHandler.selectConditional(it)
-                                        }
-                                        index++
+                                try {
+                                    if (!viewModel.selectAllTransactions(account)) {
+                                        showSnackBar(R.string.select_all_retry)
                                     }
-                                } else {
-                                    showSnackBar(
-                                        getString(
-                                            R.string.select_all_list_too_large,
-                                            getString(android.R.string.selectAll)
-                                        )
-                                    )
+                                } finally {
+                                    viewModel.selectAllState.value = false
                                 }
-                                viewModel.selectAllState.value = false
                             }
                         }
                     }

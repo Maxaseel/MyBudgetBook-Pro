@@ -76,4 +76,27 @@ class DashboardPeriodTest : BaseViewModelTest() {
         assertThat(allMatching.data).hasSize(3)
         unbounded.invalidate()
     }
+    @Test fun selectAllIncludesUnloadedPagesAndRespectsMonthAndSavedFilter() = runBlocking {
+        val viewModel = MyExpensesViewModel(ApplicationProvider.getApplicationContext(), SavedStateHandle())
+        application.appComponent.inject(viewModel)
+        val id = insertAccount(label = "Selection test")
+        val expected = (0..PAGE_SIZE).map {
+            repository.insertTransaction(accountId = id, amount = -100, comment = "keep",
+                date = LocalDateTime.of(2026, 12, 15, 12, 0)).data.id
+        }
+        repository.insertTransaction(accountId = id, amount = -100, comment = "omit",
+            date = LocalDateTime.of(2026, 12, 15, 12, 0))
+        repository.insertTransaction(accountId = id, amount = -100, comment = "keep",
+            date = LocalDateTime.of(2027, 1, 1, 12, 0))
+        viewModel.filterPersistence.getValue(id).persist(CommentCriterion("keep"))
+        viewModel.setDashboardMonth(LocalDate.of(2026, 12, 1))
+        val effectiveFilter = viewModel.dashboardEffectiveFilter(id)
+        pumpUntil { effectiveFilter.value is AndCriterion }
+        val account = PageAccount(id = id, currencyUnit = currencyContext[currencyContext.homeCurrencyString],
+            label = "Selection test", grouping = Grouping.DAY)
+        assertThat(viewModel.selectAllTransactions(account)).isTrue()
+        assertThat(viewModel.selectionState.value.map { it.id }).containsExactlyElementsIn(expected)
+        Unit
+    }
+
 }

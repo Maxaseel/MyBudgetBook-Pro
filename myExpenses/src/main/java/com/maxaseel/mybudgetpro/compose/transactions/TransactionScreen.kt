@@ -222,7 +222,7 @@ fun TransactionScreen(
         topBar = {
             val isInSelectionMode = viewModel.selectionState.value.isNotEmpty()
             val height = 52.dp + 30.dp * (LocalDensity.current.fontScale - 1)
-            if (!embeddedInDashboard || isInSelectionMode) Crossfade(
+            if (!embeddedInDashboard) Crossfade(
                 targetState = isInSelectionMode,
                 label = "TopBarTransition"
             ) { selectionMode ->
