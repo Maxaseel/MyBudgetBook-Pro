@@ -651,7 +651,9 @@ abstract class TransactionDelegate(
 
     fun setMethods(paymentMethods: List<PaymentMethod>?) {
         methodsLoaded = true
-        if (paymentMethods.isNullOrEmpty() && methodId == null) {
+        if (!prefHandler.getBoolean(PrefKey.INPUT_PAYMENT, true) ||
+            (paymentMethods.isNullOrEmpty() && methodId == null)
+        ) {
             methodRowBinding.MethodRow.visibility = View.GONE
         } else {
             methodRowBinding.MethodRow.visibility = View.VISIBLE
@@ -1095,6 +1097,7 @@ abstract class TransactionDelegate(
     private fun configureStatusSpinner() {
         currentAccount()?.let {
             statusSpinner.spinner.isVisible =
+                prefHandler.getBoolean(PrefKey.INPUT_CLEARING, true) &&
                 !isSplitPart && !isTemplate && it.type.supportsReconciliation &&
                 crStatus != CrStatus.RECONCILED
         }
@@ -1173,7 +1176,10 @@ abstract class TransactionDelegate(
     open fun prepareForNew() = if (resetAmounts()) {
         rowId = 0L
         uuid = generateUuid()
-        crStatus = CrStatus.UNRECONCILED
+        crStatus = if (!isSplitPart && currentAccount()?.type?.supportsReconciliation == true &&
+            prefHandler.getBoolean(PrefKey.INPUT_CLEARING, true) &&
+            prefHandler.getBoolean(PrefKey.INPUT_CLEARED_DEFAULT, false)
+        ) CrStatus.CLEARED else CrStatus.UNRECONCILED
         resetRecurrence()
         populateStatusSpinner()
         true

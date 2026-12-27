@@ -20,37 +20,65 @@
     <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.GeneralPreferenceFragment"
         android:key="general"
+        android:icon="@drawable/tune"
         android:title="@string/settings_general" />
+
+    <Preference
+        android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesInputFragment"
+        android:key="input_preferences"
+        android:icon="@drawable/ic_menu_edit"
+        android:title="@string/input_settings_title" />
+
+    <Preference
+        android:key="design_preferences"
+        android:icon="@drawable/ic_color"
+        android:title="@string/design_settings_title">
+        <intent android:targetClass="com.maxaseel.mybudgetpro.activity.DesignActivity"
+            android:targetPackage="@string/application_id" />
+    </Preference>
+
+    <Preference
+        android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesProtectionFragment"
+        android:key="@string/pref_category_security_key"
+        android:icon="@drawable/ic_lock"
+        android:title="@string/security_settings_title" />
 
     <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesCurrencyFragment"
         android:key="currency_display"
+        android:icon="@drawable/funding"
         android:title="@string/currency" />
 
     <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferenceDataFragment"
         android:key="data"
+        android:icon="@drawable/data"
         android:title="@string/data" />
 
     <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferenceUiFragment"
         android:key="ui"
+        android:icon="@drawable/ic_view"
         android:title="@string/pref_category_title_ui" />
 
     <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesIOFragment"
-        android:key="@string/pref_category_io_key" />
+        android:key="@string/pref_category_io_key"
+        android:icon="@drawable/ic_swap_vert" />
 
     <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesBackupRestoreFragment"
-        android:key="@string/pref_category_backup_restore_key" />
+        android:key="@string/pref_category_backup_restore_key"
+        android:icon="@drawable/settings_backup_restore" />
 
     <com.maxaseel.mybudgetpro.preference.PopupMenuPreference
         android:key="@string/pref_app_dir_key"
+        android:icon="@drawable/ic_folder"
         android:title="@string/pref_app_dir_title" />
 
     <MultiSelectListPreference
         android:key="@string/pref_export_manage_files_key"
+        android:icon="@drawable/ic_list"
         android:negativeButtonText="@string/menu_delete"
         android:persistent="false"
         android:positiveButtonText="@string/share"
@@ -61,44 +89,48 @@
         <Preference
             android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesOcrFragment"
             android:key="ocr"
+            android:icon="@drawable/ic_scan"
             android:title="@string/title_scan_receipt_feature" />
         <Preference
             android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesSyncFragment"
             android:key="sync"
+            android:icon="@drawable/ic_sync"
             android:title="@string/synchronization" />
         <Preference
             android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesWebUiFragment"
             android:key="web_ui"
+            android:icon="@drawable/ic_web"
             android:title="@string/title_webui" />
         <Preference
             android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesAttachPictureFragment"
             android:key="attach_picture"
+            android:icon="@drawable/ic_attachment"
             android:title="@string/contrib_feature_attach_picture_label" />
         <Preference
             android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesPrintFragment"
             android:key="print"
+            android:icon="@drawable/ic_menu_print"
             android:title="@string/menu_print" />
         <Preference
             android:key="@string/pref_banking_fints_key"
+            android:icon="@drawable/ic_bank"
             android:title="Multibanking" />
     </PreferenceCategory>
 
     <Preference
-        android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesProtectionFragment"
-        android:key="@string/pref_category_security_key"
-        android:title="@string/security_settings_title" />
-
-    <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesFeedbackFragment"
         android:key="feedback"
+        android:icon="@drawable/ic_menu_help"
         android:title="@string/help_and_feedback" />
 
     <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesAdvancedFragment"
         android:key="advanced"
+        android:icon="@drawable/ic_settings"
         android:title="@string/expand_button_title" />
 
     <Preference
         android:key="@string/pref_more_info_dialog_key"
+        android:icon="@drawable/ic_warning"
         android:title="@string/pref_more_info_dialog_title" />
 </PreferenceScreen>

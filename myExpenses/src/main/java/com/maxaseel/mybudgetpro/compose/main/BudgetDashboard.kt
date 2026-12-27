@@ -2,6 +2,16 @@ package com.maxaseel.mybudgetpro.compose.main
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import android.content.SharedPreferences
+import androidx.preference.PreferenceManager
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.maxaseel.mybudgetpro.viewmodel.dashboardMonthFor
+import com.maxaseel.mybudgetpro.viewmodel.dashboardMonthRange
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -128,8 +138,8 @@ import com.maxaseel.mybudgetpro.compose.transactions.LocalDashboardDefaultDailyG
 import com.maxaseel.mybudgetpro.dialog.MenuItem
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.util.convAmount
-import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
+import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.model.Grouping
 import com.maxaseel.mybudgetpro.preference.PreferenceState
 import com.maxaseel.mybudgetpro.viewmodel.BudgetListViewModel
@@ -144,8 +154,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlin.math.roundToLong
+import com.maxaseel.mybudgetpro.provider.filter.TagCriterion
 
-private enum class DashboardTab(@param:StringRes val label: Int, val icon: ImageVector) {
+internal enum class DashboardTab(@param:StringRes val label: Int, val icon: ImageVector) {
     Home(R.string.dashboard_home, Icons.Default.Home),
     Transactions(R.string.import_select_transactions, Icons.Default.Receipt),
     Overview(R.string.dashboard_overview, Icons.Default.BarChart),
@@ -185,9 +197,31 @@ fun BudgetDashboard(
     val formatter = context.injector.currencyFormatter()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val pagerState = rememberPagerState(pageCount = { DashboardTab.entries.size })
-    val tab = DashboardTab.entries[pagerState.currentPage]
-    var monthKey by rememberSaveable { mutableStateOf(LocalDate.now().withDayOfMonth(1).toString()) }
+    val prefHandler = context.injector.prefHandler()
+    val sharedPreferences = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
+    var preferences by remember(prefHandler) { mutableStateOf(DashboardPreferences.read(prefHandler)) }
+    DisposableEffect(sharedPreferences, prefHandler) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            preferences = DashboardPreferences.read(prefHandler)
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val tabs = preferences.tabs
+    var lastTab by rememberSaveable { mutableStateOf(preferences.start.name) }
+    val pagerState = key(tabs) {
+        val initial = tabs.indexOfFirst { it.name == lastTab }.takeIf { it >= 0 }
+            ?: tabs.indexOf(preferences.start)
+        rememberPagerState(initialPage = initial, pageCount = { tabs.size })
+    }
+    val tab = tabs[pagerState.currentPage]
+    LaunchedEffect(tab) { lastTab = tab.name }
+    val toolbarScroll = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
+    val activity = LocalActivity.current
+    var showExitConfirmation by rememberSaveable { mutableStateOf(false) }
+    var monthKey by rememberSaveable {
+        mutableStateOf(dashboardMonthFor(LocalDate.now(), preferences.monthStart).atDay(1).toString())
+    }
     var selectedAccountIds by rememberSaveable { mutableStateOf<List<Long>?>(null) }
     var pendingAccountIds by rememberSaveable { mutableStateOf<List<Long>>(emptyList()) }
     val accountId = selectedAccountIds?.singleOrNull()
@@ -196,6 +230,16 @@ fun BudgetDashboard(
     var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
     var showCardPicker by rememberSaveable { mutableStateOf(false) }
     var showViewOptions by rememberSaveable { mutableStateOf(false) }
+    var watchList by rememberSaveable { mutableStateOf(false) }
+    val watching = preferences.watchEnabled && watchList && tab == DashboardTab.Transactions
+    val watchLabel = stringResource(R.string.input_watch_list)
+    LaunchedEffect(watching, watchLabel) {
+        if (watching) {
+            viewModel.watchTagIds.collect { id -> viewModel.setDashboardWatch(TagCriterion(watchLabel, id ?: -1L)) }
+        } else {
+            viewModel.setDashboardWatch(null)
+        }
+    }
     var amountsVisible by rememberSaveable { mutableStateOf(true) }
     var selectedCategory by rememberSaveable { mutableStateOf<DashboardCategorySelection?>(null) }
     val account = accounts.firstOrNull { it.id == accountId }
@@ -208,7 +252,9 @@ fun BudgetDashboard(
     val isWebUiActive by viewModel.isWebUiActive.collectAsState(initial = false)
     val visibleAccounts = accounts.filter { it.isVisible && !it.isPortfolioAsset }
     val month = LocalDate.parse(monthKey)
-    val last = minOf(month.plusMonths(1).minusDays(1), LocalDate.now())
+    val (rangeStart, rangeEnd) = dashboardMonthRange(month, preferences.monthStart)
+    val rangeEndExclusive = rangeEnd.plusDays(1)
+    val last = minOf(rangeEnd, LocalDate.now())
     val weekStart = last.minusDays(6)
     val currency = account?.currencyUnit ?: viewModel.dashboardCurrency
     val chosenAccounts = visibleAccounts.filter { selectedAccountIds == null || it.id in selectedAccountIds!! }
@@ -233,7 +279,7 @@ fun BudgetDashboard(
             viewModel.clearSelection()
         }
     }
-    LaunchedEffect(tab, month) {
+    LaunchedEffect(tab, month, preferences.monthStart) {
         viewModel.clearSelection()
         viewModel.setDashboardMonth(if (tab == DashboardTab.Transactions) month else null)
     }
@@ -241,6 +287,7 @@ fun BudgetDashboard(
         onDispose {
             viewModel.setDashboardMonth(null)
             viewModel.setDashboardAccounts(null)
+            viewModel.setDashboardWatch(null)
         }
     }
     val enabledCardNames by viewModel.dashboardCards.collectAsStateWithLifecycle(
@@ -250,17 +297,17 @@ fun BudgetDashboard(
         initialValue = DashboardCard.entries.map { it.name }
     )
     val orderedCards = activeCardOrder.mapNotNull { name -> DashboardCard.entries.find { it.name == name } }
-    val flow = remember(viewModel, account?.id, multipleAccountIds, month, weekStart) {
-        viewModel.dashboardEntries(account?.id, minOf(month, weekStart), month.plusMonths(1), multipleAccountIds)
+    val flow = remember(viewModel, account?.id, multipleAccountIds, rangeStart, rangeEndExclusive, weekStart) {
+        viewModel.dashboardEntries(account?.id, minOf(rangeStart, weekStart), rangeEndExclusive, multipleAccountIds)
     }
     val entries = key(flow) {
         flow.collectAsStateWithLifecycle(initialValue = emptyList()).value
     }
     val transactions = remember(entries) { entries.filterNot { it.isPart } }
-    val inMonth = remember(transactions, month) { transactions.filter { it.date >= month } }
-    val topExpenses = remember(entries, month) {
+    val inMonth = remember(transactions, rangeStart) { transactions.filter { it.date >= rangeStart } }
+    val topExpenses = remember(entries, rangeStart) {
         entries.asSequence()
-            .filter { it.date >= month && it.amount < 0 && !it.isSplit }
+            .filter { it.date >= rangeStart && it.amount < 0 && !it.isSplit }
             .groupBy { it.category }
             .mapValues { (_, rows) -> rows.sumOf { it.amount } }
             .toList()
@@ -268,10 +315,19 @@ fun BudgetDashboard(
             .take(5)
     }
     val totals = remember(inMonth) { inMonth.dashboardTotals() }
-    val categoryGroups = remember(entries, month) { entries.dashboardCategoryGroups(month) }
+    val categoryGroups = remember(entries, rangeStart, rangeEndExclusive) { entries.dashboardCategoryGroups(rangeStart, rangeEndExclusive) }
     var collapsedCategories by remember(monthKey, selectedAccountIds) { mutableStateOf(emptySet<String>()) }
 
-    val currentBalance = account?.effectiveBalance
+    val currentBalance = if (preferences.clearedBalanceOnly) {
+        account?.let { if (it.type.supportsReconciliation) it.clearedTotal else it.effectiveBalance }
+            ?: includedAccounts.filter { item -> multipleAccountIds == null ||
+                includedAccounts.none { it.id == item.parentId } }.sumOf {
+                if (!it.type.supportsReconciliation) it.equivalentEffectiveBalance else {
+                    val rate = it.latestExchangeRate?.second ?: it.initialExchangeRate ?: 1.0
+                    (it.clearedTotal * rate).roundToLong()
+                }
+            }
+    } else account?.effectiveBalance
         ?: includedAccounts.dashboardCombinedBalance(avoidDoubleCountingChildren = multipleAccountIds != null)
 
     fun format(amount: Long) = if (amountsVisible) formatter.convAmount(amount, currency) else "•••"
@@ -290,7 +346,7 @@ fun BudgetDashboard(
     }
     fun showTransactionSearch() {
         scope.launch {
-            pagerState.animateScrollToPage(DashboardTab.Transactions.ordinal)
+            pagerState.animateScrollToPage(tabs.indexOf(DashboardTab.Transactions))
             onTransactions(account?.id, true)
         }
     }
@@ -306,9 +362,29 @@ fun BudgetDashboard(
         DashboardCategoryTransactions(
             selection, month, entries, accounts, accountTitle, locale, ::formatCalendar,
             onClose = { selectedCategory = null },
-            onTransaction = { entry -> onAppEvent(AppEvent.ShowTransactionDetails(entry.detailTransactionId)) }
+            onTransaction = { entry -> onAppEvent(AppEvent.ShowTransactionDetails(entry.detailTransactionId)) },
+            rangeStart = rangeStart,
+            rangeEndExclusive = rangeEndExclusive
         )
         return
+    }
+
+    BackHandler(enabled = preferences.confirmExit && !drawer.isOpen && viewModel.selectionState.value.isEmpty()) {
+        showExitConfirmation = true
+    }
+    if (showExitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirmation = false },
+            title = { Text(stringResource(R.string.general_exit_prompt)) },
+            confirmButton = {
+                TextButton(onClick = { showExitConfirmation = false; activity?.finish() }) {
+                    Text(stringResource(R.string.general_exit_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirmation = false }) { Text(stringResource(android.R.string.cancel)) }
+            }
+        )
     }
 
     ModalNavigationDrawer(
@@ -318,6 +394,15 @@ fun BudgetDashboard(
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
                     DrawerSection(R.string.dashboard_management)
                     DashboardDrawerItem(R.string.accounts, Icons.Default.AccountBalance) { closeDrawerAnd(onAccounts) }
+                    if (preferences.watchEnabled) {
+                        DashboardDrawerItem(if (watchList) R.string.input_watch_close else R.string.input_watch_list,
+                            Icons.Default.Visibility) {
+                            closeDrawerAnd {
+                                watchList = !watchList
+                                scope.launch { pagerState.animateScrollToPage(tabs.indexOf(DashboardTab.Transactions)) }
+                            }
+                        }
+                    }
                     DashboardDrawerItem(R.string.dashboard_category_management, Icons.Default.Category) {
                         closeDrawerAnd { context.startActivity(Intent(context, ManageCategories::class.java)) }
                     }
@@ -376,6 +461,7 @@ fun BudgetDashboard(
         }
     ) {
         Scaffold(
+            modifier = if (preferences.scrollToolbar) Modifier.nestedScroll(toolbarScroll.nestedScrollConnection) else Modifier,
             topBar = {
                 Column {
                     val topBarHeight = 56.dp + 28.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
@@ -440,8 +526,9 @@ fun BudgetDashboard(
                             }
                         )
                     } else TopAppBar(
+                        scrollBehavior = toolbarScroll.takeIf { preferences.scrollToolbar },
                         expandedHeight = topBarHeight,
-                        title = { Text(stringResource(tab.label), style = MaterialTheme.typography.titleMedium,
+                        title = { Text(if (watching) watchLabel else stringResource(tab.label), style = MaterialTheme.typography.titleMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         navigationIcon = {
                             IconButton(onClick = { scope.launch { drawer.open() } }) {
@@ -482,20 +569,22 @@ fun BudgetDashboard(
                             }
                         }
                     )
-                    SecondaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 0.dp) {
-                        DashboardTab.entries.forEach { item ->
+                    SecondaryScrollableTabRow(selectedTabIndex = pagerState.currentPage, edgePadding = 0.dp) {
+                        tabs.forEachIndexed { index, item ->
                             Tab(
                                 selected = item == tab,
                                 modifier = Modifier.widthIn(min = 64.dp),
-                                onClick = { scope.launch { pagerState.animateScrollToPage(item.ordinal) } }
+                                onClick = { scope.launch { pagerState.animateScrollToPage(index) } }
                             ) {
                                 Column(
-                                    Modifier.heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 6.dp),
+                                    Modifier.heightIn(min = if (preferences.icons) 64.dp else 48.dp).padding(horizontal = 8.dp, vertical = 6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    Icon(item.icon, null, Modifier.size(20.dp))
-                                    Spacer(Modifier.height(4.dp))
+                                    if (preferences.icons) {
+                                        Icon(item.icon, null, Modifier.size(20.dp))
+                                        Spacer(Modifier.height(4.dp))
+                                    }
                                     Text(stringResource(item.label), style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
@@ -555,44 +644,47 @@ fun BudgetDashboard(
                         if (tab == DashboardTab.Budgets) {
                             DashboardBudgetFooter(month, selectedAccountIds, currency.code, amountsVisible)
                         } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                BalanceLabel(
-                                    Modifier.weight(1f),
-                                    if (tab == DashboardTab.Savings) {
-                                        if (comparableGoals) format(goals.sumOf { it.effectiveBalance }) else "—"
-                                    } else format(totals.balance),
-                                    if (tab == DashboardTab.Savings) R.string.dashboard_current_balance
-                                    else R.string.dashboard_cash_flow
-                                )
-                                if (tab != DashboardTab.Diagram && tab != DashboardTab.Calendar &&
-                                    !(tab == DashboardTab.Transactions && (account ?: visibleAccounts.singleOrNull())?.isPortfolio == true)
+                            val balance = if (tab == DashboardTab.Calendar && !preferences.clearedBalanceOnly) {
+                                account?.currentBalance ?: includedAccounts
+                                    .filter { multipleAccountIds != null || it.parentId == null }
+                                    .sumOf { it.equivalentCurrentBalance }
+                            } else currentBalance
+                            val footerDirection = if (tab == DashboardTab.Savings) LocalLayoutDirection.current
+                                else LayoutDirection.Ltr
+                            CompositionLocalProvider(LocalLayoutDirection provides footerDirection) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    FilledTonalIconButton(enabled = tab == DashboardTab.Savings || (account ?: visibleAccounts.singleOrNull())?.sealed != true, onClick = {
-                                        if (tab == DashboardTab.Savings) {
-                                            onAppEvent(AppEvent.CreateAccount)
-                                        } else {
-                                            viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
-                                            onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1))
+                                    if (tab == DashboardTab.Savings) {
+                                        BalanceLabel(Modifier.weight(1f),
+                                            if (comparableGoals) format(goals.sumOf { it.effectiveBalance }) else "—",
+                                            R.string.dashboard_current_balance)
+                                    } else {
+                                        DashboardFooterValue(Modifier.weight(1f), preferences.left, totals.balance, balance, ::format)
+                                    }
+                                    if (tab != DashboardTab.Diagram && tab != DashboardTab.Calendar &&
+                                        !(tab == DashboardTab.Transactions && (account ?: visibleAccounts.singleOrNull())?.isPortfolio == true)
+                                    ) {
+                                        FilledTonalIconButton(enabled = tab == DashboardTab.Savings || (account ?: visibleAccounts.singleOrNull())?.sealed != true, onClick = {
+                                            if (tab == DashboardTab.Savings) {
+                                                onAppEvent(AppEvent.CreateAccount)
+                                            } else {
+                                                viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
+                                                onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1))
+                                            }
+                                        }) {
+                                            Icon(Icons.Default.Add, stringResource(R.string.menu_create_transaction))
                                         }
-                                    }) {
-                                        Icon(Icons.Default.Add, stringResource(R.string.menu_create_transaction))
+                                    }
+                                    if (tab == DashboardTab.Savings) {
+                                        BalanceLabel(Modifier.weight(1f),
+                                            if (comparableGoals) format(goals.sumOf { it.criterion ?: 0L }) else "—",
+                                            R.string.dashboard_savings)
+                                    } else {
+                                        DashboardFooterValue(Modifier.weight(1f), preferences.right, totals.balance, balance, ::format)
                                     }
                                 }
-                                BalanceLabel(
-                                    Modifier.weight(1f),
-                                    if (tab == DashboardTab.Savings) {
-                                        if (comparableGoals) format(goals.sumOf { it.criterion ?: 0L }) else "—"
-                                    } else if (tab == DashboardTab.Calendar) {
-                                        format(account?.currentBalance ?: includedAccounts
-                                            .filter { multipleAccountIds != null || it.parentId == null }
-                                            .sumOf { it.equivalentCurrentBalance })
-                                    } else format(currentBalance),
-                                    if (tab == DashboardTab.Savings) R.string.dashboard_savings
-                                    else R.string.dashboard_current_balance
-                                )
                             }
                             if (tab != DashboardTab.Savings) {
                                 Text(accountTitle, style = MaterialTheme.typography.labelMedium,
@@ -605,7 +697,7 @@ fun BudgetDashboard(
             }
         ) { padding ->
             HorizontalPager(state = pagerState, modifier = Modifier.padding(padding).fillMaxSize()) { page ->
-                val pageTab = DashboardTab.entries[page]
+                val pageTab = tabs[page]
                 if (pageTab == DashboardTab.Transactions) {
                     CompositionLocalProvider(
                         LocalDashboardTransactionStyle provides true,
@@ -655,9 +747,10 @@ fun BudgetDashboard(
                             openingBalance, locale, amountsVisible, ::formatCalendar,
                             onMonth = { selectedMonth ->
                                 monthKey = selectedMonth.toString()
-                                scope.launch { pagerState.animateScrollToPage(DashboardTab.Transactions.ordinal) }
+                                scope.launch { pagerState.animateScrollToPage(tabs.indexOf(DashboardTab.Transactions)) }
                             },
-                            onHistory = { command(MenuItem.History) }
+                            onHistory = { command(MenuItem.History) },
+                            monthStart = preferences.monthStart
                         )
                     }
                 } else {
@@ -994,6 +1087,21 @@ private fun DashboardDrawerItem(
         selected = false,
         onClick = onClick
     )
+}
+
+@Composable
+private fun DashboardFooterValue(
+    modifier: Modifier,
+    choice: DashboardFooterAmount,
+    cashFlow: Long,
+    balance: Long,
+    format: (Long) -> String
+) {
+    when (choice) {
+        DashboardFooterAmount.Empty -> Spacer(modifier)
+        DashboardFooterAmount.CashFlow -> BalanceLabel(modifier, format(cashFlow), choice.label)
+        DashboardFooterAmount.Balance -> BalanceLabel(modifier, format(balance), choice.label)
+    }
 }
 
 @Composable

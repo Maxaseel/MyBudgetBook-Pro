@@ -22,10 +22,12 @@
     </string-array>
 
     <string-array name="pref_ui_theme_values" tools:ignore="InconsistentArrays">
+        <item>system</item>
         <item>dark</item>
         <item>light</item>
     </string-array>
     <string-array name="pref_ui_theme_entries" tools:ignore="InconsistentArrays">
+        <item>@string/design_automatic_mode</item>
         <item>@string/pref_ui_theme_dark</item>
         <item>@string/pref_ui_theme_light</item>
     </string-array>

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:my="http://schemas.android.com/apk/res-auto"
+    android:title="@string/input_settings_title">
+    <com.maxaseel.mybudgetpro.preference.HeaderPreference />
+    <ListPreference android:key="input_sort_completion"
+        android:icon="@drawable/ic_menu_sort" android:defaultValue="alphabet"
+        android:title="@string/settings_completion_order" my:useSimpleSummaryProvider="true" />
+    <PreferenceCategory
+        android:key="category_auto_fill"
+        android:title="@string/autofill"
+        my:initialExpandedChildrenCount="1">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/pref_auto_fill_key"
+            android:icon="@drawable/ic_action_apply_edit" android:title="@string/autofill"
+            android:summary="@string/pref_auto_fill_summary" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="@string/pref_auto_fill_key"
+            android:key="@string/pref_auto_fill_amount_key"
+            android:title="@string/amount" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="@string/pref_auto_fill_key"
+            android:key="@string/pref_auto_fill_category_key"
+            android:title="@string/category" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="@string/pref_auto_fill_key"
+            android:key="@string/pref_auto_fill_comment_key"
+            android:title="@string/notes" />
+        <ListPreference
+            android:defaultValue="aggregate"
+            android:dependency="@string/pref_auto_fill_key"
+            android:entries="@array/pref_auto_fill_account_entries"
+            android:entryValues="@array/pref_auto_fill_account_values"
+            android:key="@string/pref_auto_fill_account_key"
+            android:title="@string/account"
+            my:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="@string/pref_auto_fill_key"
+            android:key="@string/pref_auto_fill_method_key"
+            android:title="@string/method" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="@string/pref_auto_fill_key"
+            android:key="@string/pref_auto_fill_debt_key"
+            android:title="@string/debt" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="@string/pref_auto_fill_key"
+            android:key="@string/pref_auto_fill_focus_key"
+            android:title="@string/auto_fill_focus"
+            my:singleLineTitle="false" />
+    </PreferenceCategory>
+
+    <SwitchPreferenceCompat android:key="general_person_search_contains"
+        android:icon="@drawable/ic_menu_search" android:defaultValue="false"
+        android:title="@string/settings_completion_full_text" android:summary="@string/input_full_text_summary" />
+    <ListPreference android:key="general_default_account"
+        android:icon="@drawable/account_balance" android:defaultValue=""
+        android:title="@string/settings_default_account" my:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat android:key="input_payment"
+        android:icon="@drawable/funding" android:defaultValue="true"
+        android:title="@string/input_payment_type" />
+    <ListPreference android:key="general_default_method"
+        android:icon="@drawable/funding" android:dependency="input_payment" android:defaultValue=""
+        android:title="@string/settings_default_method" my:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat android:key="input_person"
+        android:icon="@drawable/ic_account_circle" android:defaultValue="true"
+        android:title="@string/input_person_title" />
+    <ListPreference android:key="general_default_person"
+        android:icon="@drawable/ic_account_circle" android:dependency="input_person" android:defaultValue=""
+        android:title="@string/settings_default_person" my:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat android:key="input_group"
+        android:icon="@drawable/ic_group" android:defaultValue="false"
+        android:title="@string/input_group_title" android:summary="@string/input_group_summary" />
+    <ListPreference android:key="input_group_default"
+        android:icon="@drawable/ic_action_group" android:dependency="input_group" android:defaultValue=""
+        android:title="@string/input_group_default_title" my:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat android:key="input_watch"
+        android:icon="@drawable/ic_flag" android:defaultValue="false"
+        android:title="@string/input_watch_title" android:summary="@string/input_watch_summary" />
+    <SwitchPreferenceCompat android:key="input_clearing"
+        android:icon="@drawable/ic_check" android:defaultValue="true"
+        android:title="@string/input_clearing_title" android:summary="@string/input_clearing_summary" />
+    <CheckBoxPreference android:key="input_cleared_default"
+        android:icon="@drawable/ic_menu_done" android:dependency="input_clearing"
+        android:defaultValue="false" android:title="@string/input_cleared_default_title" />
+    <CheckBoxPreference android:key="input_cleared_balance"
+        android:icon="@drawable/balance_scale" android:dependency="input_clearing"
+        android:defaultValue="false" android:title="@string/input_cleared_balance_title"
+        android:summary="@string/input_cleared_balance_summary" />
+    <Preference android:key="input_media_folder" android:icon="@drawable/ic_folder" android:title="@string/input_media_folder_title" />
+    <PreferenceCategory android:title="@string/input_reset_title">
+        <Preference android:key="input_reset" android:icon="@drawable/ic_menu_close_clear_cancel" android:title="@string/general_reset_action" />
+    </PreferenceCategory>
+</PreferenceScreen>

@@ -8,6 +8,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.maxaseel.mybudgetpro.db2.insertTransaction
+import com.maxaseel.mybudgetpro.db2.writeTag
+import com.maxaseel.mybudgetpro.provider.filter.TagCriterion
 import com.maxaseel.mybudgetpro.db2.createAccount
 import com.maxaseel.mybudgetpro.db2.findAccountType
 import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_CASH
@@ -16,6 +18,7 @@ import com.maxaseel.mybudgetpro.model.Grouping
 import com.maxaseel.mybudgetpro.model.AccountGrouping
 import com.maxaseel.mybudgetpro.provider.filter.AndCriterion
 import com.maxaseel.mybudgetpro.provider.filter.CommentCriterion
+import com.maxaseel.mybudgetpro.provider.filter.DateCriterion
 import com.maxaseel.mybudgetpro.viewmodel.data.HeaderData
 import com.maxaseel.mybudgetpro.viewmodel.data.PageAccount
 import java.time.LocalDate
@@ -39,6 +42,40 @@ class DashboardPeriodTest : BaseViewModelTest() {
             Thread.sleep(10)
         }
         assertThat(condition()).isTrue()
+    }
+
+    @Test fun configuredMonthStartSetsRangeAcrossTheCalendarBoundary() {
+        val viewModel = MyExpensesViewModel(ApplicationProvider.getApplicationContext(), SavedStateHandle())
+        application.appComponent.inject(viewModel)
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(application)
+        val prefHandler = application.appComponent.prefHandler()
+        val key = com.maxaseel.mybudgetpro.preference.PrefKey.GROUP_MONTH_STARTS
+        val original = prefHandler.getString(key)
+        prefHandler.putString(key, "15")
+        try {
+            val id = insertAccount("Custom period")
+            val filter = viewModel.dashboardEffectiveFilter(id)
+            viewModel.setDashboardMonth(LocalDate.of(2026, 12, 1))
+            val expected = DateCriterion(LocalDate.of(2026, 12, 15), LocalDate.of(2027, 1, 14))
+            pumpUntil { filter.value == expected }
+        } finally {
+            prefHandler.putString(key, original)
+        }
+    }
+
+    @Test fun watchListLeavesRegularFilterIntact() {
+        val viewModel = MyExpensesViewModel(ApplicationProvider.getApplicationContext(), SavedStateHandle())
+        application.appComponent.inject(viewModel)
+        val id = insertAccount("Watch list")
+        val tag = TagCriterion("Watch list", repository.writeTag("Watch list"))
+        val filter = viewModel.dashboardEffectiveFilter(id)
+        val normal = DateCriterion(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+        viewModel.setDashboardMonth(LocalDate.of(2026, 12, 9))
+        pumpUntil { filter.value == normal }
+        viewModel.setDashboardWatch(tag)
+        pumpUntil { filter.value == AndCriterion(setOf(normal, tag)) }
+        viewModel.setDashboardWatch(null)
+        pumpUntil { filter.value == normal }
     }
 
     @Test fun monthFiltersRowsAndHeadersWithoutChangingSavedFilter() = runBlocking {

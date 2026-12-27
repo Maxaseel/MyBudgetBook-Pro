@@ -54,10 +54,11 @@ internal fun DashboardOverview(
     amountsVisible: Boolean,
     format: (Long) -> String,
     onMonth: (LocalDate) -> Unit,
-    onHistory: () -> Unit
+    onHistory: () -> Unit,
+    monthStart: Int = 1
 ) {
-    val months = remember(month, balanceGroups, displayedGroups, openingBalance) {
-        overviewMonths(month, openingBalance, balanceGroups, displayedGroups)
+    val months = remember(month, balanceGroups, displayedGroups, openingBalance, monthStart) {
+        overviewMonths(month, openingBalance, balanceGroups, displayedGroups, monthStart)
     }
     val numbers = remember(locale) {
         NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }

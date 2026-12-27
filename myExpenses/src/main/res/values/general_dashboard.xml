@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="general_start_page">Start page</string>
+    <string name="general_configure_tabs">Configure tabs</string>
+    <string name="general_scroll_toolbar">Scroll toolbar</string>
+    <string name="general_left_amount">Amount at the bottom left</string>
+    <string name="general_right_amount">Amount at the bottom right</string>
+    <string name="general_amount_empty">Empty</string>
+    <string name="general_confirm_exit">Confirm exit</string>
+    <string name="general_confirm_exit_summary">Ask before exiting the app</string>
+    <string name="general_exit_prompt">Exit the app?</string>
+    <string name="general_exit_action">Exit</string>
+    <string name="general_reset_settings">Reset general settings</string>
+    <string name="general_reset_action">Reset</string>
+    <string name="general_reset_prompt">Restore the defaults for this page? Your accounts and transactions will be kept.</string>
+    <string name="general_show_tab_icons">Show tab icons</string>
+    <string name="general_reorder_tabs">Touch and hold a tab to move it.</string>
+    <string name="general_show_tab">Show tab</string>
+    <string name="general_tab_up">Move up</string>
+    <string name="general_tab_down">Move down</string>
+</resources>

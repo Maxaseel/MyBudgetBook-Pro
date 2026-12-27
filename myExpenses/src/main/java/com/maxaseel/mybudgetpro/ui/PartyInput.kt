@@ -24,12 +24,20 @@ import com.google.android.material.chip.Chip
 import kotlinx.parcelize.Parcelize
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.injector
+import com.maxaseel.mybudgetpro.util.Utils
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.activity.ExpenseEdit
 import com.maxaseel.mybudgetpro.databinding.PartyInputBinding
 import com.maxaseel.mybudgetpro.dialog.buildPartyEditDialog
 import com.maxaseel.mybudgetpro.fragment.PartiesList.Companion.DIALOG_EDIT_PARTY
 import com.maxaseel.mybudgetpro.model2.Party
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_LABEL
+import com.maxaseel.mybudgetpro.provider.KEY_CATID
+import com.maxaseel.mybudgetpro.provider.KEY_PAYEEID
+import com.maxaseel.mybudgetpro.provider.TABLE_CATEGORIES
+import com.maxaseel.mybudgetpro.provider.TABLE_PAYEES
+import com.maxaseel.mybudgetpro.provider.TABLE_TRANSACTIONS
 import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
 import com.maxaseel.mybudgetpro.provider.KEY_PAYEEID
 import com.maxaseel.mybudgetpro.provider.KEY_PAYEE_NAME
@@ -177,17 +185,27 @@ class PartyInput @JvmOverloads constructor(
         autoCompleteTextView.setAdapter(payeeAdapter)
         payeeAdapter.filterQueryProvider = FilterQueryProvider { constraint: CharSequence? ->
             if (constraint != null) {
-                val (predicate, selectArgs) = Party.completionSelection(
-                    constraint.toString(),
-                    context.injector.prefHandler().getBoolean(PrefKey.PERSON_AUTOCOMPLETE_CONTAINS, false)
-                )
-                val selection = " AND $predicate"
+                val prefs = context.injector.prefHandler()
+                val fullText = prefs.getBoolean(PrefKey.PERSON_AUTOCOMPLETE_CONTAINS, false)
+                val (predicate, nameArgs) = Party.completionSelection(constraint.toString(), fullText)
+                val matches = if (fullText) {
+                    """($predicate OR $KEY_ROWID IN (
+                        SELECT t.$KEY_PAYEEID FROM $TABLE_TRANSACTIONS t
+                        LEFT JOIN $TABLE_CATEGORIES c ON c.$KEY_ROWID = t.$KEY_CATID
+                        WHERE t.$KEY_COMMENT LIKE ? ESCAPE '\' OR c.$KEY_LABEL LIKE ? ESCAPE '\'
+                    ))""".trimIndent()
+                } else predicate
+                val term = "%${Utils.escapeSqlLikeExpression(constraint.toString().trim())}%"
+                val sort = if (prefs.getString(PrefKey.INPUT_FREQUENCY) == "frequency") {
+                    "(SELECT count(*) FROM $TABLE_TRANSACTIONS t WHERE t.$KEY_PAYEEID = $TABLE_PAYEES.$KEY_ROWID) DESC, " +
+                        "$KEY_PAYEE_NAME COLLATE LOCALIZED"
+                } else null
                 context.contentResolver.query(
                     TransactionProvider.PAYEES_URI,
                     arrayOf(KEY_ROWID, KEY_PAYEE_NAME, KEY_SHORT_NAME),
-                    "$KEY_PARENTID IS NULL $selection",
-                    selectArgs,
-                    null
+                    "$KEY_PARENTID IS NULL AND $matches",
+                    if (fullText) nameArgs + arrayOf(term, term) else nameArgs,
+                    sort
                 )
             } else {
                 null

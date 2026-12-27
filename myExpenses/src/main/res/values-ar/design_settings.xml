@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_settings_title">التصميم</string>
+    <string name="design_font_label">الخط</string>
+    <string name="design_font_system">خط النظام</string>
+    <string name="design_font_sans">خط بلا زوائد</string>
+    <string name="design_font_serif">خط بزوائد</string>
+    <string name="design_font_monospace">خط ثابت العرض</string>
+    <string name="design_automatic_mode">فاتح أو داكن تلقائيًا (حسب النظام)</string>
+    <string name="design_primary_color">اللون الأساسي</string>
+    <string name="design_secondary_color">اللون الثانوي</string>
+    <string name="design_custom_color">رمز اللون (#RRGGBB)</string>
+    <string name="design_reset_color">اللون الافتراضي</string>
+    <string name="design_color_invalid">أدخل ست خانات بالنظام الست عشري.</string>
+    <string name="design_collapse">إلغاء التغييرات</string>
+    <string name="design_preview_only">اختر الفاتح أو الداكن لتعديل ألوانه. سيستمر التطبيق في اتباع وضع النظام.</string>
+</resources>

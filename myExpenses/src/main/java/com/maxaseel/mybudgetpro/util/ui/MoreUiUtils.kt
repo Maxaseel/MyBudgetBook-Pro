@@ -48,6 +48,7 @@ import java.text.SimpleDateFormat
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.util.designAmountColor
 import com.maxaseel.mybudgetpro.activity.BaseActivity
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.model.AccountType
@@ -420,7 +421,7 @@ fun Context.getAmountColor(sign: Int) =
     if (sign == 0) {
         readPrimaryTextColor(this)
     } else {
-        ContextCompat.getColor(
+        designAmountColor(sign) ?: ContextCompat.getColor(
             this,
             if (sign == -1) R.color.colorExpense else R.color.colorIncome
         )

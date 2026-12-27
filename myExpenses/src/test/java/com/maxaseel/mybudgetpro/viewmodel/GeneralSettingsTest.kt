@@ -7,6 +7,8 @@ import com.maxaseel.mybudgetpro.activity.chooseAggregateDefaultAccount
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import com.maxaseel.mybudgetpro.db2.findAccountType
 import com.maxaseel.mybudgetpro.db2.requireParty
+import com.maxaseel.mybudgetpro.db2.writeTag
+import com.maxaseel.mybudgetpro.model.CrStatus
 import com.maxaseel.mybudgetpro.model.PREDEFINED_NAME_BANK
 import com.maxaseel.mybudgetpro.model2.Party
 import com.maxaseel.mybudgetpro.preference.PrefKey
@@ -22,7 +24,9 @@ import org.robolectric.RobolectricTestRunner
 class GeneralSettingsTest : BaseTestWithRepository() {
     @After fun clearDefaults() {
         listOf(PrefKey.DEFAULT_TRANSACTION_ACCOUNT, PrefKey.DEFAULT_TRANSACTION_PERSON,
-            PrefKey.DEFAULT_TRANSACTION_METHOD, PrefKey.PERSON_AUTOCOMPLETE_CONTAINS).forEach(prefHandler::remove)
+            PrefKey.DEFAULT_TRANSACTION_METHOD, PrefKey.PERSON_AUTOCOMPLETE_CONTAINS,
+            PrefKey.INPUT_PERSON, PrefKey.INPUT_GROUP, PrefKey.INPUT_GROUP_DEFAULT,
+            PrefKey.INPUT_CLEARING, PrefKey.INPUT_CLEARED_DEFAULT).forEach(prefHandler::remove)
     }
 
     @Test fun defaultAccountAndPersonApplyOnlyToNewTransactionsAndRespectExplicitAccount() = runBlocking {
@@ -60,6 +64,29 @@ class GeneralSettingsTest : BaseTestWithRepository() {
         assertThat(vm.newTransaction(id, null, null)!!.methodId).isEqualTo(methodId)
         prefHandler.putString(PrefKey.DEFAULT_TRANSACTION_METHOD, "999999999")
         assertThat(vm.newTransaction(id, null, null)!!.methodId).isNull()
+    }
+
+    @Test fun inputTogglesApplyGroupAndClearingDefaultsToNewEntries() = runBlocking {
+        val bank = insertAccount("Bank", accountType = PREDEFINED_NAME_BANK)
+        val person = repository.requireParty("Person")!!
+        val group = repository.writeTag("Group")
+        val vm = TransactionEditViewModel(application, SavedStateHandle())
+        application.appComponent.inject(vm)
+        prefHandler.putString(PrefKey.DEFAULT_TRANSACTION_PERSON, person.toString())
+        prefHandler.putBoolean(PrefKey.INPUT_PERSON, false)
+        prefHandler.putBoolean(PrefKey.INPUT_GROUP, true)
+        prefHandler.putString(PrefKey.INPUT_GROUP_DEFAULT, group.toString())
+        prefHandler.putBoolean(PrefKey.INPUT_CLEARED_DEFAULT, true)
+        val transaction = vm.newTransaction(bank, null, null)!!
+        assertThat(transaction.party).isNull()
+        assertThat(transaction.tags.map { it.id }).containsExactly(group)
+        assertThat(transaction.crStatus).isEqualTo(CrStatus.CLEARED)
+
+        prefHandler.putBoolean(PrefKey.INPUT_GROUP, false)
+        prefHandler.putBoolean(PrefKey.INPUT_CLEARING, false)
+        val defaultsDisabled = vm.newTransaction(bank, null, null)!!
+        assertThat(defaultsDisabled.tags).isEmpty()
+        assertThat(defaultsDisabled.crStatus).isEqualTo(CrStatus.UNRECONCILED)
     }
 
     @Test fun aggregateCreationPrefersOpenDefaultInTheSameCurrency() {

@@ -120,6 +120,7 @@ import com.maxaseel.mybudgetpro.provider.KEY_FLAG
 import com.maxaseel.mybudgetpro.provider.KEY_ONE_TIME
 import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
+import com.maxaseel.mybudgetpro.provider.KEY_LABEL
 import com.maxaseel.mybudgetpro.provider.KEY_SEALED
 import com.maxaseel.mybudgetpro.provider.KEY_SECOND_GROUP
 import com.maxaseel.mybudgetpro.provider.KEY_TAGLIST
@@ -153,6 +154,8 @@ import com.maxaseel.mybudgetpro.provider.filter.AccountCriterion
 import com.maxaseel.mybudgetpro.provider.filter.Criterion
 import com.maxaseel.mybudgetpro.provider.filter.AndCriterion
 import com.maxaseel.mybudgetpro.provider.filter.DateCriterion
+import com.maxaseel.mybudgetpro.provider.filter.TagCriterion
+import com.maxaseel.mybudgetpro.util.INPUT_WATCH_TAG
 import com.maxaseel.mybudgetpro.provider.filter.FilterPersistence
 import com.maxaseel.mybudgetpro.provider.filter.NULL_ITEM_ID
 import com.maxaseel.mybudgetpro.provider.getDouble
@@ -556,18 +559,34 @@ open class MyExpensesViewModel(
         dashboardAccounts.value = accountIds?.distinct()?.sorted()?.takeIf { it.size > 1 }
     }
 
+    private val dashboardWatch = MutableStateFlow<TagCriterion?>(null)
+
+    val watchTagIds
+        get() = contentResolver.observeQuery(
+            TransactionProvider.TAGS_URI, arrayOf(KEY_ROWID), "$KEY_LABEL = ?", arrayOf(INPUT_WATCH_TAG)
+        ).mapToList { it.getLong(0) }.map { it.firstOrNull() }
+
+    fun setDashboardWatch(tag: TagCriterion?) {
+        dashboardWatch.value = tag
+    }
+
     private val dashboardPeriod = MutableStateFlow<DateCriterion?>(null)
 
     fun setDashboardMonth(month: LocalDate?) {
-        dashboardPeriod.value = month?.withDayOfMonth(1)?.let { start ->
-            DateCriterion(start, start.plusMonths(1).minusDays(1))
+        dashboardPeriod.value = month?.let {
+            val (start, end) = dashboardMonthRange(it, prefHandler.monthStart)
+            DateCriterion(start, end)
         }
     }
 
     private val dashboardFilters: Map<Long, StateFlow<Criterion?>> = lazyMap { accountId ->
         val saved = filterPersistence.getValue(accountId).whereFilter
-        combine(saved, dashboardPeriod) { filter, period -> combineDashboardPeriod(filter, period) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, combineDashboardPeriod(saved.value, dashboardPeriod.value))
+        fun combined(filter: Criterion?, period: DateCriterion?, watch: TagCriterion?): Criterion? {
+            val base = combineDashboardPeriod(filter, period)
+            return if (watch == null) base else if (base == null) watch else AndCriterion(setOf(base, watch))
+        }
+        combine(saved, dashboardPeriod, dashboardWatch, ::combined)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, combined(saved.value, dashboardPeriod.value, dashboardWatch.value))
     }
 
     internal fun dashboardEffectiveFilter(accountId: Long): StateFlow<Criterion?> = dashboardFilters.getValue(accountId)

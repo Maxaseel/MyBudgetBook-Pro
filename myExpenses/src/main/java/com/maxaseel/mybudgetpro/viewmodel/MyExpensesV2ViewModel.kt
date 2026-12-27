@@ -621,7 +621,7 @@ open class MyExpensesV2ViewModel(
         if (savedStateHandle.contains(KEY_ROWID)) {
             StartScreen.Transactions
         } else {
-            val preference = _startScreen
+            val preference = if (prefHandler.getString(PrefKey.DASHBOARD_START_TAB) != null) StartScreen.Home else _startScreen
             if (preference == StartScreen.LastVisited) {
                 prefHandler.enumValueOrDefault(
                     PrefKey.UI_SCREEN_LAST_VISITED,

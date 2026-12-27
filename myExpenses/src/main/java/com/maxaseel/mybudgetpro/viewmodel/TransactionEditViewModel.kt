@@ -47,7 +47,13 @@ import com.maxaseel.mybudgetpro.db2.getCurrencyUnitForAccount
 import com.maxaseel.mybudgetpro.db2.getLastUsedOpenAccount
 import com.maxaseel.mybudgetpro.db2.linkTemplateWithTransaction
 import com.maxaseel.mybudgetpro.db2.loadAccount
+import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.db2.loadActiveTagsForAccount
+import com.maxaseel.mybudgetpro.db2.extractTagId
+import com.maxaseel.mybudgetpro.model.CrStatus
+import com.maxaseel.mybudgetpro.util.InputMediaFolder
+import com.maxaseel.mybudgetpro.util.INPUT_WATCH_TAG
+import com.maxaseel.mybudgetpro.viewmodel.data.Tag
 import com.maxaseel.mybudgetpro.db2.loadAttachments
 import com.maxaseel.mybudgetpro.db2.loadPlan
 import com.maxaseel.mybudgetpro.db2.loadTemplate
@@ -248,9 +254,8 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
         val result = if (transactionWithParty.isTemplate) {
             saveTemplate(transactionWithParty)
         } else {
-            saveTransaction(transactionWithParty).also {
-                saveAttachments(transactionWithParty.id, originalUrisList, attachmentUrisList, it)
-            }
+            val saved = saveTransaction(transactionWithParty)
+            saved.copy(attachmentCopyFailed = !saveAttachments(transactionWithParty.id, originalUrisList, attachmentUrisList, saved))
         }
 
         updateTemplateShortcut(transactionWithParty)
@@ -351,7 +356,7 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
         originalUrisList: List<Uri>,
         attachmentUrisList: List<Uri>,
         result: TransactionEditResult
-    ) {
+    ): Boolean {
         (originalUrisList - attachmentUrisList.toSet()).takeIf { it.isNotEmpty() }?.let {
             repository.deleteAttachments(transactionId, it)
         }
@@ -361,6 +366,18 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
         result.transferPeer?.let {
             repository.addAttachments(it, newAttachmentUris)
         }
+        val app = getApplication<MyApplication>()
+        if (app.isProtected || prefHandler.encryptDatabase || InputMediaFolder.uri(app) == null) return true
+        var copiesSaved = true
+        newAttachmentUris.forEach { source ->
+            runCatching {
+                val mime = contentResolver.getType(source)
+                if (mime?.startsWith("image/") == true || mime == "application/pdf") {
+                    InputMediaFolder.copy(app, source, mime, source.fileName(app))
+                }
+            }.onFailure { copiesSaved = false }
+        }
+        return copiesSaved
     }
 
     private fun updateTemplateShortcut(transaction: TransactionEditData) {
@@ -475,7 +492,8 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
 
     fun loadActiveTags(id: Long) = viewModelScope.launch(coroutineContext()) {
         if (!userHasUpdatedTags) {
-            updateTags(repository.loadActiveTagsForAccount(id), false)
+            val active = repository.loadActiveTagsForAccount(id).filterNot { it.label == INPUT_WATCH_TAG }
+            updateTags((active + listOfNotNull(defaultGroup())).distinctBy { it.id }, false)
         }
     }
 
@@ -522,6 +540,7 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
     }
 
     private fun defaultPerson(): DisplayParty? {
+        if (!prefHandler.getBoolean(PrefKey.INPUT_PERSON, true)) return null
         val id = prefHandler.getString(PrefKey.DEFAULT_TRANSACTION_PERSON, "")?.toLongOrNull() ?: return null
         if (id <= 0) return null
         return contentResolver.query(
@@ -531,6 +550,7 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
     }
 
     private fun defaultExpenseMethod(accountId: Long): Pair<Long, String>? {
+        if (!prefHandler.getBoolean(PrefKey.INPUT_PAYMENT, true)) return null
         val id = prefHandler.getString(PrefKey.DEFAULT_TRANSACTION_METHOD, "")?.toLongOrNull() ?: return null
         val typeId = repository.loadAccount(accountId)?.type?.id ?: return null
         val uri = TransactionProvider.METHODS_URI.buildUpon()
@@ -543,6 +563,33 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                 if (method.id == id) { result = method.id to method.label; break }
             }
             result
+        }
+    }
+
+    private fun defaultGroup(): Tag? {
+        if (!prefHandler.getBoolean(PrefKey.INPUT_GROUP, false)) return null
+        val id = prefHandler.getString(PrefKey.INPUT_GROUP_DEFAULT)?.toLongOrNull() ?: return null
+        return contentResolver.query(TransactionProvider.TAGS_URI,
+            arrayOf(KEY_ROWID, com.maxaseel.mybudgetpro.provider.KEY_LABEL),
+            "$KEY_ROWID = ? AND ${com.maxaseel.mybudgetpro.provider.KEY_LABEL} != ?",
+            arrayOf(id.toString(), INPUT_WATCH_TAG), null
+        )?.use { if (it.moveToFirst()) Tag(id, it.getString(1)) else null }
+    }
+
+    private fun inputClearingStatus(accountId: Long): CrStatus =
+        if (prefHandler.getBoolean(PrefKey.INPUT_CLEARING, true) &&
+            prefHandler.getBoolean(PrefKey.INPUT_CLEARED_DEFAULT, false) &&
+            repository.loadAccount(accountId)?.type?.supportsReconciliation == true
+        ) CrStatus.CLEARED else CrStatus.UNRECONCILED
+
+    fun toggleWatch(): kotlinx.coroutines.Job = viewModelScope.launch {
+        val current = tagsLiveData.value.orEmpty()
+        val watched = current.firstOrNull { it.label == INPUT_WATCH_TAG }
+        if (watched != null) {
+            removeTag(watched)
+        } else {
+            val id = withContext(coroutineContext()) { repository.extractTagId(INPUT_WATCH_TAG) }
+            updateTags((tagsLiveData.value.orEmpty() + Tag(id, INPUT_WATCH_TAG)).distinctBy { it.id }, true)
         }
     }
 
@@ -561,6 +608,8 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                     party = person,
                     methodId = method?.first,
                     methodLabel = method?.second,
+                    crStatus = if (parentId == null) inputClearingStatus(accountId) else CrStatus.UNRECONCILED,
+                    tags = if (parentId == null) listOfNotNull(defaultGroup()) else emptyList(),
                     parentId = parentId,
                     uuid = generateUuid()
                 )
@@ -579,6 +628,8 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                 accountId = accountId,
                 parentId = parentId,
                 uuid = generateUuid(),
+                crStatus = if (parentId == null) inputClearingStatus(accountId) else CrStatus.UNRECONCILED,
+                tags = if (parentId == null) listOfNotNull(defaultGroup()) else emptyList(),
                 transferEditData = TransferEditData(transferAccountId = transferAccountId)
             ).applyDefaultTransferCategory()
         }
@@ -699,7 +750,8 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
             ) {
                 add(KEY_COMMENT)
             }
-            if (overridePreferences || prefHandler.getBoolean(PrefKey.AUTO_FILL_METHOD, true)) {
+            if (prefHandler.getBoolean(PrefKey.INPUT_PAYMENT, true) &&
+                (overridePreferences || prefHandler.getBoolean(PrefKey.AUTO_FILL_METHOD, true))) {
                 add(KEY_METHODID)
             }
             if (overridePreferences || prefHandler.getBoolean(PrefKey.AUTO_FILL_DEBT, true)) {

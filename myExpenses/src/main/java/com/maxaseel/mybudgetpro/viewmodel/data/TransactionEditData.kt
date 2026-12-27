@@ -142,7 +142,8 @@ data class TransactionEditResult(
     val amount: Long,
     val initialPlanId: Long?,
     val transferPeer: Long? = null,
-    val transferAmount: Long? = null
+    val transferAmount: Long? = null,
+    val attachmentCopyFailed: Boolean = false
 )
 
 @VisibleForTesting

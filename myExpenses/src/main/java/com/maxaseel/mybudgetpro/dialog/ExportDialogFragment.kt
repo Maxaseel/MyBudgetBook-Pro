@@ -59,6 +59,7 @@ import kotlinx.coroutines.withContext
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.util.AmountDisplay
+import com.maxaseel.mybudgetpro.util.InputMediaFolder
 import com.maxaseel.mybudgetpro.activity.BaseMyExpenses
 import com.maxaseel.mybudgetpro.activity.PickCategoryContract
 import com.maxaseel.mybudgetpro.databinding.ExportDialogBinding
@@ -703,7 +704,7 @@ class ExportDialogFragment :
                     putInt(KEY_PDF_HEADER_SIZE, pdfHeaderSize)
                 }
                 putSerializable(KEY_FORMAT, format)
-                putParcelable(KEY_EXPORT_DIRECTORY, exportFolder)
+                putParcelable(KEY_EXPORT_DIRECTORY, chosenExportFolder())
                 putParcelable(KEY_EXPORT_PERIOD, exportPeriodCriterion(fromDate, untilDate))
                 putBoolean(KEY_DELETE_P, canResetAfterExport(format, hasPeriod(), hasExtraFilters()) && binding.exportDelete.isChecked)
                 putBoolean(KEY_NOT_YET_EXPORTED_P, binding.exportNotYetExported.isChecked)
@@ -736,6 +737,7 @@ class ExportDialogFragment :
 
     private fun updateFormatControls() {
         binding.format.text = formatLabel(selectedFormat)
+        updateFolderDisplay()
         val csv = selectedFormat == ExportFormat.CSV
         binding.DelimiterRow.isVisible = csv
         val isPdf = selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY
@@ -759,8 +761,12 @@ class ExportDialogFragment :
         else -> format.name
     }
 
+    private fun chosenExportFolder(): Uri? = exportFolder ?: if (
+        selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY
+    ) InputMediaFolder.uri(requireContext()) else null
+
     private fun updateFolderDisplay() {
-        val name = exportFolder?.let { uri ->
+        val name = chosenExportFolder()?.let { uri ->
             runCatching { DocumentFile.fromTreeUri(requireContext(), uri)?.name }.getOrNull()
         }
         binding.exportFolder.text = name ?: getString(R.string.export_choose_folder)

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="design_settings_title">Design</string>
+    <string name="design_font_label">Font</string>
+    <string name="design_font_system">System font</string>
+    <string name="design_font_sans">Sans serif</string>
+    <string name="design_font_serif">Serif</string>
+    <string name="design_font_monospace">Monospace</string>
+    <string name="design_automatic_mode">Automatic light / dark (system default)</string>
+    <string name="design_primary_color">Primary color</string>
+    <string name="design_secondary_color">Secondary color</string>
+    <string name="design_custom_color">Color code (#RRGGBB)</string>
+    <string name="design_reset_color">Default color</string>
+    <string name="design_color_invalid">Enter six hexadecimal digits.</string>
+    <string name="design_collapse">Cancel changes</string>
+    <string name="design_preview_only">Choose Light or Dark to edit that palette. The app still follows the system.</string>
+</resources>

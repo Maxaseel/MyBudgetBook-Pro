@@ -2,6 +2,16 @@ package com.maxaseel.mybudgetpro.compose
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import android.content.Context
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Typography
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontFamily
+import com.maxaseel.mybudgetpro.util.AppDesign
+import com.maxaseel.mybudgetpro.util.DesignFont
+import com.maxaseel.mybudgetpro.util.DesignPalette
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -24,27 +34,19 @@ fun AppTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> darkColorScheme()
-
-        else -> lightColorScheme()
-    }
-
+    val injector = context.injector
+    val design = AppDesign.read(injector.prefHandler())
+    val palette = design.palette(darkTheme)
     MaterialTheme(
-        colorScheme = colorScheme
+        colorScheme = baseColorScheme(context, darkTheme, dynamicColor).withDesign(palette),
+        typography = design.font.typography()
     ) {
-        val injector = context.injector
         CompositionLocalProvider(
             LocalCurrencyFormatter provides injector.currencyFormatter(),
             LocalDateFormatter provides getDateTimeFormatter(context),
             LocalColors provides Colors(
-                income = colorResource(id = R.color.colorIncome),
-                expense = colorResource(id = R.color.colorExpense),
+                income = palette.income?.let(::Color) ?: colorResource(id = R.color.colorIncome),
+                expense = palette.expense?.let(::Color) ?: colorResource(id = R.color.colorExpense),
                 transfer = colorResource(id = R.color.colorTransfer)
             ),
             LocalTracker provides injector.tracker(),
@@ -53,5 +55,63 @@ fun AppTheme(
         ) {
             ProvideTextStyle(MaterialTheme.typography.bodyMedium, content)
         }
+    }
+}
+
+
+internal fun baseColorScheme(context: Context, darkTheme: Boolean, dynamicColor: Boolean = true): ColorScheme =
+    when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        darkTheme -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+
+private fun foreground(background: Color): Color =
+    if (background.luminance() >= .179f) Color.Black else Color.White
+
+internal fun ColorScheme.withDesign(palette: DesignPalette): ColorScheme {
+    val primary = palette.primary?.let(::Color)
+    val secondary = palette.secondary?.let(::Color)
+    val primaryContainer = primary?.let { lerp(surface, it, .30f) }
+    val secondaryContainer = secondary?.let { lerp(surface, it, .30f) }
+    return copy(
+        primary = primary ?: this.primary,
+        onPrimary = primary?.let(::foreground) ?: onPrimary,
+        primaryContainer = primaryContainer ?: this.primaryContainer,
+        onPrimaryContainer = primaryContainer?.let(::foreground) ?: onPrimaryContainer,
+        secondary = secondary ?: this.secondary,
+        onSecondary = secondary?.let(::foreground) ?: onSecondary,
+        secondaryContainer = secondaryContainer ?: this.secondaryContainer,
+        onSecondaryContainer = secondaryContainer?.let(::foreground) ?: onSecondaryContainer
+    )
+}
+
+internal fun DesignFont.typography(): Typography {
+    val base = Typography()
+    val family = when (this) {
+        DesignFont.System -> return base
+        DesignFont.Sans -> FontFamily.SansSerif
+        DesignFont.Serif -> FontFamily.Serif
+        DesignFont.Monospace -> FontFamily.Monospace
+    }
+    return with(base) {
+        copy(
+            displayLarge = displayLarge.copy(fontFamily = family),
+            displayMedium = displayMedium.copy(fontFamily = family),
+            displaySmall = displaySmall.copy(fontFamily = family),
+            headlineLarge = headlineLarge.copy(fontFamily = family),
+            headlineMedium = headlineMedium.copy(fontFamily = family),
+            headlineSmall = headlineSmall.copy(fontFamily = family),
+            titleLarge = titleLarge.copy(fontFamily = family),
+            titleMedium = titleMedium.copy(fontFamily = family),
+            titleSmall = titleSmall.copy(fontFamily = family),
+            bodyLarge = bodyLarge.copy(fontFamily = family),
+            bodyMedium = bodyMedium.copy(fontFamily = family),
+            bodySmall = bodySmall.copy(fontFamily = family),
+            labelLarge = labelLarge.copy(fontFamily = family),
+            labelMedium = labelMedium.copy(fontFamily = family),
+            labelSmall = labelSmall.copy(fontFamily = family)
+        )
     }
 }

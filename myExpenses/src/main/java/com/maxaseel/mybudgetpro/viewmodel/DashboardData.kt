@@ -5,8 +5,18 @@ import java.time.YearMonth
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import com.maxaseel.mybudgetpro.db2.DEFAULT_CATEGORY_PATH_SEPARATOR
 import com.maxaseel.mybudgetpro.provider.STATUS_ARCHIVE
+import com.maxaseel.mybudgetpro.model.Grouping
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
+
+/** A dashboard month uses the same inclusive boundaries as the transaction grouping. */
+internal fun dashboardMonthRange(month: LocalDate, startDay: Int): Pair<LocalDate, LocalDate> =
+    Grouping.getMonthRange(month.year, month.monthValue - 1, startDay.coerceIn(1, 31))
+
+internal fun dashboardMonthFor(date: LocalDate, startDay: Int): YearMonth {
+    val month = YearMonth.from(date)
+    return if (date < dashboardMonthRange(date, startDay).first) month.minusMonths(1) else month
+}
 
 data class DashboardEntry(
     val date: LocalDate,
@@ -52,9 +62,9 @@ data class DashboardCategoryGroup(
 )
 
 /** Split parents are excluded because their parts already carry the category amounts. */
-fun Iterable<DashboardEntry>.dashboardCategoryGroups(month: LocalDate): List<DashboardCategoryGroup> =
+fun Iterable<DashboardEntry>.dashboardCategoryGroups(month: LocalDate, endExclusive: LocalDate = month.plusMonths(1)): List<DashboardCategoryGroup> =
     asSequence()
-        .filter { it.date >= month && it.date < month.plusMonths(1) && !it.isSplit && it.status != STATUS_ARCHIVE }
+        .filter { it.date >= month && it.date < endExclusive && !it.isSplit && it.status != STATUS_ARCHIVE }
         .groupBy { it.category?.substringBefore(DEFAULT_CATEGORY_PATH_SEPARATOR) }
         .map { (root, entries) ->
             val children = entries.groupBy { it.category }.map { (path, rows) ->
@@ -68,9 +78,9 @@ fun Iterable<DashboardEntry>.dashboardCategoryGroups(month: LocalDate): List<Das
         .sortedByDescending { kotlin.math.abs(it.amount.toDouble()) }
 
 fun Iterable<DashboardEntry>.dashboardCategoryEntries(
-    month: LocalDate, path: String?, includeDescendants: Boolean
+    month: LocalDate, path: String?, includeDescendants: Boolean, endExclusive: LocalDate = month.plusMonths(1)
 ): List<DashboardEntry> = filter { entry ->
-    entry.date >= month && entry.date < month.plusMonths(1) && !entry.isSplit &&
+    entry.date >= month && entry.date < endExclusive && !entry.isSplit &&
         entry.status != STATUS_ARCHIVE &&
         (entry.category == path || (path != null && includeDescendants &&
             entry.category?.startsWith(path + DEFAULT_CATEGORY_PATH_SEPARATOR) == true))
@@ -103,13 +113,14 @@ fun overviewMonths(
     month: LocalDate,
     openingBalance: Long,
     balanceGroups: List<CalendarGroup>,
-    displayedGroups: List<CalendarGroup> = balanceGroups
+    displayedGroups: List<CalendarGroup> = balanceGroups,
+    monthStart: Int = 1
 ): List<OverviewMonth> {
     val first = YearMonth.from(month).minusMonths(3)
-    val balancesByMonth = balanceGroups.groupBy { YearMonth.from(it.date) }
-    val displayedByMonth = displayedGroups.groupBy { YearMonth.from(it.date) }
-    var balance = openingBalance + balanceGroups.asSequence()
-        .filter { YearMonth.from(it.date) < first }
+    val balancesByMonth = balanceGroups.groupBy { dashboardMonthFor(it.date, monthStart) }
+    val displayedByMonth = displayedGroups.groupBy { dashboardMonthFor(it.date, monthStart) }
+    var balance = openingBalance + balancesByMonth.entries.asSequence()
+        .filter { it.key < first }.flatMap { it.value.asSequence() }
         .sumOf { it.income + it.expenses + it.transfers }
     return List(12) { offset ->
         val current = first.plusMonths(offset.toLong())

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="general_start_page">صفحة البداية</string>
+    <string name="general_configure_tabs">تكوين علامات التبويب</string>
+    <string name="general_scroll_toolbar">تمرير شريط الأدوات</string>
+    <string name="general_left_amount">المبلغ المعروض في أسفل اليسار</string>
+    <string name="general_right_amount">المبلغ المعروض في أسفل اليمين</string>
+    <string name="general_amount_empty">فارغ</string>
+    <string name="general_confirm_exit">تأكيد الخروج</string>
+    <string name="general_confirm_exit_summary">عرض رسالة تأكيد عند الخروج من التطبيق</string>
+    <string name="general_exit_prompt">هل تريد الخروج من التطبيق؟</string>
+    <string name="general_exit_action">خروج</string>
+    <string name="general_reset_settings">إعادة ضبط الإعدادات العامة</string>
+    <string name="general_reset_action">إعادة تعيين</string>
+    <string name="general_reset_prompt">هل تريد استعادة الإعدادات الافتراضية لهذه الصفحة؟ ستبقى حساباتك ومعاملاتك محفوظة.</string>
+    <string name="general_show_tab_icons">إظهار أيقونات علامات التبويب</string>
+    <string name="general_reorder_tabs">اضغط مطولًا على علامة تبويب لتغيير ترتيبها.</string>
+    <string name="general_show_tab">إظهار علامة التبويب</string>
+    <string name="general_tab_up">نقل لأعلى</string>
+    <string name="general_tab_down">نقل لأسفل</string>
+</resources>

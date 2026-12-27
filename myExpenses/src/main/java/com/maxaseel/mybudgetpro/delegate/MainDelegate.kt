@@ -211,6 +211,9 @@ abstract class MainDelegate(
     }
 
     override fun createAdapters(withTypeSpinner: Boolean, withAutoFill: Boolean) {
+        if (!prefHandler.getBoolean(PrefKey.INPUT_PERSON, true)) {
+            viewBinding.PayeeRow.isVisible = false
+        }
         viewBinding.Payee.createPayeeAdapter(
             withInputMethodNeeded =
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&

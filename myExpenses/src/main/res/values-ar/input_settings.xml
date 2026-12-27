@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="input_settings_title">الإدخال</string>
+    <string name="input_completion_frequency">الأكثر استخدامًا في المعاملات</string>
+    <string name="input_full_text_summary">البحث داخل الأسماء والملاحظات وأسماء الفئات دون كتابة رمز بدل.</string>
+    <string name="input_automatic">تلقائي</string>
+    <string name="input_payment_type">طريقة الدفع</string>
+    <string name="input_person_title">الشخص</string>
+    <string name="input_group_title">المجموعة</string>
+    <string name="input_group_summary">استخدم وسمًا لتجميع المعاملات الجديدة.</string>
+    <string name="input_group_default_title">المجموعة الافتراضية</string>
+    <string name="input_watch_title">المراقبة</string>
+    <string name="input_watch_summary">ضع المعاملات المهمة تحت المراقبة من شاشة التعديل، وافتح قائمة المراقبة من القائمة الجانبية.</string>
+    <string name="input_watch_action">مراقبة هذه المعاملة</string>
+    <string name="input_watch_list">قائمة المراقبة</string>
+    <string name="input_watch_close">عرض كل المعاملات</string>
+    <string name="input_clearing_title">حالة التسوية</string>
+    <string name="input_clearing_summary">إظهار خيار التسوية في الحسابات التي تدعمها.</string>
+    <string name="input_cleared_default_title">تمت التسوية افتراضيًا</string>
+    <string name="input_cleared_balance_title">تجاهل المعاملات غير المسوّاة</string>
+    <string name="input_cleared_balance_summary">عرض الرصيد المسوّى في الرئيسية للحسابات التي تدعم التسوية.</string>
+    <string name="input_media_folder_title">مكان حفظ الصور وملفات PDF</string>
+    <string name="input_media_folder_choose">اختر مجلدًا للنسخ وتصدير PDF</string>
+    <string name="input_media_folder_error">المجلد غير متاح أو لا يسمح بالكتابة.</string>
+    <string name="input_media_copy_error">حُفظت المعاملة، لكن تعذّر حفظ نسخة في المجلد المحدد.</string>
+    <string name="input_reset_title">إعادة ضبط إعدادات الإدخال</string>
+</resources>

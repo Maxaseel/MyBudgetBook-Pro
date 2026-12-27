@@ -145,6 +145,7 @@ import com.maxaseel.mybudgetpro.ui.ExchangeRateEdit
 import com.maxaseel.mybudgetpro.ui.IDiscoveryHelper
 import com.maxaseel.mybudgetpro.util.PermissionHelper
 import com.maxaseel.mybudgetpro.util.PictureDirHelper
+import com.maxaseel.mybudgetpro.util.INPUT_WATCH_TAG
 import com.maxaseel.mybudgetpro.util.Utils
 import com.maxaseel.mybudgetpro.util.checkMenuIcon
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
@@ -851,6 +852,7 @@ open class ExpenseEdit :
 
     private fun observeTags() {
         viewModel.tagsLiveData.observe(this) { tags ->
+            if (prefHandler.getBoolean(PrefKey.INPUT_WATCH, false)) invalidateOptionsMenu()
             if (::delegate.isInitialized) {
                 delegate.showTags(tags) { tag ->
                     viewModel.removeTag(tag)
@@ -1302,8 +1304,16 @@ open class ExpenseEdit :
         return super.onPrepareOptionsMenu(menu)
     }
 
+    private val watchMenuId = View.generateViewId()
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         super.onCreateOptionsMenu(menu)
+        if (!isSplitPartOrTemplate && prefHandler.getBoolean(PrefKey.INPUT_WATCH, false)) {
+            menu.add(Menu.NONE, watchMenuId, 0, R.string.input_watch_action).apply {
+                isCheckable = true
+                isChecked = viewModel.tagsLiveData.value.orEmpty().any { it.label == INPUT_WATCH_TAG }
+            }
+        }
         if (!isTemplate) {
             menu.add(Menu.NONE, R.id.SAVE_AND_NEW_COMMAND, 0, R.string.menu_save_and_new)
                 .setCheckable(true)
@@ -1350,8 +1360,17 @@ open class ExpenseEdit :
         return true
     }
 
-    override fun onOptionsItemSelected(item: MenuItem) =
-        handleTemplateMenuItem(item) || super.onOptionsItemSelected(item)
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == watchMenuId) {
+            lifecycleScope.launch {
+                viewModel.toggleWatch().join()
+                setDirty()
+                invalidateOptionsMenu()
+            }
+            return true
+        }
+        return handleTemplateMenuItem(item) || super.onOptionsItemSelected(item)
+    }
 
     private fun handleTemplateMenuItem(item: MenuItem): Boolean =
         menuItem2TemplateMap[item.itemId]?.let {
@@ -1686,6 +1705,9 @@ open class ExpenseEdit :
 
     private fun onSaved(result: Result<TransactionEditResult>) {
         result.onSuccess { transaction ->
+            if (transaction.attachmentCopyFailed) {
+                android.widget.Toast.makeText(this, R.string.input_media_copy_error, android.widget.Toast.LENGTH_LONG).show()
+            }
             if (!isSplitPartOrTemplate) {
                 TransactionReminder.save(this, transaction.id, dateEditBinding.DateButton.date,
                     if (reminderDays < 0) null else ReminderChoice(reminderDays, reminderMinutes))

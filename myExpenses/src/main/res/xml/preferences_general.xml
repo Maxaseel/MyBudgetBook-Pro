@@ -3,15 +3,40 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/settings_general">
     <com.maxaseel.mybudgetpro.preference.HeaderPreference />
-    <Preference android:title="@string/settings_completion_order"
-        android:summary="@string/settings_completion_alphabet" android:selectable="false" />
+    <ListPreference android:key="dashboard_start_tab"
+        android:icon="@drawable/ic_view"
+        android:title="@string/general_start_page" app:useSimpleSummaryProvider="true" />
+    <Preference android:key="dashboard_tabs"
+        android:icon="@drawable/ic_table_chart"
+        android:title="@string/general_configure_tabs" />
+    <SwitchPreferenceCompat android:key="dashboard_scroll_toolbar"
+        android:icon="@drawable/ic_swap_vert" android:defaultValue="false"
+        android:title="@string/general_scroll_toolbar" />
+    <ListPreference android:key="dashboard_footer_left"
+        android:icon="@drawable/ic_action_balance" android:defaultValue="CashFlow"
+        android:title="@string/general_left_amount" app:useSimpleSummaryProvider="true" />
+    <ListPreference android:key="dashboard_footer_right"
+        android:icon="@drawable/balance_scale" android:defaultValue="Balance"
+        android:title="@string/general_right_amount" app:useSimpleSummaryProvider="true" />
+    <ListPreference android:key="@string/pref_group_month_starts_key"
+        android:icon="@drawable/ic_event" android:defaultValue="1"
+        android:title="@string/preferences_month_start_date_title" app:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat android:key="dashboard_confirm_exit"
+        android:icon="@drawable/ic_warning" android:defaultValue="false"
+        android:title="@string/general_confirm_exit" android:summary="@string/general_confirm_exit_summary" />
+    <Preference android:key="general_completion_link"
+        android:icon="@drawable/ic_menu_sort" android:title="@string/settings_completion_order"
+        android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesInputFragment" />
     <SwitchPreferenceCompat android:key="@string/pref_auto_fill_key"
+        android:icon="@drawable/ic_action_apply_edit"
         android:defaultValue="false" android:title="@string/autofill"
         android:summary="@string/pref_auto_fill_summary" />
     <SwitchPreferenceCompat android:key="general_person_search_contains"
+        android:icon="@drawable/ic_menu_search"
         android:defaultValue="false" android:title="@string/settings_completion_full_text"
         android:summary="@string/settings_completion_full_text_summary" />
     <ListPreference android:key="general_default_account"
+        android:icon="@drawable/account_balance"
         android:title="@string/settings_default_account" android:defaultValue=""
         app:useSimpleSummaryProvider="true" />
     <Preference android:title="@string/pref_manage_methods_title"
@@ -20,9 +45,16 @@
             android:targetPackage="@string/application_id" />
     </Preference>
     <ListPreference android:key="general_default_method"
+        android:icon="@drawable/funding"
         android:title="@string/settings_default_method" android:defaultValue=""
         app:useSimpleSummaryProvider="true" />
     <ListPreference android:key="general_default_person"
+        android:icon="@drawable/ic_account_circle"
         android:title="@string/settings_default_person" android:defaultValue=""
         app:useSimpleSummaryProvider="true" />
+    <PreferenceCategory android:title="@string/general_reset_settings">
+        <Preference android:key="general_reset_settings"
+            android:icon="@drawable/ic_menu_close_clear_cancel"
+            android:title="@string/general_reset_action" />
+    </PreferenceCategory>
 </PreferenceScreen>

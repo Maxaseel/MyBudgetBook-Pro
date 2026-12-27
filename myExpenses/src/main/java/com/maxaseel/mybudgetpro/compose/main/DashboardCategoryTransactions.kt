@@ -74,13 +74,15 @@ internal fun DashboardCategoryTransactions(
     locale: Locale,
     format: (Long) -> String,
     onClose: () -> Unit,
-    onTransaction: (DashboardEntry) -> Unit
+    onTransaction: (DashboardEntry) -> Unit,
+    rangeStart: LocalDate = month,
+    rangeEndExclusive: LocalDate = month.plusMonths(1)
 ) {
     var kind by rememberSaveable(selection) { mutableIntStateOf(0) }
     var newestFirst by rememberSaveable(selection) { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
-    val visible = remember(entries, selection, month, kind) {
-        entries.dashboardCategoryEntries(month, selection.path, selection.includeDescendants)
+    val visible = remember(entries, selection, rangeStart, rangeEndExclusive, kind) {
+        entries.dashboardCategoryEntries(rangeStart, selection.path, selection.includeDescendants, rangeEndExclusive)
             .filter { kind == 0 || (kind == 1 && it.amount < 0) || (kind == 2 && it.amount > 0) }
     }
     val groups = remember(visible, accounts, newestFirst) {

@@ -94,6 +94,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.util.AppDesign
+import com.maxaseel.mybudgetpro.util.DesignFont
+import com.maxaseel.mybudgetpro.util.designPalette
 import com.maxaseel.mybudgetpro.activity.ContribInfoDialogActivity.Companion.getIntentFor
 import com.maxaseel.mybudgetpro.activity.ExpenseEdit.Companion.KEY_OCR_RESULT
 import com.maxaseel.mybudgetpro.databinding.ActivityWithFragmentBinding
@@ -463,7 +466,7 @@ abstract class BaseActivity :
         DynamicColors.applyToActivityIfAvailable(
             this,
             DynamicColorsOptions.Builder().apply {
-                contentColor.takeIf { it != 0 }?.let { setContentBasedSource(it) }
+                (designPalette().primary ?: contentColor.takeIf { it != 0 })?.let { setContentBasedSource(it) }
                 if ("robolectric" != Build.FINGERPRINT) {
                     setOnAppliedCallback {
                         harmonizeColors()
@@ -521,6 +524,12 @@ abstract class BaseActivity :
                 }
             }
         )
+        when (AppDesign.read(prefHandler).font) {
+            DesignFont.System -> Unit
+            DesignFont.Sans -> theme.applyStyle(R.style.DesignFontSans, true)
+            DesignFont.Serif -> theme.applyStyle(R.style.DesignFontSerif, true)
+            DesignFont.Monospace -> theme.applyStyle(R.style.DesignFontMonospace, true)
+        }
         super.onCreate(savedInstanceState)
         injector.inject(ocrViewModel)
         tracker.init(this, licenceHandler.licenceStatus)
@@ -825,6 +834,7 @@ abstract class BaseActivity :
         }
         if (key != null && prefHandler.matches(
                 key,
+                PrefKey.APP_DESIGN,
                 PrefKey.AMOUNT_DISPLAY,
                 PrefKey.CUSTOM_DATE_FORMAT,
                 PrefKey.DB_SAFE_MODE,

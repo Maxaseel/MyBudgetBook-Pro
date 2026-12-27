@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="input_settings_title">Input</string>
+    <string name="input_completion_frequency">Most frequent transaction</string>
+    <string name="input_full_text_summary">Search within names, notes and category labels without entering a wildcard.</string>
+    <string name="input_automatic">Automatic</string>
+    <string name="input_payment_type">Payment type</string>
+    <string name="input_person_title">Person</string>
+    <string name="input_group_title">Group</string>
+    <string name="input_group_summary">Use a tag to group new transactions.</string>
+    <string name="input_group_default_title">Group (default)</string>
+    <string name="input_watch_title">Watch</string>
+    <string name="input_watch_summary">Mark important transactions in the editor and open the watch list from the side menu.</string>
+    <string name="input_watch_action">Watch this transaction</string>
+    <string name="input_watch_list">Watch list</string>
+    <string name="input_watch_close">Show all transactions</string>
+    <string name="input_clearing_title">Clearing status</string>
+    <string name="input_clearing_summary">Show the clearing control in accounts that support reconciliation.</string>
+    <string name="input_cleared_default_title">Cleared by default</string>
+    <string name="input_cleared_balance_title">Ignore uncleared transactions</string>
+    <string name="input_cleared_balance_summary">Use the cleared balance on the dashboard for accounts that support reconciliation.</string>
+    <string name="input_media_folder_title">Storage location for photos and PDFs</string>
+    <string name="input_media_folder_choose">Select a folder for copies and PDF exports</string>
+    <string name="input_media_folder_error">The folder is unavailable or cannot be written to.</string>
+    <string name="input_media_copy_error">Transaction saved, but a copy could not be written to the selected folder.</string>
+    <string name="input_reset_title">Reset input settings</string>
+</resources>

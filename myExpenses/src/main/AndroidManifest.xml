@@ -188,6 +188,7 @@
             android:exported="false"
             android:theme="@style/Translucent" />
         <activity android:name=".activity.CsvImportActivity" />
+        <activity android:name=".activity.DesignActivity" android:exported="false" />
         <activity
             android:name=".activity.PreferenceActivity"
             android:exported="false">
