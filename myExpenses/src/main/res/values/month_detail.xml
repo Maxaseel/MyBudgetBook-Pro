@@ -1,0 +1,16 @@
+<resources>
+    <string name="month_sort_date_balance_flow_new">Date (balance and cash flow) (newest)</string>
+    <string name="month_sort_date_balance_flow_old">Date (balance and cash flow) (oldest)</string>
+    <string name="month_sort_date_flow_new">Date (cash flow) (newest)</string>
+    <string name="month_sort_date_flow_old">Date (cash flow) (oldest)</string>
+    <string name="month_sort_date_balance_new">Date (balance) (newest)</string>
+    <string name="month_sort_date_balance_old">Date (balance) (oldest)</string>
+    <string name="month_sort_amount_large">Amount (largest)</string>
+    <string name="month_sort_amount_small">Amount (smallest)</string>
+    <string name="month_sort_name_asc">Name (A to Z)</string>
+    <string name="month_sort_name_desc">Name (Z to A)</string>
+    <string name="month_sort_category_asc">Category (A to Z)</string>
+    <string name="month_sort_category_desc">Category (Z to A)</string>
+    <string name="month_sort_account_asc">Account (A to Z)</string>
+    <string name="month_sort_account_desc">Account (Z to A)</string>
+</resources>

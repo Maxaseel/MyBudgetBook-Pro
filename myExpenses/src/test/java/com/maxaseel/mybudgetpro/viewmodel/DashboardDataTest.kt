@@ -106,12 +106,21 @@ class DashboardDataTest : BaseTestWithRepository() {
         val selected = listOf(cash, excluded)
         val selectedEntries = model.dashboardEntries(null, month, month.plusMonths(1), selected).first()
         assertThat(selectedEntries.dashboardTotals()).isEqualTo(DashboardTotals(2500, -1000, 1, 2))
+        val monthDetails = model.dashboardEntries(null, month, month.plusMonths(1), selected,
+            includeTransfers = true).first()
+        assertThat(monthDetails.filter { it.isTransfer }).isNotEmpty()
+        assertThat(monthDetails.filterNot { it.isTransfer }.dashboardTotals())
+            .isEqualTo(DashboardTotals(2500, -1000, 1, 2))
         val selectedCalendar = model.dashboardCalendarGroups(null, selected).first().getOrThrow()
         assertThat(selectedCalendar.single { it.date == month }).isEqualTo(
             CalendarGroup(month, income = 2500, expenses = -1000, transfers = -100)
         )
         val onlyExpense = AmountCriterion(Operation.EQ, listOf(-300L), currencyContext.homeCurrencyString, false)
         val filteredCalendar = model.dashboardCalendarGroups(null, selected, onlyExpense).first().getOrThrow()
+        val filteredRows = model.dashboardEntries(null, month, month.plusMonths(1), selected, onlyExpense).first()
+        assertThat(filteredRows.filterNot { it.isSplit || it.status == com.maxaseel.mybudgetpro.provider.STATUS_ARCHIVE }
+            .sumOf { it.amount }).isEqualTo(-300)
+        assertThat(filteredRows.map { it.accountId }).containsExactly(excluded)
         assertThat(filteredCalendar.single { it.date == month }).isEqualTo(
             CalendarGroup(month, income = 0, expenses = -300, transfers = 0)
         )

@@ -1,0 +1,16 @@
+<resources>
+    <string name="month_sort_date_balance_flow_new">التاريخ (الرصيد الحالي والتدفق النقدي) (الأحدث)</string>
+    <string name="month_sort_date_balance_flow_old">التاريخ (الرصيد الحالي والتدفق النقدي) (الأقدم)</string>
+    <string name="month_sort_date_flow_new">التاريخ (التدفق النقدي) (الأحدث)</string>
+    <string name="month_sort_date_flow_old">التاريخ (التدفق النقدي) (الأقدم)</string>
+    <string name="month_sort_date_balance_new">التاريخ (الرصيد الحالي) (الأحدث)</string>
+    <string name="month_sort_date_balance_old">التاريخ (الرصيد الحالي) (الأقدم)</string>
+    <string name="month_sort_amount_large">المبلغ (الأكبر)</string>
+    <string name="month_sort_amount_small">المبلغ (الأصغر)</string>
+    <string name="month_sort_name_asc">الاسم (من الألف إلى الياء)</string>
+    <string name="month_sort_name_desc">الاسم (من الياء إلى الألف)</string>
+    <string name="month_sort_category_asc">الفئة (من الألف إلى الياء)</string>
+    <string name="month_sort_category_desc">الفئة (من الياء إلى الألف)</string>
+    <string name="month_sort_account_asc">الحساب (من الألف إلى الياء)</string>
+    <string name="month_sort_account_desc">الحساب (من الياء إلى الألف)</string>
+</resources>

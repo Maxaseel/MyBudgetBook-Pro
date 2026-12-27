@@ -28,7 +28,8 @@ data class DashboardEntry(
     val transactionId: Long = 0,
     val accountId: Long = 0,
     val parentId: Long? = null,
-    val status: Int = 0
+    val status: Int = 0,
+    val isTransfer: Boolean = false
 ) {
     val detailTransactionId: Long get() = if (isPart) parentId ?: transactionId else transactionId
 }

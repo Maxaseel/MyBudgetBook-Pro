@@ -731,7 +731,8 @@ open class MyExpensesV2ViewModel(
         }.flowOn(Dispatchers.IO)
     }
 
-    fun dashboardEntries(accountId: Long?, first: LocalDate, endExclusive: LocalDate, accountIds: List<Long>? = null) =
+    fun dashboardEntries(accountId: Long?, first: LocalDate, endExclusive: LocalDate, accountIds: List<Long>? = null,
+        filter: com.maxaseel.mybudgetpro.provider.filter.Criterion? = null, includeTransfers: Boolean = false) =
         contentResolver.observeQuery(
             uriBuilderForTransactionList(accountId = accountId ?: HOME_AGGREGATE_ID).apply {
                 if (accountIds != null) {
@@ -750,16 +751,18 @@ open class MyExpensesV2ViewModel(
                 KEY_ROWID,
                 KEY_ACCOUNTID,
                 KEY_STATUS,
-                "(SELECT parent.$KEY_STATUS FROM $TABLE_TRANSACTIONS parent WHERE parent.$KEY_ROWID = $CTE_SEARCH.$KEY_PARENTID) AS dashboard_parent_status"
+                "(SELECT parent.$KEY_STATUS FROM $TABLE_TRANSACTIONS parent WHERE parent.$KEY_ROWID = $CTE_SEARCH.$KEY_PARENTID) AS dashboard_parent_status",
+                KEY_TRANSFER_PEER
             ),
-            selection = "$KEY_TRANSFER_PEER IS NULL AND " +
+            selection = (if (includeTransfers) "" else "$KEY_TRANSFER_PEER IS NULL AND ") +
                 "$KEY_CR_STATUS != ? AND $KEY_DATE >= ? AND $KEY_DATE < ?" +
-                (accountIds?.let { " AND $KEY_ACCOUNTID IN (${it.joinToString(",") { "?" }})" } ?: ""),
+                (accountIds?.let { " AND $KEY_ACCOUNTID IN (${it.joinToString(",") { "?" }})" } ?: "") +
+                (filter?.let { " AND (${it.getSelectionForParts()})" } ?: ""),
             selectionArgs = (listOf(
                 "VOID",
                 first.toStartOfDayEpoch().toString(),
                 endExclusive.toStartOfDayEpoch().toString()
-            ) + accountIds.orEmpty().map(Long::toString)).toTypedArray()
+            ) + accountIds.orEmpty().map(Long::toString) + filter?.getSelectionArgs(true).orEmpty()).toTypedArray()
         ).mapToList { cursor ->
             DashboardEntry(
                 date = epoch2LocalDate(cursor.getLong(0)),
@@ -771,7 +774,8 @@ open class MyExpensesV2ViewModel(
                 transactionId = cursor.getLong(7),
                 accountId = cursor.getLong(8),
                 parentId = if (cursor.isNull(5)) null else cursor.getLong(5),
-                status = cursor.getInt(9)
+                status = cursor.getInt(9),
+                isTransfer = !cursor.isNull(11)
             )
         }
 

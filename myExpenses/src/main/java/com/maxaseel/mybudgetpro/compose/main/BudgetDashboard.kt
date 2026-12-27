@@ -144,6 +144,8 @@ import com.maxaseel.mybudgetpro.model.Grouping
 import com.maxaseel.mybudgetpro.preference.PreferenceState
 import com.maxaseel.mybudgetpro.viewmodel.BudgetListViewModel
 import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import com.maxaseel.mybudgetpro.viewmodel.DashboardTotals
 import com.maxaseel.mybudgetpro.viewmodel.MyExpensesV2ViewModel
 import com.maxaseel.mybudgetpro.viewmodel.dashboardTotals
@@ -242,6 +244,7 @@ fun BudgetDashboard(
     }
     var amountsVisible by rememberSaveable { mutableStateOf(true) }
     var selectedCategory by rememberSaveable { mutableStateOf<DashboardCategorySelection?>(null) }
+    var selectedOverviewMonth by rememberSaveable { mutableStateOf<String?>(null) }
     val account = accounts.firstOrNull { it.id == accountId }
     val pageAccounts by viewModel.accountList.collectAsStateWithLifecycle()
     val currentPageAccount = pageAccounts.firstOrNull { it.id == selectedAccountId } ?: pageAccounts.firstOrNull()
@@ -355,6 +358,50 @@ fun BudgetDashboard(
             drawer.close()
             action()
         }
+    }
+
+    selectedOverviewMonth?.let { monthValue ->
+        val detailMonth = LocalDate.parse(monthValue)
+        val (detailStart, detailEnd) = dashboardMonthRange(detailMonth, preferences.monthStart)
+        val savedFilter = viewModel.filterPersistence.getValue(account?.id ?: 0L)
+            .whereFilter.collectAsStateWithLifecycle().value
+        var retry by remember(monthValue) { mutableStateOf(0) }
+        val detailFlow = remember(account?.id, multipleAccountIds, detailStart, detailEnd, savedFilter, retry) {
+            viewModel.dashboardEntries(account?.id, detailStart, detailEnd.plusDays(1), multipleAccountIds, savedFilter,
+                includeTransfers = true)
+                .map { Result.success(it) }.catch { emit(Result.failure(it)) }
+        }
+        val detail = key(detailFlow) { detailFlow.collectAsStateWithLifecycle(initialValue = null).value }
+        val balanceFlow = remember(account?.id, multipleAccountIds, retry) {
+            viewModel.dashboardCalendarGroups(account?.id, multipleAccountIds)
+        }
+        val balanceData = key(balanceFlow) { balanceFlow.collectAsStateWithLifecycle(initialValue = null).value }
+        BackHandler { selectedOverviewMonth = null }
+        if (detail == null || balanceData == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (detail.isFailure || balanceData.isFailure) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.dashboard_overview_error))
+                TextButton(onClick = { retry++ }) { Text(stringResource(R.string.dashboard_calendar_retry)) }
+                TextButton(onClick = { selectedOverviewMonth = null }) { Text(stringResource(R.string.menu_close)) }
+            }
+        } else {
+            val opening = account?.openingBalance ?: includedAccounts
+                .filter { multipleAccountIds != null || it.parentId == null }
+                .sumOf { it.equivalentOpeningBalance }
+            DashboardMonthTransactions(
+                detailMonth, detailStart, detailEnd.plusDays(1), detail.getOrThrow(), accounts,
+                accountTitle, balanceData.getOrThrow(), opening, locale, ::formatCalendar,
+                onClose = { selectedOverviewMonth = null },
+                onTransaction = { entry -> onAppEvent(AppEvent.ShowTransactionDetails(entry.detailTransactionId)) },
+                onAdd = {
+                    viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
+                    onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1))
+                }
+            )
+        }
+        return
     }
 
     selectedCategory?.let { selection ->
@@ -746,8 +793,7 @@ fun BudgetDashboard(
                             month, calendarResult.getOrThrow(), filteredResult.getOrThrow(),
                             openingBalance, locale, amountsVisible, ::formatCalendar,
                             onMonth = { selectedMonth ->
-                                monthKey = selectedMonth.toString()
-                                scope.launch { pagerState.animateScrollToPage(tabs.indexOf(DashboardTab.Transactions)) }
+                                selectedOverviewMonth = selectedMonth.toString()
                             },
                             onHistory = { command(MenuItem.History) },
                             monthStart = preferences.monthStart
