@@ -57,13 +57,13 @@ open class CurrencyFormatter(
     private val prefHandler: PrefHandler,
     private val application: MyApplication
 ) : ICurrencyFormatter {
-    private val numberFormats: MutableMap<Pair<String, Int>, NumberFormat> = HashMap()
+    private val numberFormats = java.util.concurrent.ConcurrentHashMap<CurrencyUnit, NumberFormat>()
 
     override fun invalidate(contentResolver: ContentResolver, currency: String?) {
         if (currency == null) {
             numberFormats.clear()
         } else {
-            numberFormats.keys.filter { it.first == currency }.forEach {
+            numberFormats.keys.filter { it.code == currency }.forEach {
                 numberFormats.remove(it)
             }
         }
@@ -93,9 +93,15 @@ open class CurrencyFormatter(
         return NumberFormat.getCurrencyInstance(application.userPreferredLocale) to true
     }
 
-    private fun getNumberFormat(currencyUnit: CurrencyUnit): NumberFormat = numberFormats.getOrPut(
-        currencyUnit.code to currencyUnit.fractionDigits
-    ) {
+    internal fun configuredFormat(currency: CurrencyUnit): DecimalFormat? =
+        AmountDisplay.read(prefHandler)?.let {
+            runCatching {
+                it.formatter(currency, application.userPreferredLocale, android.content.res.Resources.getSystem().configuration.locales[0])
+            }.getOrNull()
+        }
+
+    private fun getNumberFormat(currencyUnit: CurrencyUnit): NumberFormat = numberFormats.getOrPut(currencyUnit) {
+        configuredFormat(currencyUnit)?.let { return@getOrPut it }
         val (newFormat, isDefault) = initNumberFormat()
         val fractionDigits = currencyUnit.fractionDigits
         (newFormat as DecimalFormat).apply {
@@ -123,8 +129,8 @@ open class CurrencyFormatter(
         currency: CurrencyUnit,
         configure: ((DecimalFormat) -> Unit)?
     ): String = getNumberFormat(currency).let { nf ->
-        if (configure != null && nf is DecimalFormat) {
-            (nf.clone() as DecimalFormat).also { configure(it) }
+        if (nf is DecimalFormat) {
+            (nf.clone() as DecimalFormat).also { configure?.invoke(it) }
         } else {
             nf
         }

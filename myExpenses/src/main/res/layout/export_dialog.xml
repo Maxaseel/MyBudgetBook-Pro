@@ -383,7 +383,7 @@
                 </LinearLayout>
             </TableRow>
 
-            <TableRow android:gravity="center_vertical">
+            <TableRow android:id="@+id/exportDecimalSeparatorRow" android:gravity="center_vertical">
 
                 <TextView
                     style="@style/FormLabel.Condensed"

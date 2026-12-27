@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="currency_system_format">تنسيق النظام (%1$s)</string>
+    <string name="currency_app_format">تنسيق لغة التطبيق (%1$s)</string>
+    <string name="currency_custom_format">تنسيق عملة مخصص</string>
+    <string name="currency_countries">الدول</string>
+    <string name="currency_grouping">فاصل الآلاف</string>
+    <string name="currency_decimal">الفاصل العشري</string>
+    <string name="currency_digits">الخانات العشرية</string>
+    <string name="currency_custom_symbol_hint">رمز العملة (اختياري)</string>
+    <string name="currency_symbol_position">موضع رمز العملة</string>
+    <string name="currency_left">يسار</string>
+    <string name="currency_right">يمين</string>
+    <string name="currency_negative_parentheses">إظهار المبالغ السالبة بين قوسين</string>
+    <string name="currency_space">مسافة</string>
+    <string name="currency_no_grouping">بدون فاصل</string>
+    <string name="currency_distinct_separators">اختر فاصلين مختلفين للآلاف والعشري</string>
+    <string name="currency_save">حفظ</string>
+    <string name="currency_use_legacy">إعادة ضبط تنسيق العملة</string>
+    <string name="currency_use_legacy_summary">استعادة الإعدادات الافتراضية للعرض والتصدير</string>
+</resources>

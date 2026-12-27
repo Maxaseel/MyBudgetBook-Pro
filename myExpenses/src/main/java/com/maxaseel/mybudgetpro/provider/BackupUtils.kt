@@ -141,8 +141,8 @@ private fun requireBackupFile(
 ): DocumentFile? = AppDirHelper.timeStampedFile(
     parentDir = appDir,
     prefix = prefix,
-    mimeType = if (encrypted) "application/octet-stream" else "application/zip",
-    extension = if (encrypted) "enc" else "zip"
+    mimeType = if (encrypted) BackupFolder.ENCRYPTED_MIME_TYPE else BackupFolder.ZIP_MIME_TYPE,
+    extension = if (encrypted) BackupFolder.ENCRYPTED_EXTENSION else "zip"
 )
 
 fun getBackupDbFile(backupDir: File?) = File(backupDir, BACKUP_DB_FILE_NAME)
@@ -152,8 +152,8 @@ fun getBackupDataStoreFile(backupDir: File?) = File(backupDir, BACKUP_DATASTORE_
 internal fun createNamedBackup(directory: DocumentFile, requestedName: String, encrypted: Boolean): DocumentFile? {
     val base = requestedName.trim().let { if (BackupFolder.isBackupName(it)) it.substringBeforeLast('.') else it }
     require(BackupFolder.validBaseName(base))
-    val extension = if (encrypted) "enc" else "zip"
-    val mimeType = if (encrypted) "application/octet-stream" else "application/zip"
+    val extension = if (encrypted) BackupFolder.ENCRYPTED_EXTENSION else "zip"
+    val mimeType = if (encrypted) BackupFolder.ENCRYPTED_MIME_TYPE else BackupFolder.ZIP_MIME_TYPE
     val existing = directory.listFiles().mapNotNull { it.name }.toHashSet()
     val name = generateSequence(1) { it + 1 }
         .map { if (it == 1) "$base.$extension" else "$base ($it).$extension" }

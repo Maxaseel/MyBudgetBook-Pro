@@ -87,6 +87,7 @@ enum class PrefKey(internal val resId: Int, internal val _key: String?) {
     DISTRIBUTION_AGGREGATE_TYPES("distributionAggregateTypes"),
     MANAGE_STALE_IMAGES(R.string.pref_manage_stale_images_key),
     CSV_IMPORT_HEADER_TO_FIELD_MAP(R.string.pref_import_csv_header_to_field_map_key),
+    AMOUNT_DISPLAY("amount_display"),
     CUSTOM_DECIMAL_FORMAT(R.string.pref_custom_decimal_format_key),
     CUSTOM_DATE_FORMAT(R.string.pref_custom_date_format_key),
     CUSTOM_DATE_FORMAT_NEW_TRANSACTION_LIST(

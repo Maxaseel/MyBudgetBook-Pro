@@ -30,20 +30,23 @@ class BackupUtilsTest {
         val folder = temp.newFolder()
         folder.resolve("نسخة قديمة.ZIP").apply { writeText("test"); setLastModified(1_000L) }
         folder.resolve("نسخة جديدة.enc").apply { writeText("test"); setLastModified(2_000L) }
+        folder.resolve("نسخة مشفرة.MHS").apply { writeText("test"); setLastModified(3_000L) }
         folder.resolve("incomplete.zip").createNewFile()
         folder.resolve("statement.csv").writeText("test")
         folder.resolve("nested.zip").mkdir()
 
         assertThat(BackupFolder.files(DocumentFile.fromFile(folder)).map { it.name })
-            .containsExactly("نسخة جديدة.enc", "نسخة قديمة.ZIP").inOrder()
+            .containsExactly("نسخة مشفرة.MHS", "نسخة جديدة.enc", "نسخة قديمة.ZIP").inOrder()
     }
 
     @Test
     fun namedBackupKeepsExistingFilesAndUsesTheActualArchiveExtension() {
         val folder = temp.newFolder()
-        val original = folder.resolve("نسخة.enc").apply { writeText("existing") }
+        val original = folder.resolve("نسخة.mhs").apply { writeText("existing") }
         val next = createNamedBackup(DocumentFile.fromFile(folder), "نسخة.zip", encrypted = true)
-        assertThat(next?.name).isEqualTo("نسخة (2).enc")
+        assertThat(next?.name).isEqualTo("نسخة (2).mhs")
+        val plain = createNamedBackup(DocumentFile.fromFile(folder), "نسخة.mhs", encrypted = false)
+        assertThat(plain?.name).isEqualTo("نسخة.zip")
         assertThat(original.readText()).isEqualTo("existing")
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             createNamedBackup(DocumentFile.fromFile(folder), "../outside", encrypted = false)

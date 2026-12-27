@@ -58,6 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.util.AmountDisplay
 import com.maxaseel.mybudgetpro.activity.BaseMyExpenses
 import com.maxaseel.mybudgetpro.activity.PickCategoryContract
 import com.maxaseel.mybudgetpro.databinding.ExportDialogBinding
@@ -738,6 +739,8 @@ class ExportDialogFragment :
         val csv = selectedFormat == ExportFormat.CSV
         binding.DelimiterRow.isVisible = csv
         val isPdf = selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY
+        binding.exportDecimalSeparatorRow.isVisible = selectedFormat != ExportFormat.XLSX &&
+            (!(isPdf || selectedFormat == ExportFormat.HTML) || AmountDisplay.read(prefHandler) == null)
         binding.exportPdfColumns.isVisible = isPdf
         binding.exportPdfHeaderColor.isVisible = isPdf
         binding.exportPdfHeaderSize.isVisible = isPdf

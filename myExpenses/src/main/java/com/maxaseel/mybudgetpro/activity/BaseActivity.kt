@@ -825,6 +825,7 @@ abstract class BaseActivity :
         }
         if (key != null && prefHandler.matches(
                 key,
+                PrefKey.AMOUNT_DISPLAY,
                 PrefKey.CUSTOM_DATE_FORMAT,
                 PrefKey.DB_SAFE_MODE,
                 PrefKey.GROUP_MONTH_STARTS,

@@ -321,6 +321,7 @@ class PreferenceActivity :
                 updateAllWidgets()
             }
 
+            getKey(PrefKey.AMOUNT_DISPLAY),
             getKey(PrefKey.CUSTOM_DECIMAL_FORMAT) -> currencyFormatter.invalidate(contentResolver)
 
             getKey(PrefKey.PROTECTION_ENABLE_ACCOUNT_WIDGET) ->

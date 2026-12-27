@@ -5,6 +5,9 @@ import android.view.View
 import java.math.RoundingMode
 import java.util.Locale
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.util.amountDisplay
+import com.maxaseel.mybudgetpro.util.formatter
+import java.text.DecimalFormat
 import com.maxaseel.mybudgetpro.model.CurrencyContext
 import com.maxaseel.mybudgetpro.model.ExportFormat
 import com.maxaseel.mybudgetpro.model.TransactionDTO
@@ -36,7 +39,10 @@ class HtmlExporter(
 
     override val categoryPathSeparator = " > "
 
+    private var displayFormat: DecimalFormat? = null
+
     override fun header(context: Context): String {
+        displayFormat = context.amountDisplay()?.formatter(currencyUnit, context)
         val title = escapeHtml(context.getString(R.string.menu_export) + " - " + account.label)
         return buildString {
             append("<!DOCTYPE html>\n<html lang=\"")
@@ -92,7 +98,7 @@ class HtmlExporter(
         val amount = dto.amount.setScale(currencyUnit.fractionDigits, RoundingMode.HALF_UP)
         val cls = if (amount.signum() >= 0) "num in" else "num ex"
         sb.append("<td class=\"").append(cls).append("\">")
-            .append(escapeHtml(nfFormat.format(amount)))
+            .append(escapeHtml(displayFormat?.format(dto.amount) ?: nfFormat.format(amount)))
             .append("</td>")
         sb.append("<td>").append(escapeHtml(dto.comment ?: "")).append("</td>")
         sb.append("</tr>\n")

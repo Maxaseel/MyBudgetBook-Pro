@@ -22,6 +22,7 @@ import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.OnboardingActivity
 import com.maxaseel.mybudgetpro.databinding.RestoreFromCloudBinding
 import com.maxaseel.mybudgetpro.sync.json.AccountMetaData
+import com.maxaseel.mybudgetpro.util.BackupFolder
 
 class RestoreFromCloudDialogFragment :
     DialogViewBinding<RestoreFromCloudBinding>(),
@@ -194,7 +195,7 @@ class RestoreFromCloudDialogFragment :
         if ((parent.parent as LinearLayout).id == R.id.backup_list_container) {
             val item = backupAdapter!!.getItem(position)!!
             binding.passwordLayout.passwordLayout.visibility =
-                if (item.endsWith("enc") || item.endsWith("bin")) View.VISIBLE else View.GONE
+                if (BackupFolder.isEncryptedBackupName(item) || item.endsWith("bin", ignoreCase = true)) View.VISIBLE else View.GONE
         }
         configureSubmit()
     }

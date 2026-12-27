@@ -19,6 +19,8 @@ import com.maxaseel.mybudgetpro.model.TransactionDTO
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.provider.filter.Criterion
 import com.maxaseel.mybudgetpro.util.Utils
+import com.maxaseel.mybudgetpro.util.amountDisplay
+import com.maxaseel.mybudgetpro.util.formatter
 import java.io.File
 import java.io.IOException
 import java.math.BigDecimal
@@ -127,9 +129,11 @@ class PdfExporter(
                         headerStyle.styledText(text, writer.baseFontSizePt), PdfTextStyle.BOLD,
                         PdfAlign.CENTER, padding = padding, borders = borders, backgroundColor = headerStyle.color
                     )
+                    val display = context.amountDisplay()
                     val formats = mutableMapOf<String, DecimalFormat>()
                     fun formatAmount(currency: String, amount: BigDecimal): String = formats.getOrPut(currency) {
-                        Utils.getDecimalFormat(context.injector.currencyContext()[currency], decimalSeparator).apply {
+                        val unit = context.injector.currencyContext()[currency]
+                        display?.formatter(unit, context) ?: Utils.getDecimalFormat(unit, decimalSeparator).apply {
                             isGroupingUsed = true
                             decimalFormatSymbols = decimalFormatSymbols.apply {
                                 groupingSeparator = if (decimalSeparator == '.') ',' else '.'
@@ -171,13 +175,17 @@ class PdfExporter(
                             if (includeTotals) pageTotals.stage(pdfAmountContribution(entry))
                             val values = pdfRowValues(entry, columns)
                             row(columns.zip(values).map { (column, value) ->
-                                val display = if (column == PdfColumn.STATUS && value.isNotEmpty()) {
+                                val cellText = if (display != null && column == PdfColumn.AMOUNT) {
+                                    formatAmount(entry.getString("currency"), amount)
+                                } else if (display != null && column == PdfColumn.ORIGINAL_AMOUNT && value.isNotEmpty() && entry.optString("originalCurrency").isNotEmpty()) {
+                                    formatAmount(entry.getString("originalCurrency"), BigDecimal(value))
+                                } else if (column == PdfColumn.STATUS && value.isNotEmpty()) {
                                     runCatching { context.getString(CrStatus.valueOf(value).toStringRes()) }.getOrDefault(value)
                                 } else value
                                 val style = if (column == PdfColumn.AMOUNT) {
                                     if (amount.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME
                                 } else if (entry.getBoolean("part")) PdfTextStyle.SMALL else PdfTextStyle.NORMAL
-                                PdfCell.text(display, style, PdfAlign.CENTER, padding = padding, borders = borders)
+                                PdfCell.text(cellText, style, PdfAlign.CENTER, padding = padding, borders = borders)
                             })
                             if (withSummary) addPdfSummary(summaries, entry, columns, context.getString(R.string.unmapped))
                         } } }
@@ -193,12 +201,7 @@ class PdfExporter(
                         )) {
                             summaries.forEach { (key, values) ->
                                 val total = values.first.add(values.second)
-                                val formatted = Utils.getDecimalFormat(context.injector.currencyContext()[key.second], decimalSeparator).apply {
-                                    isGroupingUsed = true
-                                    decimalFormatSymbols = decimalFormatSymbols.apply {
-                                        groupingSeparator = if (decimalSeparator == '.') ',' else '.'
-                                    }
-                                }.format(total)
+                                val formatted = formatAmount(key.second, total)
                                 row(PdfCell.text(key.first, align = PdfAlign.CENTER, padding = padding, borders = borders),
                                     PdfCell.text(formatted + if (PdfColumn.CURRENCY in columns) " ${key.second}" else "", if (total.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME, PdfAlign.CENTER, padding = padding, borders = borders))
                             }

@@ -9,6 +9,9 @@ import java.io.IOException
 
 /** A device-local folder choice, independent of preferences replaced by a restore. */
 internal object BackupFolder {
+    const val ENCRYPTED_EXTENSION = "mhs"
+    const val ENCRYPTED_MIME_TYPE = "application/octet-stream"
+    const val ZIP_MIME_TYPE = "application/zip"
     private const val KEY = "folder"
     private fun settings(context: Context) =
         context.getSharedPreferences("manual_backup_folder", Context.MODE_PRIVATE)
@@ -45,7 +48,10 @@ internal object BackupFolder {
         BackupFile(file.uri, name, size, file.lastModified())
     }.sortedWith(compareByDescending<BackupFile> { it.modified }.thenBy { it.name })
 
-    fun isBackupName(name: String) = name.endsWith(".zip", true) || name.endsWith(".enc", true)
+    fun isEncryptedBackupName(name: String) =
+        name.endsWith(".$ENCRYPTED_EXTENSION", ignoreCase = true) || name.endsWith(".enc", ignoreCase = true)
+
+    fun isBackupName(name: String) = name.endsWith(".zip", ignoreCase = true) || isEncryptedBackupName(name)
 
     fun validBaseName(name: String) = name.isNotBlank() && name != "." && name != ".." &&
         name.none { it == '/' || it == '\\' || it.isISOControl() }

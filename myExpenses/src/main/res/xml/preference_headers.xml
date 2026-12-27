@@ -23,6 +23,11 @@
         android:title="@string/settings_general" />
 
     <Preference
+        android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesCurrencyFragment"
+        android:key="currency_display"
+        android:title="@string/currency" />
+
+    <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferenceDataFragment"
         android:key="data"
         android:title="@string/data" />

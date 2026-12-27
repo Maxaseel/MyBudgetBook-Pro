@@ -28,6 +28,7 @@ import eltos.simpledialogfragment.form.Input
 import eltos.simpledialogfragment.form.SimpleFormDialog
 import javax.inject.Inject
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.util.BackupFolder
 import com.maxaseel.mybudgetpro.dialog.BackupSourcesDialogFragment
 import com.maxaseel.mybudgetpro.dialog.ConfirmBackupDialogFragment
 import com.maxaseel.mybudgetpro.dialog.ConfirmationDialogFragment
@@ -132,7 +133,8 @@ class BackupRestoreActivity :
                                     this,
                                     uris,
                                     prefHandler.requireString(PrefKey.SHARE_TARGET, "").trim(),
-                                    "application/zip"
+                                    if (BackupFolder.isEncryptedBackupName(file.name.orEmpty()))
+                                        BackupFolder.ENCRYPTED_MIME_TYPE else BackupFolder.ZIP_MIME_TYPE
                                 )
                             }
                             extraData.fold(

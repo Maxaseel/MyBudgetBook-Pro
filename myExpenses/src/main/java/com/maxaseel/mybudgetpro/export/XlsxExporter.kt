@@ -9,6 +9,8 @@ import com.maxaseel.mybudgetpro.model.ExportFormat
 import com.maxaseel.mybudgetpro.model.TransactionDTO
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.provider.filter.Criterion
+import com.maxaseel.mybudgetpro.util.AmountDisplay
+import com.maxaseel.mybudgetpro.util.amountDisplay
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
@@ -25,7 +27,11 @@ class XlsxExporter(
 ) : AbstractExporter(account, currencyContext, filter, notYetExportedP, dateFormat, decimalSeparator, ENCODING_UTF_8) {
     override val format = ExportFormat.XLSX
     override val useCategoryOfFirstPartForParent = false
-    override fun header(context: Context): String? = null
+    private var styledAmount = false
+    override fun header(context: Context): String? {
+        styledAmount = context.amountDisplay()?.mode == "custom"
+        return null
+    }
     override fun recordDelimiter(isLastLine: Boolean): String? = null
 
     override fun TransactionDTO.marshall(categoryPaths: Map<Long, List<String>>): String =
@@ -40,7 +46,9 @@ class XlsxExporter(
                         ?: dto.catId?.let { categoryPaths[it]?.joinToString(" > ") }.orEmpty(),
                     account.label
                 ).forEach { append(textCell(it)) }
-                append("<c t=\"n\"><v>").append(dto.amount.toPlainString()).append("</v></c>")
+                append("<c t=\"n\"")
+                if (styledAmount) append(" s=\"1\"")
+                append("><v>").append(dto.amount.toPlainString()).append("</v></c>")
                 listOf(
                     dto.currency, dto.comment.orEmpty(), dto.methodLabel.orEmpty(),
                     dto.status?.name.orEmpty(), dto.referenceNumber.orEmpty(),
@@ -90,11 +98,26 @@ class XlsxExporter(
         private fun textCell(text: String) =
             "<c t=\"inlineStr\"><is><t xml:space=\"preserve\">${xmlText(text)}</t></is></c>"
 
+        // Spreadsheet applications localize the separator tokens; the stored value stays numeric.
+        internal fun amountNumberFormat(display: AmountDisplay): String {
+            val number = (if (display.grouping.isEmpty()) "0" else "#,##0") +
+                if (display.digits > 0) "." + "0".repeat(display.digits.coerceAtMost(6)) else ""
+            val literal = display.symbol.filterNot { it.isISOControl() }.map { "\\$it" }.joinToString("")
+            val positive = when {
+                literal.isEmpty() -> number
+                display.symbolOnRight -> "$number\\ $literal"
+                else -> "$literal\\ $number"
+            }
+            val negative = if (display.parentheses) "($positive)" else "-$positive"
+            return "$positive;$negative"
+        }
+
         fun writeWorkbook(
             context: Context,
             output: Lazy<Result<DocumentFile>>,
             rows: List<File>
         ): Result<DocumentFile> = runCatching {
+            val custom = context.amountDisplay()?.takeIf { it.mode == "custom" }
             val file = output.value.getOrThrow()
             val stream = context.contentResolver.openOutputStream(file.uri, "w")
                 ?: throw IOException("openOutputStream returned null")
@@ -111,6 +134,7 @@ class XlsxExporter(
                       <Default Extension="xml" ContentType="application/xml"/>
                       <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
                       <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+                      ${if (custom != null) """<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>""" else ""}
                     </Types>
                 """.trimIndent())
                 put("_rels/.rels", """
@@ -129,7 +153,23 @@ class XlsxExporter(
                     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                     <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
                       <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+                      ${if (custom != null) """<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>""" else ""}
                     </Relationships>
+                """.trimIndent())
+                if (custom != null) put("xl/styles.xml", """
+                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                    <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                      <numFmts count="1"><numFmt numFmtId="164" formatCode="${xmlText(amountNumberFormat(custom)).replace("\"", "&quot;")}"/></numFmts>
+                      <fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>
+                      <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+                      <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+                      <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+                      <cellXfs count="2">
+                        <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+                        <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+                      </cellXfs>
+                      <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+                    </styleSheet>
                 """.trimIndent())
                 zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
                 fun write(text: String) = zip.write(text.toByteArray(Charsets.UTF_8))

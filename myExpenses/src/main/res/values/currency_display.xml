@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="currency_system_format">System format (%1$s)</string>
+    <string name="currency_app_format">App language format (%1$s)</string>
+    <string name="currency_custom_format">Custom currency format</string>
+    <string name="currency_countries">Countries</string>
+    <string name="currency_grouping">Thousands separator</string>
+    <string name="currency_decimal">Decimal separator</string>
+    <string name="currency_digits">Decimal places</string>
+    <string name="currency_custom_symbol_hint">Currency symbol (optional)</string>
+    <string name="currency_symbol_position">Symbol position</string>
+    <string name="currency_left">Left</string>
+    <string name="currency_right">Right</string>
+    <string name="currency_negative_parentheses">Show negative amounts in parentheses</string>
+    <string name="currency_space">Space</string>
+    <string name="currency_no_grouping">No separator</string>
+    <string name="currency_distinct_separators">Choose different thousands and decimal separators</string>
+    <string name="currency_save">Save</string>
+    <string name="currency_use_legacy">Reset currency format</string>
+    <string name="currency_use_legacy_summary">Restore the previous display and export defaults</string>
+</resources>

@@ -77,6 +77,9 @@ import com.maxaseel.mybudgetpro.provider.SPLIT_CATID
 import com.maxaseel.mybudgetpro.provider.filter.CategoryCriterion
 import com.maxaseel.mybudgetpro.provider.filter.Criterion
 import com.maxaseel.mybudgetpro.util.toEpoch
+import com.maxaseel.mybudgetpro.injector
+import com.maxaseel.mybudgetpro.preference.PrefKey
+import com.maxaseel.mybudgetpro.util.AmountDisplay
 
 @RunWith(RobolectricTestRunner::class)
 class ExportTest : BaseTestWithRepository() {
@@ -937,6 +940,31 @@ class ExportTest : BaseTestWithRepository() {
         expect.that(content).contains("<!DOCTYPE html>")
         expect.that(content).contains("</table>")
         expect.that(content).contains("N.N.")
+    }
+
+    @Test
+    fun customCurrencyFormatAppliesToHtmlAndKeepsExcelValuesNumeric() {
+        val preferences = context.injector.prefHandler()
+        val original = preferences.getString(PrefKey.AMOUNT_DISPLAY)
+        val account = buildAccount1()
+        repository.insertTransaction(account.id, -123456L, date = base)
+        try {
+            AmountDisplay("custom", ".", ",", 0, "USD", parentheses = true).save(preferences)
+            check(exportAll(account, ExportFormat.HTML).isSuccess)
+            expect.that(outFile.readText()).contains("(1.235 USD)")
+
+            check(exportAll(account, ExportFormat.XLSX).isSuccess)
+            java.util.zip.ZipFile(outFile).use { workbook ->
+                val sheet = workbook.getInputStream(workbook.getEntry("xl/worksheets/sheet1.xml"))
+                    .bufferedReader().use { it.readText() }
+                expect.that(sheet).contains("<c t=\"n\" s=\"1\"><v>-1234.56</v></c>")
+                val styles = workbook.getInputStream(workbook.getEntry("xl/styles.xml"))
+                    .bufferedReader().use { it.readText() }
+                expect.that(styles).contains("numFmtId=\"164\"")
+            }
+        } finally {
+            preferences.putString(PrefKey.AMOUNT_DISPLAY, original)
+        }
     }
 
     @Test
