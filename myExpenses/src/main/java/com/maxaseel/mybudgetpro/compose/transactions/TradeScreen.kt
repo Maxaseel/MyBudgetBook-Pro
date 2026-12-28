@@ -154,7 +154,9 @@ internal class TradeFormState(
     peerAccountIdState: MutableState<Long?>,
     commentState: MutableState<String>,
     linkedTransactionIdState: MutableState<Long?>,
-    errorMessageState: MutableState<Int?>
+    errorMessageState: MutableState<Int?>,
+    comment2State: MutableState<String> = mutableStateOf(""),
+    comment3State: MutableState<String> = mutableStateOf("")
 ) {
     var selectedSubaccountId by selectedSubaccountIdState
     var selectedAsset by selectedAssetState
@@ -166,6 +168,8 @@ internal class TradeFormState(
     var fundingSource by fundingSourceState
     var peerAccountId by peerAccountIdState
     var comment by commentState
+    var comment2 by comment2State
+    var comment3 by comment3State
     var linkedTransactionId by linkedTransactionIdState
     var errorMessage by errorMessageState
 
@@ -238,6 +242,8 @@ internal class TradeFormState(
         price = null
         costLegs = initialCostCategoryRefs.map { CostLegUiState(category = it) }
         comment = ""
+        comment2 = ""
+        comment3 = ""
         linkedTransactionId = null
     }
 
@@ -273,6 +279,8 @@ internal class TradeFormState(
             peerAccountId = peerAccountId,
             additionalCosts = finalAdditionalCosts,
             comment = comment,
+            comment2 = comment2,
+            comment3 = comment3,
             fundingSource = fundingSource,
             linkedTransactionId = linkedTransactionId,
             tradeId = initialTradeId
@@ -335,6 +343,8 @@ private fun rememberTradeFormState(
         mutableStateOf(initialTrade?.peerAccount?.first)
     }
     val commentState = rememberSaveable { mutableStateOf(initialTrade?.comment ?: "") }
+    val comment2State = rememberSaveable { mutableStateOf(initialTrade?.comment2 ?: "") }
+    val comment3State = rememberSaveable { mutableStateOf(initialTrade?.comment3 ?: "") }
     val linkedTransactionIdState = rememberSaveable { mutableStateOf<Long?>(null) }
     val errorMessageState = rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -350,6 +360,8 @@ private fun rememberTradeFormState(
             fundingSourceState = fundingSourceState,
             peerAccountIdState = peerAccountIdState,
             commentState = commentState,
+            comment2State = comment2State,
+            comment3State = comment3State,
             linkedTransactionIdState = linkedTransactionIdState,
             errorMessageState = errorMessageState
         )
@@ -743,6 +755,24 @@ private fun TradeScreenContent(
                     .fillMaxWidth()
                     .testTag(TestTags.Trade.COMMENT)
             )
+            var additionalNotesExpanded by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { additionalNotesExpanded = !additionalNotesExpanded }) {
+                Text(stringResource(if (additionalNotesExpanded) R.string.hide_additional_notes else R.string.show_additional_notes))
+            }
+            if (additionalNotesExpanded) {
+                OutlinedTextField(
+                    value = state.comment2,
+                    onValueChange = { state.comment2 = it },
+                    label = { Text(stringResource(R.string.notes_2)) },
+                    modifier = Modifier.fillMaxWidth().testTag("trade_note_2")
+                )
+                OutlinedTextField(
+                    value = state.comment3,
+                    onValueChange = { state.comment3 = it },
+                    label = { Text(stringResource(R.string.notes_3)) },
+                    modifier = Modifier.fillMaxWidth().testTag("trade_note_3")
+                )
+            }
         }
     }
 }

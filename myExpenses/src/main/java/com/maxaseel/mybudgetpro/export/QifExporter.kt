@@ -1,6 +1,7 @@
 package com.maxaseel.mybudgetpro.export
 
 import android.content.Context
+import java.util.Base64
 import com.maxaseel.mybudgetpro.model.CurrencyContext
 import com.maxaseel.mybudgetpro.model.ExportFormat
 import com.maxaseel.mybudgetpro.model.TransactionDTO
@@ -46,6 +47,8 @@ class QifExporter(
             comment?.takeIf { it.isNotEmpty() }?.let {
                 append("\nM").append(it.escapeNewLine())
             }
+            comment2?.let { append("\nXMBP2:").append(Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8))) }
+            comment3?.let { append("\nXMBP3:").append(Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8))) }
             fullLabel(categoryPaths)?.takeIf { it.isNotEmpty() }?.let {
                 append("\nL").append(it)
             }
@@ -64,6 +67,8 @@ class QifExporter(
                 split.comment?.takeIf { it.isNotEmpty() }?.let {
                     append("\nE").append(it)
                 }
+                split.comment2?.let { append("\nXMBP2:").append(Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8))) }
+                split.comment3?.let { append("\nXMBP3:").append(Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8))) }
                 append("\n$").append(nfFormat.format(split.amount))
             }
         }.toString()

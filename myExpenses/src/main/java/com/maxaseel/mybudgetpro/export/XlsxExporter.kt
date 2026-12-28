@@ -50,7 +50,7 @@ class XlsxExporter(
                 if (styledAmount) append(" s=\"1\"")
                 append("><v>").append(dto.amount.toPlainString()).append("</v></c>")
                 listOf(
-                    dto.currency, dto.comment.orEmpty(), dto.methodLabel.orEmpty(),
+                    dto.currency, dto.comment.orEmpty(), dto.comment2.orEmpty(), dto.comment3.orEmpty(), dto.methodLabel.orEmpty(),
                     dto.status?.name.orEmpty(), dto.referenceNumber.orEmpty(),
                     dto.attachmentFileNames?.joinToString(", ").orEmpty(),
                     dto.tagList?.joinToString(", ").orEmpty()
@@ -182,7 +182,7 @@ class XlsxExporter(
                 listOf(
                     R.string.split_transaction, R.string.date, R.string.payer_or_payee,
                     R.string.category, R.string.account, R.string.amount, R.string.currency,
-                    R.string.notes, R.string.method, R.string.status, R.string.reference_number,
+                    R.string.notes, R.string.notes_2, R.string.notes_3, R.string.method, R.string.status, R.string.reference_number,
                     R.string.attachments, R.string.tags
                 ).forEach { write(textCell(context.getString(it))) }
                 write("</row>")

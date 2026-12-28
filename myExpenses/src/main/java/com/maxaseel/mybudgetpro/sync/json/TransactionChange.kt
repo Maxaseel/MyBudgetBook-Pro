@@ -7,6 +7,8 @@ import com.maxaseel.mybudgetpro.provider.DatabaseConstants.TRANSFER_ACCOUNT_UUID
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CR_STATUS
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
 import com.maxaseel.mybudgetpro.provider.KEY_EQUIVALENT_AMOUNT
@@ -57,7 +59,9 @@ data class TransactionChange(
     val tagsV2: Set<TagInfo>? = null,
     val attachments: Set<String>? = null,
     val splitParts: List<TransactionChange>? = null,
-    val categoryInfo: List<CategoryInfo>? = null
+    val categoryInfo: List<CategoryInfo>? = null,
+    val comment2: String? = null,
+    val comment3: String? = null
 ) {
 
     val isCreate: Boolean
@@ -76,7 +80,7 @@ data class TransactionChange(
         get() = isCreate || isUpdate || isDelete
 
     val isEmpty: Boolean
-        get() = isCreateOrUpdate && comment == null && date == null && amount == null &&
+        get() = isCreateOrUpdate && comment == null && comment2 == null && comment3 == null && date == null && amount == null &&
             label == null && payeeName == null && transferAccount == null && methodLabel == null &&
             crStatus == null && referenceNumber == null && pictureUri == null &&
             splitParts == null &&
@@ -114,6 +118,8 @@ data class TransactionChange(
             timeStamp = cursor.getLong(KEY_TIMESTAMP),
             parentUuid = cursor.getStringOrNull(KEY_PARENT_UUID),
             comment = cursor.getStringOrNull(KEY_COMMENT),
+            comment2 = cursor.getStringOrNull(KEY_COMMENT_2),
+            comment3 = cursor.getStringOrNull(KEY_COMMENT_3),
             date = cursor.getLongOrNull(KEY_DATE),
             valueDate = cursor.getLongOrNull(KEY_VALUE_DATE),
             amount = cursor.getLongOrNull(KEY_AMOUNT),
@@ -134,6 +140,8 @@ data class TransactionChange(
             KEY_TIMESTAMP,
             KEY_PARENT_UUID,
             "TRIM($KEY_COMMENT) AS $KEY_COMMENT",
+            "TRIM($KEY_COMMENT_2) AS $KEY_COMMENT_2",
+            "TRIM($KEY_COMMENT_3) AS $KEY_COMMENT_3",
             KEY_DATE,
             KEY_VALUE_DATE,
             KEY_AMOUNT,

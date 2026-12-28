@@ -4,8 +4,6 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
-import org.junit.After
-import org.junit.Test
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.contract.TransactionsContract
 import com.maxaseel.mybudgetpro.db2.createParty
@@ -17,13 +15,15 @@ import com.maxaseel.mybudgetpro.testutils.ACCOUNT_LABEL_1
 import com.maxaseel.mybudgetpro.testutils.BaseExpenseEditTest
 import com.maxaseel.mybudgetpro.testutils.TestShard2
 import com.maxaseel.mybudgetpro.testutils.cleanup
+import org.junit.After
+import org.junit.Test
 
 @TestShard2
 class ExpenseEditCachedDataTest : BaseExpenseEditTest() {
 
     private lateinit var party: Party
 
-    // BUG: https://github.com/mtotschnig/MyExpenses/issues/1293
+    // BUG: upstream issue #1293
     // TODO: test all fields
     // fails on Tablet portrait
     @Test

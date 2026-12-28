@@ -305,12 +305,9 @@ abstract class BaseActivity :
         subject: String,
         body: String
     ) {
-        if (!EmailIntentBuilder.from(this)
-                .to(recipient)
-                .subject(subject)
-                .body(body)
-                .start()
-        ) {
+        val builder = EmailIntentBuilder.from(this).subject(subject).body(body)
+        if (recipient.isNotBlank()) builder.to(recipient)
+        if (!builder.start()) {
             showMessage(getString(R.string.no_app_handling_email_available))
         }
     }
@@ -332,8 +329,10 @@ abstract class BaseActivity :
 
     override fun contribFeatureCalled(feature: ContribFeature, tag: ContribPayload?) {
         when (feature) {
-            ContribFeature.BANKING -> featureViewModel.requireFeature(this, Feature.FINTS) {
-                startBanking()
+            ContribFeature.BANKING -> {
+                if (injector.bankingFeature() != null) {
+                    featureViewModel.requireFeature(this, Feature.FINTS) { startBanking() }
+                }
             }
 
             ContribFeature.WEB_UI -> featureViewModel.requireFeature(this, Feature.WEBUI) {
@@ -419,7 +418,7 @@ abstract class BaseActivity :
     open fun onFeatureAvailable(feature: Feature) {
         featureManager.initActivity(this)
         when (feature) {
-            Feature.FINTS -> startBanking()
+            Feature.FINTS -> if (injector.bankingFeature() != null) startBanking()
             Feature.WEBUI -> activateWebUi()
             else -> {}
         }
@@ -1067,8 +1066,7 @@ abstract class BaseActivity :
             }
 
             R.id.FAQ_COMMAND -> {
-                val path = (tag as? String) ?: (tag as? Bundle)?.getString(KEY_PATH)
-                startActionView("https://faq.myexpenses.mobi/$path")
+                showMessage(getString(R.string.external_help_unavailable))
                 true
             }
 

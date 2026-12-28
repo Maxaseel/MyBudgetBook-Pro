@@ -327,7 +327,7 @@ private class PrintContext(
             }
         )
 
-        Notes -> listOfNotNull(transaction.comment)
+        Notes -> listOfNotNull(transaction.comment, transaction.comment2, transaction.comment3)
 
         Payee -> listOfNotNull(transaction.party?.displayName)
 

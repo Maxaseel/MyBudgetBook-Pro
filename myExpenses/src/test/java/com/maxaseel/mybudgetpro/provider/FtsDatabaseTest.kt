@@ -11,6 +11,7 @@ import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import com.maxaseel.mybudgetpro.db2.insertTransaction
 import com.maxaseel.mybudgetpro.db2.requireParty
 import com.maxaseel.mybudgetpro.provider.filter.FtsCriterion
+import com.maxaseel.mybudgetpro.provider.filter.CommentCriterion
 import org.totschnig.shared_test.CursorSubject.Companion.useAndAssert
 
 @RunWith(RobolectricTestRunner::class)
@@ -92,6 +93,110 @@ class FtsDatabaseTest : BaseTestWithRepository() {
             movesToFirst()
             hasLong(KEY_ROWID, txId)
         }
+    }
+
+    @Test
+    fun additionalNotesAreStoredAndSearchIndexTracksUpdates() {
+        setup()
+        val txId = repository.insertTransaction(testAccountId, -500, comment = "Original").id
+        val uri = ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, txId)
+        contentResolver.update(uri, ContentValues().apply {
+            put(KEY_COMMENT_2, "ملاحظة ثانية")
+            put(KEY_COMMENT_3, "hiddenword")
+        }, null, null)
+        contentResolver.query(uri, arrayOf(KEY_COMMENT, KEY_COMMENT_2, KEY_COMMENT_3), null, null, null)
+            .useAndAssert {
+                movesToFirst()
+                hasString(KEY_COMMENT, "Original")
+                hasString(KEY_COMMENT_2, "ملاحظة ثانية")
+                hasString(KEY_COMMENT_3, "hiddenword")
+            }
+        fun countMatches(term: String): Int {
+            val criterion = FtsCriterion(term)
+            return contentResolver.query(
+                TransactionProvider.TRANSACTIONS_URI, arrayOf(KEY_ROWID),
+                criterion.getSelectionForParents("transactions_extended"),
+                criterion.getSelectionArgs(false), null
+            )!!.use { it.count }
+        }
+        assertThat(countMatches("hiddenword")).isEqualTo(1)
+        val commentCriterion = CommentCriterion("hiddenword")
+        contentResolver.query(
+            TransactionProvider.TRANSACTIONS_URI, arrayOf(KEY_ROWID),
+            commentCriterion.getSelectionForParents("transactions_extended"),
+            commentCriterion.getSelectionArgs(false), null
+        ).useAndAssert { hasCount(1); movesToFirst(); hasLong(KEY_ROWID, txId) }
+        contentResolver.update(uri, ContentValues().apply { putNull(KEY_COMMENT_3) }, null, null)
+        assertThat(countMatches("hiddenword")).isEqualTo(0)
+    }
+
+    @Test
+    fun upgradeFrom193PreservesTransactionsAndEnablesNewFields() {
+        setup()
+        val txId = repository.insertTransaction(testAccountId, -1200, comment = "legacy note").id
+        val database = db
+        val triggers = database.query(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%comment_2%'"
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        triggers.forEach { database.execSQL("DROP TRIGGER IF EXISTS \"$it\"") }
+        listOf(TABLE_TRANSACTIONS, TABLE_TEMPLATES, TABLE_CHANGES).forEach { table ->
+            database.execSQL("ALTER TABLE $table DROP COLUMN $KEY_COMMENT_2")
+            database.execSQL("ALTER TABLE $table DROP COLUMN $KEY_COMMENT_3")
+        }
+        with(TransactionDatabase(application, prefHandler)) {
+            database.createOrRefreshFts()
+            onUpgrade(database, 193, 194)
+        }
+        database.query("SELECT $KEY_COMMENT, $KEY_COMMENT_2, $KEY_COMMENT_3 FROM $TABLE_TRANSACTIONS WHERE $KEY_ROWID = $txId")
+            .useAndAssert {
+                movesToFirst()
+                hasString(KEY_COMMENT, "legacy note")
+            }
+        val uri = ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, txId)
+        contentResolver.update(uri, ContentValues().apply { put(KEY_COMMENT_2, "afterupgrade") }, null, null)
+        val criterion = FtsCriterion("afterupgrade")
+        contentResolver.query(TransactionProvider.TRANSACTIONS_URI, arrayOf(KEY_ROWID),
+            criterion.getSelectionForParents("transactions_extended"), criterion.getSelectionArgs(false), null)
+            .useAndAssert { hasCount(1); movesToFirst(); hasLong(KEY_ROWID, txId) }
+        listOf(TABLE_TRANSACTIONS, TABLE_TEMPLATES, TABLE_CHANGES).forEach { table ->
+            val names = database.query("PRAGMA table_info($table)").use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                buildList { while (cursor.moveToNext()) add(cursor.getString(nameIndex)) }
+            }
+            assertThat(names).containsAtLeast(KEY_COMMENT_2, KEY_COMMENT_3)
+        }
+    }
+
+    @Test
+    fun initialAndIncrementalSyncChangesIncludeAdditionalNotes() {
+        val account = insertAccount("Sync notes", syncAccountName = "DEBUG")
+        val transaction = repository.insertTransaction(account, -100, comment = "first")
+        val uri = ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, transaction.id)
+        contentResolver.update(uri, ContentValues().apply {
+            put(KEY_COMMENT_2, "second")
+            put(KEY_COMMENT_3, "third")
+        }, null, null)
+        contentResolver.update(
+            TransactionProvider.CHANGES_URI.buildUpon()
+                .appendQueryParameter(KEY_ACCOUNTID, account.toString())
+                .appendBooleanQueryParameter(TransactionProvider.QUERY_PARAMETER_INIT).build(),
+            ContentValues(), null, null
+        )
+        fun lastChange(): Pair<String?, String?> = db.query(
+            "SELECT $KEY_COMMENT_2, $KEY_COMMENT_3 FROM $TABLE_CHANGES WHERE $KEY_UUID = ? ORDER BY rowid DESC LIMIT 1",
+            arrayOf(transaction.data.uuid)
+        ).use { cursor ->
+            assertThat(cursor.moveToFirst()).isTrue()
+            cursor.getString(0) to cursor.getString(1)
+        }
+        assertThat(lastChange()).isEqualTo("second" to "third")
+        contentResolver.update(uri, ContentValues().apply {
+            putNull(KEY_COMMENT_2)
+            put(KEY_COMMENT_3, "changed")
+        }, null, null)
+        assertThat(lastChange()).isEqualTo("" to "changed")
     }
 
     @Test

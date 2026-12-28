@@ -73,7 +73,9 @@ data class ImportTransaction(
     val number: String?,
     val method: String?,
     val tags: List<String>?,
-    val splits: List<ImportTransaction>?
+    val splits: List<ImportTransaction>?,
+    val memo2: String? = null,
+    val memo3: String? = null
 ) {
     class Builder {
         private var date: Date = Date()
@@ -81,6 +83,8 @@ data class ImportTransaction(
         var amount: BigDecimal? = null
         var payee: String? = null
         private var memo: String? = null
+        private var memo2: String? = null
+        private var memo3: String? = null
         var category: String? = null
         var categoryClass: String? = null
         var toAccount: String? = null
@@ -97,6 +101,8 @@ data class ImportTransaction(
         fun amount(amount: BigDecimal) = apply { this.amount = amount }
         fun payee(payee: String) = apply { this.payee = payee }
         fun memo(memo: String) = apply { this.memo = memo }
+        fun memo2(memo: String) = apply { this.memo2 = memo }
+        fun memo3(memo: String) = apply { this.memo3 = memo }
         fun category(category: String) = apply { this.category = category }
         fun categoryClass(categoryClass: String) = apply { this.categoryClass = categoryClass }
         fun toAccount(toAccount: String) = apply { this.toAccount = toAccount }
@@ -117,6 +123,8 @@ data class ImportTransaction(
                 amount = it,
                 payee = payee,
                 memo = memo,
+                memo2 = memo2,
+                memo3 = memo3,
                 category = category,
                 categoryClass = categoryClass,
                 toAccount = toAccount,

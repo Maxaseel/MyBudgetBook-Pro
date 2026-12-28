@@ -91,6 +91,8 @@ class JSONExporter(
             category = catId?.let { cat -> categoryPaths[cat] },
             transferAccount = transferAccount,
             comment = comment,
+            comment2 = comment2,
+            comment3 = comment3,
             methodLabel = methodLabel,
             status = status,
             referenceNumber = referenceNumber,
@@ -115,5 +117,7 @@ data class Transaction(
     val referenceNumber: String?,
     val attachments: List<String>?,
     val tags: List<String>?,
-    val splits: List<Transaction>?
+    val splits: List<Transaction>?,
+    val comment2: String? = null,
+    val comment3: String? = null
 )

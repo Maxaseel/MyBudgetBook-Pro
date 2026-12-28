@@ -16,6 +16,8 @@ enum class PdfColumn(@param:StringRes val label: Int, val key: String, val weigh
     ACCOUNT(R.string.account, "account", 2f),
     AMOUNT(R.string.amount, "amountDisplay"),
     NOTES(R.string.notes, "notes", 2.5f),
+    NOTES_2(R.string.notes_2, "notes2", 2.5f),
+    NOTES_3(R.string.notes_3, "notes3", 2.5f),
     CURRENCY(R.string.currency, "currency"),
     METHOD(R.string.method, "method"),
     STATUS(R.string.status, "status"),
@@ -29,7 +31,8 @@ enum class PdfColumn(@param:StringRes val label: Int, val key: String, val weigh
 
 internal val defaultPdfColumns = listOf(
     PdfColumn.ROW_NUMBER, PdfColumn.NAME, PdfColumn.DATE, PdfColumn.REFERENCE, PdfColumn.MAIN_CATEGORY,
-    PdfColumn.SUBCATEGORY, PdfColumn.ACCOUNT, PdfColumn.AMOUNT, PdfColumn.NOTES
+    PdfColumn.SUBCATEGORY, PdfColumn.ACCOUNT, PdfColumn.AMOUNT, PdfColumn.NOTES,
+    PdfColumn.NOTES_2, PdfColumn.NOTES_3
 )
 
 internal fun pdfRowValues(entry: JSONObject, columns: List<PdfColumn>): List<String> =

@@ -1356,7 +1356,8 @@ abstract class BaseTransactionProvider : ContentProvider() {
     }
 
     fun getDatabaseInfo(): Bundle {
-        val db = helper.readableDatabase
+        val activeHelper = helper
+        val db = activeHelper.readableDatabase
         val sqliteVersion = try {
             db.query("SELECT sqlite_version()").use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else "Unknown"
@@ -1373,7 +1374,10 @@ abstract class BaseTransactionProvider : ContentProvider() {
             null
         }
 
-        return Bundle(2).apply {
+        return Bundle(3).apply {
+            // The active helper selects the framework or SQLCipher database independently
+            // of pending changes to the onboarding/restore preference.
+            putBoolean(TransactionProvider.KEY_PLAIN_DATABASE, activeHelper.databaseName == provideDatabaseName(false))
             putString(TransactionProvider.KEY_SQLITE_VERSION, sqliteVersion)
             putString(TransactionProvider.KEY_CIPHER_VERSION, cipherVersion)
         }
@@ -2401,8 +2405,8 @@ abstract class BaseTransactionProvider : ContentProvider() {
             val parentUUidTemplate = parentUuidExpression(TABLE_TRANSACTIONS, TABLE_TRANSACTIONS)
             try {
                 db.execSQL(
-                    """INSERT INTO $TABLE_CHANGES($KEY_TYPE, $KEY_SYNC_SEQUENCE_LOCAL, $KEY_UUID, $KEY_PARENT_UUID, $KEY_COMMENT, $KEY_DATE, $KEY_AMOUNT, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_EQUIVALENT_AMOUNT, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_CR_STATUS, $KEY_STATUS, $KEY_REFERENCE_NUMBER)
-                        SELECT '${TransactionChange.Type.created.name}', 1, $KEY_UUID, $parentUUidTemplate, $KEY_COMMENT, $KEY_DATE, $KEY_AMOUNT, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_EQUIVALENT_AMOUNT, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_CR_STATUS, $KEY_STATUS, $KEY_REFERENCE_NUMBER 
+                    """INSERT INTO $TABLE_CHANGES($KEY_TYPE, $KEY_SYNC_SEQUENCE_LOCAL, $KEY_UUID, $KEY_PARENT_UUID, $KEY_COMMENT, $KEY_COMMENT_2, $KEY_COMMENT_3, $KEY_DATE, $KEY_AMOUNT, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_EQUIVALENT_AMOUNT, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_CR_STATUS, $KEY_STATUS, $KEY_REFERENCE_NUMBER)
+                        SELECT '${TransactionChange.Type.created.name}', 1, $KEY_UUID, $parentUUidTemplate, $KEY_COMMENT, $KEY_COMMENT_2, $KEY_COMMENT_3, $KEY_DATE, $KEY_AMOUNT, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_EQUIVALENT_AMOUNT, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_CR_STATUS, $KEY_STATUS, $KEY_REFERENCE_NUMBER
                         FROM $TABLE_TRANSACTIONS ${equivalentAmountJoin(homeCurrency)}
                         WHERE $KEY_ACCOUNTID = ?""",
                     accountIdBindArgs
@@ -2553,6 +2557,8 @@ abstract class BaseTransactionProvider : ContentProvider() {
         add(KEY_ROWID)
         add(KEY_AMOUNT)
         add(KEY_COMMENT)
+        add(KEY_COMMENT_2)
+        add(KEY_COMMENT_3)
         add(KEY_CATID)
         add(KEY_PATH)
         add(KEY_ICON)

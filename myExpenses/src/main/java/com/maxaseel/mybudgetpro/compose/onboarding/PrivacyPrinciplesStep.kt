@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.FolderZip
@@ -41,7 +40,6 @@ import com.maxaseel.mybudgetpro.viewmodel.OnboardingPath
 @Composable
 fun PrivacyPrinciplesStep(
     isBusy: Boolean,
-    isBankingAvailable: Boolean,
     onSelectPath: (OnboardingPath) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -125,23 +123,7 @@ fun PrivacyPrinciplesStep(
                                     onSelectPath(OnboardingPath.SYNC)
                                 }
                             )
-                            if (isBankingAvailable) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text("Banking")
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.AccountBalance,
-                                            contentDescription = null
-                                        )
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onSelectPath(OnboardingPath.BANKING)
-                                    }
-                                )
-                            }
+
                         }
                     }
                 }

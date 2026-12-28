@@ -139,6 +139,8 @@ object DatabaseConstants {
                 KEY_VALUE_DATE,
                 "$KEY_AMOUNT AS $KEY_DISPLAY_AMOUNT",
                 KEY_COMMENT,
+                KEY_COMMENT_2,
+                KEY_COMMENT_3,
                 KEY_CATID,
                 KEY_PATH,
                 KEY_PAYEEID,

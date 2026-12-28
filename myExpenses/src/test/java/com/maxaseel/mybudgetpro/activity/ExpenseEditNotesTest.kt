@@ -1,7 +1,10 @@
 package com.maxaseel.mybudgetpro.activity
 
 import android.content.Intent
+import android.content.ContentUris
+import android.content.ContentValues
 import android.os.Looper
+import android.view.View
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.core.net.toUri
@@ -20,6 +23,9 @@ import com.maxaseel.mybudgetpro.viewmodel.TestImportDataViewModel
 import kotlinx.coroutines.runBlocking
 import org.apache.commons.csv.CSVFormat
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -54,6 +60,66 @@ class ExpenseEditNotesTest : BaseTestWithRepository() {
             accountId = account, amount = -500, comment = note, referenceNumber = "202695817825"
         )
         assertEditorFields(transaction.id, note, "202695817825")
+    }
+
+    @Test
+    fun additionalNotesCanBeExpandedAndSurviveCollapsing() {
+        val account = insertAccount("Additional notes editor")
+        val transaction = repository.insertTransaction(accountId = account, amount = -500, comment = "Ready")
+        contentResolver.update(
+            ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, transaction.id),
+            ContentValues().apply {
+                put(KEY_COMMENT_2, "الثانية")
+                put(KEY_COMMENT_3, "الثالثة")
+            }, null, null
+        )
+        ActivityScenario.launch<ExpenseEdit>(Intent(application, ExpenseEdit::class.java).apply {
+            putExtra(KEY_ROWID, transaction.id)
+        }).use { scenario ->
+            val deadline = System.currentTimeMillis() + 10000
+            var loaded = false
+            while (System.currentTimeMillis() < deadline && !loaded) {
+                shadowOf(Looper.getMainLooper()).idle()
+                scenario.onActivity { activity ->
+                    loaded = activity.findViewById<EditText>(R.id.Comment).text.toString() == "Ready"
+                }
+                if (!loaded) Thread.sleep(10)
+            }
+            assertThat(loaded).isTrue()
+            scenario.onActivity { activity ->
+                val row = activity.findViewById<View>(R.id.Comment2Row)
+                val toggle = activity.findViewById<View>(R.id.AdditionalNotesToggle)
+                assertThat(row.visibility).isEqualTo(View.GONE)
+                toggle.performClick()
+                assertThat(row.visibility).isEqualTo(View.VISIBLE)
+                assertThat(activity.findViewById<EditText>(R.id.Comment2).text.toString()).isEqualTo("الثانية")
+                assertThat(activity.findViewById<EditText>(R.id.Comment3).text.toString()).isEqualTo("الثالثة")
+                toggle.performClick()
+                toggle.performClick()
+                assertThat(activity.findViewById<EditText>(R.id.Comment2).text.toString()).isEqualTo("الثانية")
+                activity.findViewById<EditText>(R.id.Comment2).setText("الثانية بعد التعديل")
+                activity.findViewById<EditText>(R.id.Comment3).setText("الثالثة بعد التعديل")
+                toggle.performClick()
+                assertThat(row.visibility).isEqualTo(View.GONE)
+                val save = activity.findViewById<View>(R.id.fab)
+                assertThat(save.isEnabled).isTrue()
+                save.performClick()
+            }
+            val savedDeadline = System.currentTimeMillis() + 10000
+            var saved = false
+            while (System.currentTimeMillis() < savedDeadline && !saved) {
+                shadowOf(Looper.getMainLooper()).idle()
+                saved = contentResolver.query(
+                    ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, transaction.id),
+                    arrayOf(KEY_COMMENT_2, KEY_COMMENT_3), null, null, null
+                )!!.use { cursor ->
+                    cursor.moveToFirst() && cursor.getString(0) == "الثانية بعد التعديل" &&
+                        cursor.getString(1) == "الثالثة بعد التعديل"
+                }
+                if (!saved) Thread.sleep(10)
+            }
+            assertThat(saved).isTrue()
+        }
     }
 
     private fun assertEditorFields(transactionId: Long, note: String, expectedReference: String) {

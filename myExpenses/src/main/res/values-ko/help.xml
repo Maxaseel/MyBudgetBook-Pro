@@ -142,7 +142,6 @@
     <string name="help_ManageCurrencies_new">사용자 지정 통화의 경우 통화 선택 메뉴에 표시되는 레이블과 규칙에 따라 3자로 구성된 알파벳 코드를 추가로 정의합니다.</string>
     <string name="help_ManageStaleImages_info">이 화면에서 삭제된 거래에서 남겨진 이미지 파일을 처리할 수 있습니다. 항목을 길게 클릭하여 삭제하거나 (내부) 저장소 폴더에서 외부 저장소의 백업 폴더(%s)(으)로 이동하세요.</string>
     <string name="help_CsvImportActivity_info">가져올 파일을 선택한 후 파일의 인코딩 방식(UTF-8 또는 ISO-8859-1), 필드 구분 기호(쉼표, 세미콜론 또는 탭), 날짜 형식을 구성해야 합니다. 데이터를 기존 계좌 또는 통화와 계좌 유형을 구성할 수 있는 새 계좌로 가져올 수 있습니다.&lt;br&gt;&lt;br&gt;작업 표시줄의 파싱 버튼을 누르면 데이터가 표로 제공됩니다. 작업 표시줄의 버튼을 통해 가져오기를 실행하기 전에 버릴 행을 선택할 수 있으며 열을 각각의 데이터 필드에 매핑해야 합니다.&lt;br&gt;&lt;br&gt;첫 번째 행을 버릴 때 헤더 행으로 처리할지 묻는 메시지가 표시되며, 이 경우 &lt;i&gt;My Expenses&lt;/i&gt;는 헤더 셀의 내용을 기반으로 열을 자동으로 매핑하려고 시도합니다. 또한 헤더 행을 기반으로 매핑을 기억하고 다음에 동일한 헤더 형식의 파일을 가져올 때 복원합니다.</string>
-    <string name="help_ExportDialog_date_format">해석을 피하기 위해 작은따옴표(\')를 사용하여 텍스트를 인용할 수 있습니다. \'\' (작은따옴표 2개)는 작은따옴표 하나를 나타냅니다. 자세한 내용은 전체 &lt;a href="%s"&gt;사양&lt;/a&gt;을 참조하거나 support@myexpenses.mobi 로 문의하여 도움을 받으세요.</string>
     <string name="menu_create_account_help_text">새 계좌를 생성합니다. 무료 버전은 계좌 5개로 제한됩니다.</string>
     <string name="cab_close_reopen_help_text">계좌를 닫으면 데이터 변경(추가, 삭제, 편집)을 방지하지만 모든 통계 계산에 고려되도록 여전히 허용할 수 있습니다.</string>
     <string name="help_ManageSyncBackends_intro">My Expenses를 사용하면 각 계좌에 대해 서로 다른 동기화 백엔드를 구성할 수 있습니다. 예를 들어 한 계좌는 공유 폴더와 동기화하고 다른 계좌는 개인 폴더와 동기화할 수 있습니다. 이 화면에서 동기화 백엔드를 추가하거나 제거하고 원격으로 사용할 수 있는 계좌와의 동기화를 시작하거나 중지합니다. 동기화는 주기적으로 자동으로 수행되지만 여기서 백엔드를 사용하여 수동으로 실행할 수도 있습니다. My Expenses는 원격 폴더를 완벽하게 제어해야 합니다. 동기화 중 오류가 발생할 가능성이 높으므로 내용을 변경하기 위해 다른 도구가 인터페이스를 사용해서는 안 됩니다.</string>
@@ -243,4 +242,5 @@
     <string name="form_payer_or_payee_help_text">이 필드에서는 지급인/수취인을 선택하거나 생성할 수 있습니다. 이름을 입력하기 시작하면 제안이 나타납니다. 제안을 선택하지 않으면 새 거래처가 생성됩니다. 제안을 선택하면 칩으로 표시됩니다.
         &lt;br&gt;&lt;img src="ic_menu_edit"&gt; 선택한 거래처의 세부 정보를 수정합니다.
         &lt;br&gt;&lt;img src="ic_menu_close_clear_cancel"&gt; 현재 선택을 제거합니다. 그러면 텍스트 필드가 다시 나타납니다.</string>
+    <string name="help_ExportDialog_date_format">해석을 피하기 위해 작은따옴표(\')를 사용하여 텍스트를 인용할 수 있습니다. \'\' (작은따옴표 2개)는 작은따옴표 하나를 나타냅니다. 자세한 내용은 전체 &lt;a href="%s"&gt;사양&lt;/a&gt;을 참조하거나 support 로 문의하여 도움을 받으세요.</string>
 </resources>

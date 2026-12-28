@@ -74,6 +74,8 @@ class CsvImportDataFragment : Fragment() {
         R.string.time to "TIME",
         R.string.payer_or_payee to "PAYEE",
         R.string.notes to "COMMENT",
+        R.string.notes_2 to "COMMENT_2",
+        R.string.notes_3 to "COMMENT_3",
         R.string.category to "CATEGORY",
         R.string.subcategory to "SUB_CATEGORY",
         R.string.method to "METHOD",

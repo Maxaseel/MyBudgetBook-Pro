@@ -584,15 +584,6 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                         )
                     }
 
-                R.id.FINTS_SYNC_COMMAND -> (currentAccount as? FullAccount)
-                    ?.takeIf { it.bankId != null }
-                    ?.let {
-                        contribFeatureRequested(
-                            ContribFeature.BANKING,
-                            ContribPayload.Banking(it.bankId!!, it.id, it.type.id)
-                        )
-                    }
-
                 R.id.OCR_DOWNLOAD_COMMAND -> {
                     val intent = Intent(Intent.ACTION_VIEW).apply {
                         data = "market://details?id=org.totschnig.ocr.tesseract".toUri()
@@ -1032,17 +1023,6 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                 }
             }
 
-            ContribFeature.BANKING -> {
-                (tag as? ContribPayload.Banking)?.let { (bankId, accountId, accountTypeId) ->
-                    bankingFeature.startSyncFragment(
-                        bankId,
-                        accountId,
-                        accountTypeId,
-                        supportFragmentManager
-                    )
-                }
-            }
-
             ContribFeature.OCR -> featureViewModel.requireFeature(this, Feature.OCR) {
                 startCapture()
             }
@@ -1262,8 +1242,6 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                     R.id.DISTRIBUTION_COMMAND -> sumInfo.value.mappedCategories
 
                     R.id.BALANCE_COMMAND -> isReal && type.supportsReconciliation && !sealed
-
-                    R.id.FINTS_SYNC_COMMAND -> fullAccount?.bankId != null
 
                     R.id.ARCHIVE_COMMAND -> isReal && !sealed && hasItems
 
@@ -1959,11 +1937,7 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
                 "MyExpenses, before reinstalling, or upgrade to a new version." to true
 
         is SQLiteUpgradeFailedException ->
-            "Database upgrade failed. Please contact ${
-                getString(
-                    R.string.support_email
-                )
-            } !" to true
+            "Database upgrade failed." to true
 
         else -> "Data loading failed" to false
     }

@@ -609,9 +609,6 @@ fun BudgetDashboard(
                     DashboardDrawerItem(R.string.settings_label, Icons.Default.Settings) {
                         closeDrawerAnd { command(MenuItem.Settings) }
                     }
-                    DashboardDrawerItem(R.string.menu_help, Icons.Default.HelpOutline) {
-                        closeDrawerAnd { command(MenuItem.Help) }
-                    }
                 }
             }
         }
@@ -748,7 +745,7 @@ fun BudgetDashboard(
                                     }
                                     ActionMenu(
                                         currentAccount = currentPageAccount,
-                                        items = transactionMenu.value.filter { onPrepareMenuItem(it.id) },
+                                        items = transactionMenu.value.filter { it != MenuItem.Help && onPrepareMenuItem(it.id) },
                                         onEvent = object : AppEventHandler {
                                             override fun invoke(event: AppEvent) {
                                                 if (event is AppEvent.SetTransactionGrouping || event is AppEvent.SetTransactionSort) {
@@ -771,10 +768,7 @@ fun BudgetDashboard(
                                         },
                                         extraItems = listOf(
                                             MenuEntry(if (amountsVisible) R.string.dashboard_hide_amounts else R.string.dashboard_show_amounts, "dashboard_amounts") { amountsVisible = !amountsVisible },
-                                            MenuEntry(R.string.settings_label, "dashboard_settings") { command(MenuItem.Settings) },
-                                            MenuEntry(R.string.menu_help, "dashboard_help") { command(MenuItem.Help) },
-                                            MenuEntry(R.string.dashboard_changelog, "dashboard_changelog") { (activity as? BaseActivity)?.showVersionDialog(0) },
-                                            MenuEntry(R.string.dashboard_support, "dashboard_support") { onAppEvent(AppEvent.MenuItemClicked(R.id.FEEDBACK_COMMAND)) }
+                                            MenuEntry(R.string.settings_label, "dashboard_settings") { command(MenuItem.Settings) }
                                         )
                                     )
                                 } else {
@@ -884,7 +878,7 @@ fun BudgetDashboard(
                                             if (comparableGoals) format(goals.sumOf { it.effectiveBalance }) else "—",
                                             R.string.dashboard_current_balance)
                                     } else {
-                                        DashboardFooterValue(Modifier.weight(1f), preferences.left, footerCashFlow, balance, ::format)
+                                        DashboardFooterValue(Modifier.weight(1f), preferences.left, footerCashFlow, balance, amountsVisible, ::format)
                                     }
                                     if (transactionAddVisible) {
                                         Spacer(Modifier.width(DashboardAddButtonDiameter + 8.dp))
@@ -905,7 +899,7 @@ fun BudgetDashboard(
                                             if (comparableGoals) format(goals.sumOf { it.criterion ?: 0L }) else "—",
                                             R.string.dashboard_savings)
                                     } else {
-                                        DashboardFooterValue(Modifier.weight(1f), preferences.right, footerCashFlow, balance, ::format)
+                                        DashboardFooterValue(Modifier.weight(1f), preferences.right, footerCashFlow, balance, amountsVisible, ::format)
                                     }
                                 }
                             }
@@ -1506,19 +1500,35 @@ private fun DashboardFooterValue(
     choice: DashboardFooterAmount,
     cashFlow: Long,
     balance: Long,
+    amountsVisible: Boolean,
     format: (Long) -> String
 ) {
-    when (choice) {
-        DashboardFooterAmount.Empty -> Spacer(modifier)
-        DashboardFooterAmount.CashFlow -> BalanceLabel(modifier, format(cashFlow), choice.label)
-        DashboardFooterAmount.Balance -> BalanceLabel(modifier, format(balance), choice.label)
+    val amount = when (choice) {
+        DashboardFooterAmount.Empty -> {
+            Spacer(modifier)
+            return
+        }
+        DashboardFooterAmount.CashFlow -> cashFlow
+        DashboardFooterAmount.Balance -> balance
     }
+    val colors = LocalColors.current
+    val color = when (dashboardFooterTone(amount, amountsVisible)) {
+        DashboardFooterTone.Income -> colors.income
+        DashboardFooterTone.Expense -> colors.expense
+        DashboardFooterTone.Neutral -> MaterialTheme.colorScheme.onSurface
+    }
+    BalanceLabel(modifier, format(amount), choice.label, color)
 }
 
 @Composable
-private fun BalanceLabel(modifier: Modifier, value: String, @StringRes label: Int) {
+private fun BalanceLabel(
+    modifier: Modifier,
+    value: String,
+    @StringRes label: Int,
+    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
+        Text(value, color = valueColor, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(stringResource(label), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
             maxLines = 1, overflow = TextOverflow.Ellipsis)

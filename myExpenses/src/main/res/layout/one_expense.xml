@@ -488,6 +488,51 @@
                         </LinearLayout>
                     </TableRow>
 
+                    <TableRow android:layout_marginTop="4dp">
+                        <Button
+                            android:id="@+id/AdditionalNotesToggle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_span="2"
+                            android:text="@string/show_additional_notes" />
+                    </TableRow>
+
+                    <TableRow
+                        android:id="@+id/Comment2Row"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/transaction_field_outline"
+                        android:paddingHorizontal="8dp"
+                        android:visibility="gone">
+                        <TextView
+                            style="@style/FormLabel"
+                            android:labelFor="@+id/Comment2"
+                            android:text="@string/notes_2" />
+                        <EditText
+                            android:id="@+id/Comment2"
+                            style="@style/FormField"
+                            android:layout_height="wrap_content"
+                            android:importantForAutofill="no"
+                            android:inputType="textCapSentences|textMultiLine" />
+                    </TableRow>
+
+                    <TableRow
+                        android:id="@+id/Comment3Row"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/transaction_field_outline"
+                        android:paddingHorizontal="8dp"
+                        android:visibility="gone">
+                        <TextView
+                            style="@style/FormLabel"
+                            android:labelFor="@+id/Comment3"
+                            android:text="@string/notes_3" />
+                        <EditText
+                            android:id="@+id/Comment3"
+                            style="@style/FormField"
+                            android:layout_height="wrap_content"
+                            android:importantForAutofill="no"
+                            android:inputType="textCapSentences|textMultiLine" />
+                    </TableRow>
+
                     <include layout="@layout/method_row" />
 
                     <TableRow android:id="@+id/AttachmentsRow"

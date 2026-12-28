@@ -123,8 +123,7 @@ class UpgradeHandlerViewModel(application: Application) :
         ),
         ENCRYPTION_REMEDIATION_NOTICE(
             R.string.encryption_remediation_notice_title,
-            R.string.encryption_remediation_notice_summary,
-            "https://github.com/mtotschnig/MyExpenses/security/advisories/GHSA-fr2q-qqfx-7m6q"
+            R.string.encryption_remediation_notice_summary
         )
     }
 
@@ -855,7 +854,7 @@ class UpgradeHandlerViewModel(application: Application) :
                 _upgradeInfo.update {
                     UpgradeError(
                         "upgrade from $fromVersion to $toVersion failed (${e.safeMessage}). " +
-                            "Please contact ${getString(R.string.support_email)}."
+                            "Please seek assistance."
                     )
                 }
             }

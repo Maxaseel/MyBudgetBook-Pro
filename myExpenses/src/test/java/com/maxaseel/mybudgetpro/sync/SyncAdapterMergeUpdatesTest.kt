@@ -101,4 +101,16 @@ class SyncAdapterMergeUpdatesTest : SyncAdapterBaseTest() {
         val merge = syncDelegate.mergeUpdates(changes)
         assertThat(merge.comment).isEqualTo(comment2)
     }
+
+    @Test
+    fun additionalNotesMergeAndClearIndependently() {
+        val merged = syncDelegate.mergeUpdates(listOf(
+            TransactionChange(type = TransactionChange.Type.updated, uuid = "one", timeStamp = 1,
+                comment2 = "second", comment3 = "third"),
+            TransactionChange(type = TransactionChange.Type.updated, uuid = "one", timeStamp = 2,
+                comment2 = "")
+        ))
+        assertThat(merged.comment2).isEqualTo("")
+        assertThat(merged.comment3).isEqualTo("third")
+    }
 }

@@ -52,6 +52,8 @@ class PdfExporter(
                 put("name", dto.payee.orEmpty())
                 put("reference", dto.referenceNumber.orEmpty())
                 put("notes", dto.comment.orEmpty())
+                put("notes2", dto.comment2.orEmpty())
+                put("notes3", dto.comment3.orEmpty())
                 put("mainCategory", category.firstOrNull().orEmpty())
                 put("subCategory", category.drop(1).joinToString(" > "))
                 put("account", account.label)

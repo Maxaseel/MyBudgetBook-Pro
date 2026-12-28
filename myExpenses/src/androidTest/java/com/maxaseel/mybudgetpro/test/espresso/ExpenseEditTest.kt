@@ -16,16 +16,6 @@ import androidx.test.rule.GrantPermissionRule
 import com.adevinta.android.barista.interaction.BaristaSeekBarInteractions
 import com.google.common.truth.Truth
 import com.google.common.truth.Truth.assertThat
-import java.time.LocalDate
-import java.util.Currency
-import org.hamcrest.CoreMatchers.instanceOf
-import org.hamcrest.Matchers.allOf
-import org.hamcrest.Matchers.containsString
-import org.hamcrest.Matchers.`is`
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.ExpenseEdit
 import com.maxaseel.mybudgetpro.contract.TransactionsContract.Transactions
@@ -56,6 +46,16 @@ import com.maxaseel.mybudgetpro.testutils.TEMPLATE_TITLE
 import com.maxaseel.mybudgetpro.testutils.TestShard2
 import com.maxaseel.mybudgetpro.testutils.cleanup
 import com.maxaseel.mybudgetpro.testutils.withIdAndParent
+import java.time.LocalDate
+import java.util.Currency
+import org.hamcrest.CoreMatchers.instanceOf
+import org.hamcrest.Matchers.`is`
+import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.containsString
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
 import com.maxaseel.mybudgetpro.viewmodel.data.Currency as DisplayCurrency
 
 @TestShard2
@@ -347,7 +347,7 @@ class ExpenseEditTest : BaseExpenseEditTest() {
         }
     }
 
-    // https://github.com/mtotschnig/MyExpenses/issues/1803
+    // upstream issue #1803
     @Test
     fun loadAndSaveTemplateWithPlan() {
         val planId = repository.createPlan(

@@ -32,7 +32,6 @@ import com.maxaseel.mybudgetpro.util.configureSearch
 import com.maxaseel.mybudgetpro.util.safeMessage
 import com.maxaseel.mybudgetpro.viewmodel.RoadmapViewModel
 import com.maxaseel.mybudgetpro.viewmodel.repository.RoadmapRepository
-import com.maxaseel.mybudgetpro.viewmodel.repository.RoadmapRepository.Companion.ROADMAP_URL
 
 class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener {
     private lateinit var binding: RoadmapBinding
@@ -181,7 +180,7 @@ class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener 
         }
         return when (command) {
             R.id.ROADMAP_RESULT_COMMAND -> {
-                startActionView(ROADMAP_URL + "issues.html")
+                showMessage(getString(R.string.external_service_unavailable))
                 true
             }
 
@@ -274,7 +273,7 @@ class RoadmapVoteActivity : ProtectedFragmentActivity(), OnDialogResultListener 
             ?: return super.onContextItemSelected(item)
         val itemId = item.itemId
         if (itemId == R.id.ROADMAP_DETAILS_COMMAND) {
-            startActionView("https://github.com/mtotschnig/MyExpenses/issues/" + info.id)
+            showMessage(getString(R.string.external_help_unavailable))
             return true
         } else if (itemId == R.id.ROADMAP_ISSUE_VOTE_COMMAND) {
             val value = voteWeights[info.id.toInt()]

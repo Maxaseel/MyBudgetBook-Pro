@@ -22,7 +22,6 @@ import com.livefront.sealedenum.GenSealedEnum
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 import com.maxaseel.mybudgetpro.R
-import com.maxaseel.mybudgetpro.activity.BaseActivity
 import com.maxaseel.mybudgetpro.preference.Mapper
 import com.maxaseel.mybudgetpro.util.TextUtils
 
@@ -103,15 +102,6 @@ sealed class MenuItem(
         R.string.menu_sync_now,
         R.drawable.ic_sync
     )
-
-    data object FinTsSync : MenuItem(
-        R.id.FINTS_SYNC_COMMAND,
-        0,
-        R.drawable.ic_bank
-    ) {
-        override fun getLabel(context: Context) =
-            (context as? BaseActivity)?.bankingFeature?.syncMenuTitle(context) ?: "FinTS"
-    }
 
     data object ShowStatusHandle : MenuItem(
         R.id.SHOW_STATUS_HANDLE_COMMAND,
@@ -304,7 +294,6 @@ sealed class MenuItem(
                 Distribution,
                 History,
                 Sync,
-                FinTsSync,
                 Balance,
                 Reset,
                 Print,

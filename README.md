@@ -1,6 +1,6 @@
 # MyBudgetBook Pro — ميزانيتي برو
 
-نسخة **مستقلة ومعاد تسميتها** من تطبيق [MyExpenses](https://github.com/mtotschnig/MyExpenses) مفتوح المصدر (GPL-3.0)، مع واجهة عربية كاملة ودعم RTL.
+نسخة **مستقلة ومعاد تسميتها** من تطبيق MyExpenses مفتوح المصدر (GPL-3.0)، مع واجهة عربية كاملة ودعم RTL.
 المعرّف الجديد: `com.maxaseel.mybudgetpro` — الاسم الظاهر: **ميزانيتي برو** (MyBudgetBook Pro).
 
 > التطبيق مبني من الشيفرة الأصلية لـ MyExpenses (Kotlin/Java، Jetpack Compose، Room، ميزات ديناميكية) مع تغيير الحزمة والهوية والاسم فقط. جميع الحقوق محفوظة لمؤلفي MyExpenses الأصليين بموجب GPL-3.0.
@@ -41,4 +41,4 @@
 
 ## الرخصة
 
-GPL-3.0 — انظر [Licence.md](Licence.md). المشروع الأصلي: https://github.com/mtotschnig/MyExpenses
+GPL-3.0 — انظر [Licence.md](Licence.md).

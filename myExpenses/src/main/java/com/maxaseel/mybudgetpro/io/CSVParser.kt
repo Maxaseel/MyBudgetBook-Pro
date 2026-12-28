@@ -67,6 +67,8 @@ class CSVParser(
         val columnIndexTime = columnToFieldMap.indexOf(R.string.time)
         val columnIndexPayee = columnToFieldMap.indexOf(R.string.payer_or_payee)
         val columnIndexNotes = columnToFieldMap.indexOf(R.string.notes)
+        val columnIndexNotes2 = columnToFieldMap.indexOf(R.string.notes_2)
+        val columnIndexNotes3 = columnToFieldMap.indexOf(R.string.notes_3)
         val columnIndexCategory = columnToFieldMap.indexOf(R.string.category)
         val columnIndexSubcategory = columnToFieldMap.indexOf(R.string.subcategory)
         val columnIndexMethod = columnToFieldMap.indexOf(R.string.method)
@@ -193,6 +195,12 @@ class CSVParser(
             }
             if (columnIndexNotes != -1) {
                 transaction.memo(if (record.size() > columnIndexNotes) record[columnIndexNotes] else "")
+            }
+            if (columnIndexNotes2 != -1) {
+                transaction.memo2(if (record.size() > columnIndexNotes2) record[columnIndexNotes2] else "")
+            }
+            if (columnIndexNotes3 != -1) {
+                transaction.memo3(if (record.size() > columnIndexNotes3) record[columnIndexNotes3] else "")
             }
             if (columnIndexMethod != -1) {
                 transaction.method(saveGetFromRecord(record, columnIndexMethod))

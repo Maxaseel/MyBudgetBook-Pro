@@ -58,7 +58,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -94,8 +93,7 @@ fun OnboardingScreen(
     onDismissSqlCryptConfirmation: () -> Unit,
     modifier: Modifier = Modifier,
     bankingTrialInfo: String? = null,
-    bankingStepContent: (@Composable () -> Unit)? = null,
-    isBankingAvailable: Boolean = LocalResources.current.getBoolean(R.bool.fints)
+    bankingStepContent: (@Composable () -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -189,7 +187,6 @@ fun OnboardingScreen(
                             accountTypes = accountTypes,
                             syncAccounts = syncAccounts,
                             availableSyncBackends = availableSyncBackends,
-                            isBankingAvailable = isBankingAvailable,
                             onSafeguardsNext = onSafeguardsNext,
                             onRestoreLocalClick = onRestoreLocalClick,
                             onSelectCloudAccount = onSelectCloudAccount,
@@ -226,7 +223,6 @@ fun OnboardingScreen(
                         accountTypes = accountTypes,
                         syncAccounts = syncAccounts,
                         availableSyncBackends = availableSyncBackends,
-                        isBankingAvailable = isBankingAvailable,
                         onSafeguardsNext = onSafeguardsNext,
                         onRestoreLocalClick = onRestoreLocalClick,
                         onSelectCloudAccount = onSelectCloudAccount,
@@ -299,7 +295,6 @@ private fun OnboardingStepContentCard(
     accountTypes: List<AccountType>,
     syncAccounts: List<String>,
     availableSyncBackends: List<Pair<Int, String>>,
-    isBankingAvailable: Boolean,
     onSafeguardsNext: (OnboardingPath) -> Unit,
     onRestoreLocalClick: () -> Unit,
     onSelectCloudAccount: (String) -> Unit,
@@ -334,7 +329,6 @@ private fun OnboardingStepContentCard(
                     OnboardingStep.Welcome -> {
                         PrivacyPrinciplesStep(
                             isBusy = uiState.isBusy,
-                            isBankingAvailable = isBankingAvailable,
                             onSelectPath = viewModel::selectPath
                         )
                     }

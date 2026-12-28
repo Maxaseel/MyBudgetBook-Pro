@@ -357,10 +357,7 @@ open class LicenceHandler(
         return uri
     }
 
-    val backendUri = when {
-        isSandbox -> "http://10.0.2.2:3000/"
-        else -> "https://licencedb.myexpenses.mobi/"
-    }
+    val backendUri: String? = if (isSandbox) "http://10.0.2.2:3000/" else null
 
     private val paypalLocale: String
         get() {

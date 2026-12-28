@@ -56,7 +56,7 @@ class LicenceValidationViewModel(application: Application) : BaseViewModel(appli
 
     private val retrofit: Retrofit
         get() = Retrofit.Builder()
-            .baseUrl(licenceHandler.backendUri)
+            .baseUrl(requireNotNull(licenceHandler.backendUri))
             .addConverterFactory(converterFactory)
             .client(okHttpClient)
             .build()
@@ -69,6 +69,8 @@ class LicenceValidationViewModel(application: Application) : BaseViewModel(appli
             _result.update {
                 if (licenceKey.isEmpty() || licenceEmail.isEmpty()) {
                     false to "Email or Key Missing"
+                } else if (licenceHandler.backendUri == null) {
+                    false to getString(R.string.external_service_unavailable)
                 } else {
                     val licenceCall = service.removeLicence(licenceEmail, licenceKey, deviceId)
                     try {
@@ -94,6 +96,8 @@ class LicenceValidationViewModel(application: Application) : BaseViewModel(appli
             _result.update {
                 if (licenceKey.isEmpty() || licenceEmail.isEmpty()) {
                     false to "Email or Key Missing"
+                } else if (licenceHandler.backendUri == null) {
+                    false to getString(R.string.external_service_unavailable)
                 } else {
                     val licenceCall = service.validateLicence(licenceEmail, licenceKey, deviceId)
                     try {

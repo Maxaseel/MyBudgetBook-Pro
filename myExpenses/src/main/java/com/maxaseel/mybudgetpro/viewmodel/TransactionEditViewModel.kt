@@ -80,6 +80,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_DEBT_ID
 import com.maxaseel.mybudgetpro.provider.KEY_ICON
@@ -749,6 +751,8 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                 )
             ) {
                 add(KEY_COMMENT)
+                add(KEY_COMMENT_2)
+                add(KEY_COMMENT_3)
             }
             if (prefHandler.getBoolean(PrefKey.INPUT_PAYMENT, true) &&
                 (overridePreferences || prefHandler.getBoolean(PrefKey.AUTO_FILL_METHOD, true))) {
@@ -813,7 +817,9 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
         val amount: Money?,
         val methodId: Long?,
         val accountId: Long?,
-        val debtId: Long?
+        val debtId: Long?,
+        val comment2: String? = null,
+        val comment3: String? = null
     ) {
         companion object {
             fun fromCursor(cursor: Cursor, currencyContext: CurrencyContext) = AutoFillData(
@@ -821,6 +827,8 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                 label = cursor.getStringIfExists(KEY_LABEL),
                 icon = cursor.getStringIfExists(KEY_ICON),
                 comment = cursor.getStringIfExists(KEY_COMMENT),
+                comment2 = cursor.getStringIfExists(KEY_COMMENT_2),
+                comment3 = cursor.getStringIfExists(KEY_COMMENT_3),
                 amount = cursor.getLongIfExists(KEY_AMOUNT)?.let {
                     Money(currencyContext[cursor.getString(KEY_CURRENCY)], it)
                 },

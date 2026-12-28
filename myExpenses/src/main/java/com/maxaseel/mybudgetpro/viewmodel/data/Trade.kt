@@ -17,5 +17,7 @@ data class Trade(
     val price: BigDecimal,
     val peerAccount: Pair<Long, String>?,
     val currency: String, // Portfolio currency
-    val portfolioId: Long
+    val portfolioId: Long,
+    val comment2: String? = null,
+    val comment3: String? = null
 )

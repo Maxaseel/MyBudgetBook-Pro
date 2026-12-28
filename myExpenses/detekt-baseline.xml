@@ -617,7 +617,7 @@
     <ID>MaxLineLength:CriterionReachedDialogFragment.kt:CriterionInfo$* returns true if we are above the criterion, but if [onlyWhenChanged] is true only if startBalance was still below criterion</ID>
     <ID>MaxLineLength:CurrencyFormatterTest.kt:CurrencyFormatterTest$assertThat(currencyFormatter.formatMoney(Money(eur, 150))).isEqualTo(if (javaVersion &gt;= 10) "1,50 €" else "1,50 €")</ID>
     <ID>MaxLineLength:DailyExchangeRateDownloadService.kt:DailyExchangeRateDownloadService$"${datastore.dynamicExchangeRates.first()} AND $KEY_CURRENCY != ? AND NOT EXISTS(SELECT 1 from $TABLE_PRICES where $KEY_COMMODITY = $TABLE_ACCOUNTS.$KEY_CURRENCY and $KEY_DATE = date('now'))"</ID>
-    <ID>MaxLineLength:DataModule.kt:DataModule$"Updating from database schema version 132 or 133 is no longer supported. Please contact support@myexpenses.mobi for assistance."</ID>
+    <ID>MaxLineLength:DataModule.kt:DataModule$"Updating from database schema version 132 or 133 is no longer supported. Please seek assistance before continuing."</ID>
     <ID>MaxLineLength:DatabaseConstants.kt:DatabaseConstants$// in sqlite julian days are calculated from noon, in order to make sure that the returned julian day matches the day we need, we set the time to noon.</ID>
     <ID>MaxLineLength:DateCriterion.kt:LocalDateSerializer$// Serial names of descriptors should be unique, so choose app-specific name in case some library also would declare a serializer for Date.</ID>
     <ID>MaxLineLength:DbConstants.kt:" LEFT JOIN $TABLE_PLAN_INSTANCE_STATUS ON $tableName.$KEY_ROWID = $TABLE_PLAN_INSTANCE_STATUS.$KEY_TRANSACTIONID"</ID>
@@ -926,7 +926,7 @@
     <ID>TooGenericExceptionThrown:BaseTransactionProvider.kt:BaseTransactionProvider$throw Exception("Missing uuid")</ID>
     <ID>TooGenericExceptionThrown:BaseTransactionProvider.kt:BaseTransactionProvider$throw Throwable("Unable to copy file from $path1 to $path2")</ID>
     <ID>TooGenericExceptionThrown:BaseTransactionProvider.kt:BaseTransactionProvider$throw Throwable(message)</ID>
-    <ID>TooGenericExceptionThrown:DataModule.kt:DataModule$throw Throwable( "Updating from database schema version 132 or 133 is no longer supported. Please contact support@myexpenses.mobi for assistance." )</ID>
+    <ID>TooGenericExceptionThrown:DataModule.kt:DataModule$throw Throwable( "Updating from database schema version 132 or 133 is no longer supported. Please seek assistance before continuing." )</ID>
     <ID>TooGenericExceptionThrown:DataModule.kt:DataModule$throw Throwable( context.getString( R.string.restore_cannot_downgrade, it, DATABASE_VERSION ) )</ID>
     <ID>TooGenericExceptionThrown:DataModule.kt:DataModule$throw Throwable("Database integrity check failed")</ID>
     <ID>TooGenericExceptionThrown:ImportDataViewModel.kt:ImportDataViewModel$throw Exception( "Exception during QIF import. Did not get instance from DB for id " + dbAccountId )</ID>

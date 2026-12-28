@@ -195,7 +195,7 @@ class HelpDialogHelper(val context: Context, val extra: CharSequence? = null) : 
                 append(toBold(R.string.expense))
                 append("/")
                 append(toBold(R.string.income))
-                append(": <a href='https://faq.myexpenses.mobi/category-types'>FAQ</a>")
+
             }
 
             "dynamic_exchange_rate_help_text_3" -> getString(

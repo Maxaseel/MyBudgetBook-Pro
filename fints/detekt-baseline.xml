@@ -90,7 +90,7 @@
     <ID>MaxLineLength:BankingCredentials.kt:BankingCredentials$get() = bankLeitZahl.all { it.isDigit() } &amp;&amp; bankLeitZahl.length == 8 &amp;&amp; user.isNotEmpty() &amp;&amp; !password.isNullOrEmpty()</ID>
     <ID>MaxLineLength:BankingSyncFragment.kt:BankingSyncFragment$BankingCredentials.fromBank((workState.value as BankingViewModel.WorkState.BankLoaded).bank)</ID>
     <ID>MaxLineLength:BankingViewModel.kt:BankingViewModel$"(select $KEY_VALUE from $TABLE_TRANSACTION_ATTRIBUTES left join $TABLE_ATTRIBUTES on $KEY_ATTRIBUTE_ID = $TABLE_ATTRIBUTES.$KEY_ROWID WHERE $KEY_ATTRIBUTE_NAME = ? and $KEY_TRANSACTIONID = $VIEW_EXTENDED.$KEY_ROWID) = ? "</ID>
-    <ID>MaxLineLength:BankingViewModel.kt:BankingViewModel.MyHBCICallback$"Flicker not yet implemented for ${bankingCredentials.blz} Please contact support@myexpenses.mobi !"</ID>
+    <ID>MaxLineLength:BankingViewModel.kt:BankingViewModel.MyHBCICallback$"Flicker not yet implemented for ${bankingCredentials.blz}"</ID>
     <ID>NewLineAtEndOfFile:BankingCredentials.kt:org.totschnig.fints.BankingCredentials.kt</ID>
     <ID>NewLineAtEndOfFile:BankingSyncFragment.kt:org.totschnig.fints.BankingSyncFragment.kt</ID>
     <ID>NewLineAtEndOfFile:FinTSComponent.kt:org.totschnig.fints.FinTSComponent.kt</ID>

@@ -26,13 +26,6 @@ import com.adevinta.android.barista.interaction.BaristaScrollInteractions
 import com.adevinta.android.barista.internal.matcher.HelperMatchers.menuIdMatcher
 import com.adevinta.android.barista.internal.viewaction.NestedEnabledScrollToAction.nestedScrollToAction
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.test.runTest
-import org.hamcrest.Matchers.allOf
-import org.hamcrest.Matchers.not
-import org.junit.After
-import org.junit.Assume
-import org.junit.BeforeClass
-import org.junit.Test
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.adapter.SplitPartRVAdapter
 import com.maxaseel.mybudgetpro.contract.TransactionsContract.Transactions
@@ -64,6 +57,13 @@ import com.maxaseel.mybudgetpro.testutils.withAccountGrouped
 import com.maxaseel.mybudgetpro.testutils.withCategoryIcon
 import com.maxaseel.mybudgetpro.testutils.withViewCount
 import com.maxaseel.mybudgetpro.viewmodel.data.Debt
+import kotlinx.coroutines.test.runTest
+import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.not
+import org.junit.After
+import org.junit.Assume
+import org.junit.BeforeClass
+import org.junit.Test
 import org.totschnig.shared_test.TransactionData
 
 @TestShard5
@@ -125,7 +125,7 @@ class SplitEditTest : BaseExpenseEditTest() {
 
     /*
     Verify resolution of
-    https://github.com/mtotschnig/MyExpenses/issues/987
+    upstream issue #987
      */
     @Test
     fun bug987() {
@@ -151,8 +151,8 @@ class SplitEditTest : BaseExpenseEditTest() {
     }
 
     /*
-    Verify https://github.com/mtotschnig/MyExpenses/issues/1633 and
-    resolution of https://github.com/mtotschnig/MyExpenses/issues/1664
+    Verify upstream issue #1633 and
+    resolution of upstream issue #1664
      */
     @Test
     fun bug1664() {
@@ -447,7 +447,7 @@ class SplitEditTest : BaseExpenseEditTest() {
         onView(withId(R.id.CREATE_TEMPLATE_COMMAND)).check(doesNotExist())
         checkToolbarTitle(R.string.menu_edit_split_part_category)
         clickFab() // save part
-        // amount should not be updated (https://github.com/mtotschnig/MyExpenses/issues/1349)
+        // amount should not be updated (upstream issue #1349)
         checkAmount(100)
         setAmount(200)
         clickFab() // save parent succeeds
@@ -480,7 +480,7 @@ class SplitEditTest : BaseExpenseEditTest() {
         BaristaScrollInteractions.scrollTo(R.id.split_part_list)
         deleteSplitPart()
         createParts(1, 150, initialChildCount = 1)
-        // amount should not be updated (https://github.com/mtotschnig/MyExpenses/issues/1349)
+        // amount should not be updated (upstream issue #1349)
         checkAmount(100)
         setAmount(200)
         clickFab() // save parent succeeds
@@ -516,7 +516,7 @@ class SplitEditTest : BaseExpenseEditTest() {
         onView(withId(R.id.CREATE_TEMPLATE_COMMAND)).check(doesNotExist())
         checkToolbarTitleForTemplate(edit = true)
         clickFab() // save part
-        // amount should not be updated (https://github.com/mtotschnig/MyExpenses/issues/1349)
+        // amount should not be updated (upstream issue #1349)
         checkAmount(100)
         setAmount(200)
         clickFab() // save parent succeeds
@@ -541,7 +541,7 @@ class SplitEditTest : BaseExpenseEditTest() {
         BaristaScrollInteractions.scrollTo(R.id.split_part_list)
         deleteSplitPart()
         createParts(1, 150, initialChildCount = 1)
-        // amount should not be updated (https://github.com/mtotschnig/MyExpenses/issues/1349)
+        // amount should not be updated (upstream issue #1349)
         checkAmount(100)
         setAmount(200)
         clickFab() // save parent succeeds
@@ -573,7 +573,7 @@ class SplitEditTest : BaseExpenseEditTest() {
     }
 
     /**
-     * Bug https://github.com/mtotschnig/MyExpenses/issues/1323
+     * Bug upstream issue #1323
      */
     @Test
     fun createPartsWhichFlipSign() {

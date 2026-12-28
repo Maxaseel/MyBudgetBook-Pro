@@ -180,6 +180,8 @@ abstract class ImportDataViewModel(application: Application) :
             data = Transaction(
                 date = date,
                 comment = memo,
+                comment2 = memo2,
+                comment3 = memo3,
                 crStatus = fromQifName(status),
                 referenceNumber = number,
                 amount = Money.buildWithMajor(currencyUnit, amount).getOrThrow().amountMinor,
@@ -198,6 +200,9 @@ abstract class ImportDataViewModel(application: Application) :
             transferPeer = if (transferAccount != null && toAmount != null) {
                 Transaction(
                     date = date,
+                    comment = memo,
+                    comment2 = memo2,
+                    comment3 = memo3,
                     amount = Money.buildWithMajor(
                         currencyContext[transferAccount.currency],
                         toAmount

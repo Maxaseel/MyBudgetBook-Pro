@@ -90,6 +90,9 @@ abstract class TransactionDelegate(
 ) : AdapterView.OnItemSelectedListener {
 
     @State
+    var additionalNotesExpanded = false
+
+    @State
     var label: String? = null
 
     @State
@@ -286,6 +289,18 @@ abstract class TransactionDelegate(
                 CrashHandler.report(e)
             }
         }
+        fun updateAdditionalNotesVisibility() {
+            viewBinding.Comment2Row.isVisible = additionalNotesExpanded
+            viewBinding.Comment3Row.isVisible = additionalNotesExpanded
+            viewBinding.AdditionalNotesToggle.setText(
+                if (additionalNotesExpanded) R.string.hide_additional_notes else R.string.show_additional_notes
+            )
+        }
+        updateAdditionalNotesVisibility()
+        viewBinding.AdditionalNotesToggle.setOnClickListener {
+            additionalNotesExpanded = !additionalNotesExpanded
+            updateAdditionalNotesVisibility()
+        }
         viewBinding.toolbar.OperationType.isVisible = withTypeSpinner
 
         if (isMainTemplate) {
@@ -429,6 +444,8 @@ abstract class TransactionDelegate(
     open fun populateFields(transaction: TransactionEditData, withAutoFill: Boolean) {
         populateStatusSpinner()
         viewBinding.Comment.setText(transaction.comment)
+        viewBinding.Comment2.setText(transaction.comment2)
+        viewBinding.Comment3.setText(transaction.comment3)
         if (isMainTemplate) {
             transaction.templateEditData?.let { template ->
                 viewBinding.Title.setText(template.title)
@@ -818,6 +835,8 @@ abstract class TransactionDelegate(
 
     open fun setupListeners(watcher: TextWatcher) {
         viewBinding.Comment.addTextChangedListener(watcher)
+        viewBinding.Comment2.addTextChangedListener(watcher)
+        viewBinding.Comment3.addTextChangedListener(watcher)
         viewBinding.Title.addTextChangedListener(watcher)
         viewBinding.Payee.addTextChangedListener(watcher)
         methodRowBinding.Number.addTextChangedListener(watcher)
@@ -898,6 +917,8 @@ abstract class TransactionDelegate(
                     uuid = this@TransactionDelegate.uuid,
                     id = rowId,
                     comment = viewBinding.Comment.text.toString(),
+                    comment2 = viewBinding.Comment2.text.toString(),
+                    comment3 = viewBinding.Comment3.text.toString(),
                     date = date,
                     valueDate = if (dateEditBinding.Date2Button.isVisible) {
                         dateEditBinding.Date2Button.date

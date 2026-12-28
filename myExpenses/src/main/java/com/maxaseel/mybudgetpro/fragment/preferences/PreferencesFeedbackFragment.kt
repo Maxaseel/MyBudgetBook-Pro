@@ -1,7 +1,6 @@
 package com.maxaseel.mybudgetpro.fragment.preferences
 
 import android.content.Intent
-import android.os.Bundle
 import androidx.annotation.Keep
 import androidx.preference.Preference
 import com.maxaseel.mybudgetpro.R
@@ -11,13 +10,6 @@ import com.maxaseel.mybudgetpro.util.Utils
 @Keep
 class PreferencesFeedbackFragment : BasePreferenceFragment() {
     override val preferencesResId = R.xml.preferences_feedback
-
-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        super.onCreatePreferences(savedInstanceState, rootKey)
-
-        requirePreference<Preference>(PrefKey.NEWS).title =
-            "${getString(R.string.pref_news_title)} (Mastodon)"
-    }
 
     override fun onPreferenceTreeClick(preference: Preference) = when {
         super.onPreferenceTreeClick(preference) -> true

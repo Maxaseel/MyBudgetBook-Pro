@@ -74,6 +74,8 @@ object ProviderUtils {
                 categoryPath = if (catId != null) categoryLabel else null,
                 comment = extras.getString(Transactions.COMMENT)
                     ?.takeIf { it.isNotEmpty() },
+                comment2 = extras.getString(Transactions.COMMENT_2)?.takeIf { it.isNotEmpty() },
+                comment3 = extras.getString(Transactions.COMMENT_3)?.takeIf { it.isNotEmpty() },
                 methodId = extras.getString(Transactions.METHOD_LABEL)
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { repository.findPaymentMethod(it) },

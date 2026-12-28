@@ -25,6 +25,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 
 @Parcelize
 @Serializable
@@ -39,6 +41,11 @@ data class CommentCriterion(override val searchString: String?) : TextCriterion(
 
     @IgnoredOnParcel
     override val column = KEY_COMMENT
+
+    override fun getSelection(forExport: Boolean): String {
+        val notes = "COALESCE($KEY_COMMENT, '') || ' ' || COALESCE($KEY_COMMENT_2, '') || ' ' || COALESCE($KEY_COMMENT_3, '')"
+        return if (searchString == null) "TRIM($notes) = ''" else "($notes) LIKE ? ESCAPE '\\'"
+    }
 
     companion object : DisplayInfo {
 

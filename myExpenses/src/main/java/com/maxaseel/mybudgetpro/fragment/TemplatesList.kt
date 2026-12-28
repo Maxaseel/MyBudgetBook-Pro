@@ -86,6 +86,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COLOR
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
 import com.maxaseel.mybudgetpro.provider.KEY_DEFAULT_ACTION
@@ -797,7 +799,11 @@ class TemplatesList :
             }
             // TODO: simplify confer TemplateWidget
             var ssb: SpannableStringBuilder
-            val comment = cursor.getStringOrNull(KEY_COMMENT)
+            val comment = listOfNotNull(
+                cursor.getStringOrNull(KEY_COMMENT),
+                cursor.getStringOrNull(KEY_COMMENT_2),
+                cursor.getStringOrNull(KEY_COMMENT_3)
+            ).filter { it.isNotEmpty() }.joinToString(COMMENT_SEPARATOR)
 
             if (!comment.isNullOrEmpty()) {
                 ssb = SpannableStringBuilder(comment)

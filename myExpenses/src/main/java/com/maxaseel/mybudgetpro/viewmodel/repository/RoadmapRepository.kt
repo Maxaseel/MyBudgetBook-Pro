@@ -21,7 +21,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.acra.util.StreamReader
-import com.maxaseel.mybudgetpro.BuildConfig
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.preference.PrefKey
@@ -43,11 +42,7 @@ class RoadmapRepository @Inject constructor(
         const val ISSUE_CACHE = "issue_cache.json"
         const val ISSUE_CACHE_LIFE_TIME_DAYS = 30
         const val ROADMAP_VOTE = "roadmap_vote_$VERSION.json"
-        private val isSandbox = BuildConfig.DEBUG
-        val ROADMAP_URL = when {
-            isSandbox -> "http://10.0.2.2:3000/"
-            else -> "https://roadmap.myexpenses.mobi/"
-        }
+        const val ROADMAP_URL = "http://10.0.2.2:3000/"
     }
 
     private val data = MutableLiveData<List<Issue>?>()

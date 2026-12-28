@@ -56,7 +56,8 @@ class SettingsViewModel(
 
     data class DatabaseInfo(
         val sqliteVersion: String,
-        val cipherVersion: String?
+        val cipherVersion: String?,
+        val plainDatabase: Boolean,
     )
 
     private val _appDirInfo: MutableLiveData<Result<AppDirInfo>> = MutableLiveData()
@@ -103,16 +104,17 @@ class SettingsViewModel(
     )?.getLongArray(TransactionProvider.KEY_RESULT)
 
     fun getDatabaseInfo(): LiveData<DatabaseInfo> = liveData(kotlinx.coroutines.Dispatchers.IO) {
-        val bundle = contentResolver.call(
-            DUAL_URI,
-            TransactionProvider.METHOD_GET_DATABASE_INFO,
-            null,
+        val bundle = try {
+            contentResolver.call(DUAL_URI, TransactionProvider.METHOD_GET_DATABASE_INFO, null, null)
+        } catch (failure: RuntimeException) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
             null
-        )
+        }
         emit(
             DatabaseInfo(
                 bundle?.getString(TransactionProvider.KEY_SQLITE_VERSION) ?: "Unknown",
-                bundle?.getString(TransactionProvider.KEY_CIPHER_VERSION)
+                bundle?.getString(TransactionProvider.KEY_CIPHER_VERSION)?.takeIf { it.isNotBlank() },
+                bundle?.getBoolean(TransactionProvider.KEY_PLAIN_DATABASE) == true,
             )
         )
     }

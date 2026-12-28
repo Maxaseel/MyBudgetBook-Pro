@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
@@ -70,12 +71,39 @@ internal fun baseColorScheme(context: Context, darkTheme: Boolean, dynamicColor:
 private fun foreground(background: Color): Color =
     if (background.luminance() >= .179f) Color.Black else Color.White
 
+private fun contrast(foreground: Color, background: Color): Float {
+    val fg = foreground.compositeOver(background).luminance()
+    val bg = background.luminance()
+    return (maxOf(fg, bg) + .05f) / (minOf(fg, bg) + .05f)
+}
+
+internal fun ColorScheme.readableSecondaryText(): Color {
+    fun minimumContrast(color: Color) = minOf(
+        contrast(color, surface),
+        contrast(color, surfaceVariant)
+    )
+    val original = onSurfaceVariant
+    val target = onSurface
+    val required = 7f
+    if (minimumContrast(original) >= required) return original
+    if (minimumContrast(target) <= minimumContrast(original)) return original
+    if (minimumContrast(target) < required) return target
+    var low = 0f
+    var high = 1f
+    repeat(16) {
+        val mid = (low + high) / 2f
+        if (minimumContrast(lerp(original, target, mid)) >= required) high = mid else low = mid
+    }
+    return lerp(original, target, high)
+}
+
 internal fun ColorScheme.withDesign(palette: DesignPalette): ColorScheme {
     val primary = palette.primary?.let(::Color)
     val secondary = palette.secondary?.let(::Color)
     val primaryContainer = primary?.let { lerp(surface, it, .30f) }
     val secondaryContainer = secondary?.let { lerp(surface, it, .30f) }
     return copy(
+        onSurfaceVariant = readableSecondaryText(),
         primary = primary ?: this.primary,
         onPrimary = primary?.let(::foreground) ?: onPrimary,
         primaryContainer = primaryContainer ?: this.primaryContainer,

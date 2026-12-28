@@ -110,7 +110,6 @@
     <string name="form_split_parts_heading_help_text_3">Višedjeljnu transakciju možeš spremiti samo ako je iznos transakcije točno dodijeljen.</string>
     <string name="form_date_time_help_text_link"><![CDATA[Ako je <img src="ic_hchain">/<img src="ic_hchain_broken"> prekidač u povezanom stanju, postavljanje datuma vrijednosti ili datuma uknjiženja će aktualizirati i drugi datum.]]></string>
     <string name="form_crstatus_help_text">Za transakcije koje pripadaju bankovnim računima možeš promijeniti stanje transakcije u „odobreno”. Za postavljanje na „usklađeno” moraš koristiti naredbu „Uskladi račun” iz popisa transakcija. Ako je stanje postavljen na „anulirano” transakcija se neće računati.</string>
-    <string name="help_ExportDialog_date_format"><![CDATA[Tekst se može citirati jednostrukim navodnicima (\') kako bi se izbjeglo tumačenje. \'\' (dva jednostruka navodnika) predstavljaju jednostruki navodnik. Pojedinosti potraži u <a href="%s">specifikaciji</a> ili kontaktiraj support@myexpenses.mobi za pomoć.]]></string>
     <string name="cab_MyExpenses_select_help_text">Višestruki odabir se može pokrenuti odabirom ove naredbe ili dugim pritiskom na unos popisa.</string>
     <string name="menu_show_all_help_text">Dugovi koji su zatvoreni ili otplaćeni (čiji je saldo 0) prikazat će se samo ako je ova opcija označena.</string>
     <string name="help_DebtOverview_info">Pritisni na unos za rasklapanje/sklapanje.</string>
@@ -237,4 +236,5 @@
     <string name="menu_sync_help_text">Pokreni trenutnu sinkronizaciju s uslugom u oblaku koja je konfigurirana za trenutačni račun.</string>
     <string name="help_MyExpensesV2_portfolio_info">Prati svoje investicije u ovom portfelju. Može uvesti transakcije i pregledati raspodjelu imovine. Sažetak računa se povezuje na ekran s cijenama, gdje se može postaviti trenutačna cijena imovine.</string>
     <string name="help_MyExpensesV2_accounts_info"><![CDATA[Upravljaj svojim računima i prati svoju neto imovinu. Pomoću padajućeg izbornika na alatnoj traci prebaci se između popisa računa i bilance. U izborniku <img src=\"tune\"> <b>%1$s</b> možeš grupirati i razvrstati račune, a u izborniku <img src=\"data\"> <b>%2$s</b> konfiguriraj vrste, oznake i valute. Dodirni račun za prikaz njegova sažetka ili ikonu <img src=\"ic_chevron_end\"> za pregled transakcija. Ikona <img src=\"more\"> nudi dodatne radnje za svaki račun.]]></string>
+    <string name="help_ExportDialog_date_format"><![CDATA[Tekst se može citirati jednostrukim navodnicima (\') kako bi se izbjeglo tumačenje. \'\' (dva jednostruka navodnika) predstavljaju jednostruki navodnik. Pojedinosti potraži u <a href="%s">specifikaciji</a> ili kontaktiraj support za pomoć.]]></string>
 </resources>

@@ -26,6 +26,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COLOR
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_DEBT_ID
 import com.maxaseel.mybudgetpro.provider.KEY_DEFAULT_ACTION
@@ -69,6 +71,8 @@ fun Template.asContentValues(forInsert: Boolean): ContentValues = ContentValues(
     // Storing currency is not in TEMPLATE_CREATE, but it is in `fromCursor`.
     // We assume currency comes from the account.
     put(KEY_COMMENT, comment)
+    put(KEY_COMMENT_2, comment2)
+    put(KEY_COMMENT_3, comment3)
     put(KEY_ACCOUNTID, accountId)
     put(KEY_CATID, categoryId)
     put(KEY_PAYEEID, payeeId)

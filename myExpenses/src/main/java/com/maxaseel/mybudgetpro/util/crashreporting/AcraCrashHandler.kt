@@ -3,7 +3,6 @@ package com.maxaseel.mybudgetpro.util.crashreporting
 import android.content.Context
 import org.acra.ACRA.errorReporter
 import org.acra.config.dialog
-import org.acra.config.mailSender
 import org.acra.data.StringFormat
 import org.acra.ktx.initAcra
 import com.maxaseel.mybudgetpro.BuildConfig
@@ -31,10 +30,6 @@ class AcraCrashHandler(prefHandler: PrefHandler) : BaseCrashHandler(prefHandler)
                 commentPrompt = application.getString(R.string.crash_dialog_comment_prompt)
                 positiveButtonText = application.getString(android.R.string.ok)
                 reportDialogClass
-            }
-            mailSender {
-                reportAsFile = false
-                mailTo = "bug-reports@myexpenses.mobi"
             }
         }
     }

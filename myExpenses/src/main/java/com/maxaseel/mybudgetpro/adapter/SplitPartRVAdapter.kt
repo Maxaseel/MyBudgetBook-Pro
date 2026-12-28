@@ -99,6 +99,10 @@ class SplitPartRVAdapter(
                         append(it)
                     }
                 }
+                listOfNotNull(transaction.comment2, transaction.comment3).filter { it.isNotBlank() }.forEach {
+                    if (isNotEmpty()) append(" / ")
+                    italic { append(it) }
+                }
                 transaction.debtLabel.takeIf { !it.isNullOrBlank() }?.let {
                     if (isNotEmpty()) {
                         append(" / ")
@@ -150,7 +154,9 @@ class SplitPartRVAdapter(
         val debtLabel: String?,
         val tags: List<Tag>,
         val icon: String?,
-        val uuid: String
+        val uuid: String,
+        val comment2: String? = null,
+        val comment3: String? = null
     ) {
         val isTransfer
             get() = transferAccount != null

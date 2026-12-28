@@ -92,7 +92,7 @@ open class DataModule {
     ): SecurePreferenceDataStore = SecurePreferenceDataStore(context)
 
     // deliberately not a singleton, because a new instance should be provided after a restore:
-    // https://github.com/mtotschnig/MyExpenses/pull/2147#discussion_r4843179771
+    // upstream pull request #2147
     @Provides
     open fun provideSQLiteOpenHelper(
         appContext: MyApplication,
@@ -140,7 +140,7 @@ open class DataModule {
                     }
                 if ((version == 132 || version == 133) && Build.VERSION.SDK_INT == 30) {
                     throw Throwable(
-                        "Updating from database schema version 132 or 133 is no longer supported. Please contact support@myexpenses.mobi for assistance."
+                        "Updating from database schema version 132 or 133 is no longer supported. Please seek assistance before continuing."
                     )
                 }
                 SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE).use {

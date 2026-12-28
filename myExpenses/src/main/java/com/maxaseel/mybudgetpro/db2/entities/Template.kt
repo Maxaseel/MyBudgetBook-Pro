@@ -7,6 +7,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_DEBT_ID
 import com.maxaseel.mybudgetpro.provider.KEY_DEFAULT_ACTION
@@ -79,7 +81,9 @@ data class Template(
     /**
      * Read-only property holding type of category
      */
-    val type: Byte = FLAG_NEUTRAL
+    val type: Byte = FLAG_NEUTRAL,
+    val comment2: String? = null,
+    val comment3: String? = null
 ) {
 
     val isTransfer: Boolean = transferAccountId != null
@@ -99,6 +103,8 @@ data class Template(
         categoryIcon = categoryIcon,
         debtId = debtId,
         comment = comment,
+        comment2 = comment2,
+        comment3 = comment3,
         payeeId = payeeId,
         categoryPath = categoryPath,
         currency = currency,
@@ -116,6 +122,8 @@ data class Template(
                 amount = amount,
                 accountId = accountId,
                 comment = comment,
+                comment2 = comment2,
+                comment3 = comment3,
                 categoryId = categoryId,
                 categoryIcon = categoryIcon,
                 categoryPath = categoryPath,
@@ -138,6 +146,8 @@ data class Template(
                 amount = getLong(KEY_AMOUNT),
                 accountId = getLong(KEY_ACCOUNTID),
                 comment = getString(KEY_COMMENT),
+                comment2 = getStringOrNull(KEY_COMMENT_2),
+                comment3 = getStringOrNull(KEY_COMMENT_3),
                 categoryId = getLongOrNull(KEY_CATID),
                 payeeId = getLongOrNull(KEY_PAYEEID),
                 methodId = getLongOrNull(KEY_METHODID),

@@ -50,7 +50,7 @@ class CategoryTreeTest : BaseTestWithRepository() {
         )?.use {
             if (it.moveToFirst()) {
                 //Ideally the test would run with SQLite version 3.50, which was affected by
-                //https://github.com/mtotschnig/MyExpenses/issues/1883
+                //upstream issue #1883
                 //Unfortunately Robolectric's SDK 36 implementation still uses 3.44.3
                 println("Testing with SQLite Version: ${it.getString(0)}")
             }

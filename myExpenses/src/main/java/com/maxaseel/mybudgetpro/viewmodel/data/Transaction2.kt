@@ -35,6 +35,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_ATTACHMENT_COUNT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COLOR
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CR_STATUS
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
@@ -130,7 +132,9 @@ data class Transaction2(
     val isSameCurrency: Boolean = true,
     val isPortfolio: Boolean = false,
     val headerId: Int = 0,
-    val aggregateAmount: Long? = null
+    val aggregateAmount: Long? = null,
+    val comment2: String? = null,
+    val comment3: String? = null
 ) : Parcelable {
 
     val sumAmount: Long
@@ -279,6 +283,8 @@ data class Transaction2(
                 _date = cursor.getLong(KEY_DATE),
                 _valueDate = cursor.getLong(KEY_VALUE_DATE),
                 comment = cursor.getStringOrNull(KEY_COMMENT),
+                comment2 = cursor.getStringIfExists(KEY_COMMENT_2),
+                comment3 = cursor.getStringIfExists(KEY_COMMENT_3),
                 catId = cursor.getLongOrNull(KEY_CATID),
                 party = DisplayParty.fromCursor(cursor),
                 methodLabel = cursor.getStringOrNull(KEY_METHOD_LABEL),

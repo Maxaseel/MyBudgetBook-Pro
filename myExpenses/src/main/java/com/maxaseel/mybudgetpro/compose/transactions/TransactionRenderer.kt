@@ -201,6 +201,10 @@ abstract class ItemRenderer(
                     )
                 }
             }
+            listOfNotNull(comment2, comment3).filter { it.isNotBlank() }.forEach {
+                if (length > 0) append(COMMENT_SEPARATOR)
+                withStyle(style = SpanStyle(fontStyle = FontStyle.Italic)) { append(it.take(100)) }
+            }
             (trade?.peerAccount?.second ?: party?.displayName)?.let {
                 if (length > 0) {
                     append(COMMENT_SEPARATOR)
@@ -756,6 +760,9 @@ class DashboardTransactionRenderer(
             if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             transaction.comment?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            listOfNotNull(transaction.comment2, transaction.comment3).filter { it.isNotBlank() }.forEach {
                 Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (transaction.tagList.isNotEmpty() || transaction.attachmentCount > 0) {

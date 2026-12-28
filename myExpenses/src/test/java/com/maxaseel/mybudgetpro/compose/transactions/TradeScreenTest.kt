@@ -126,6 +126,11 @@ class TradeScreenTest {
         composeTestRule.onNodeWithTag(TestTags.Trade.PRICE).performTextInput("150")
         composeTestRule.onNodeWithTag(TestTags.Trade.COMMENT).performScrollTo()
             .performTextInput("Monthly buy")
+        composeTestRule.onAllNodesWithTag("trade_note_2").assertCountEquals(0)
+        composeTestRule.onNodeWithText(str(R.string.show_additional_notes)).performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("trade_note_2").performScrollTo().performTextInput("Second")
+        composeTestRule.onNodeWithTag("trade_note_3").performScrollTo().performTextInput("Third")
+        composeTestRule.onNodeWithText(str(R.string.hide_additional_notes)).performScrollTo().performClick()
 
         composeTestRule.onNodeWithTag(TestTags.Trade.PRINCIPAL)
             .assertTextContains("300", substring = true)
@@ -141,6 +146,8 @@ class TradeScreenTest {
         assertThat(intent.quantity.amountMinor).isEqualTo(200L)
         assertThat(intent.principal.amountMinor).isEqualTo(30000L)
         assertThat(intent.comment).isEqualTo("Monthly buy")
+        assertThat(intent.comment2).isEqualTo("Second")
+        assertThat(intent.comment3).isEqualTo("Third")
     }
 
     @Test

@@ -143,7 +143,7 @@ sealed class AddOnPackage(
             get() = listOf(
                 SplitTemplate, History, Budget, Ocr, WebUi, CategoryTree,
                 AccountsUnlimited, PlansUnlimited, SplitTransaction, Distribution, Print, AdFree,
-                CsvImport, Synchronization, Banking, AutomaticFxDownload, Portfolio
+                CsvImport, Synchronization, AutomaticFxDownload, Portfolio
             )
     }
 
@@ -201,9 +201,6 @@ sealed class AddOnPackage(
 
     @Keep
     data object Synchronization : AddOnPackage(ContribFeature.SYNCHRONIZATION)
-
-    @Keep
-    data object Banking : AddOnPackage(ContribFeature.BANKING)
 
     @Keep
     data object AutomaticFxDownload : AddOnPackage(ContribFeature.AUTOMATIC_FX_DOWNLOAD)

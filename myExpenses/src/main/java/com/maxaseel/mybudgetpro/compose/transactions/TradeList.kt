@@ -201,7 +201,7 @@ fun TradeRow(
                 }
 
                 if (renderType == RenderType.Legacy) {
-                    trade.comment?.takeIf { it.isNotEmpty() }?.let {
+                    listOfNotNull(trade.comment, trade.comment2, trade.comment3).filter { it.isNotEmpty() }.forEach {
                         append(COMMENT_SEPARATOR)
                         withStyle(style = SpanStyle(fontStyle = FontStyle.Italic)) {
                             append(it)
@@ -224,7 +224,7 @@ fun TradeRow(
             )
 
             if (renderType == RenderType.New) {
-                trade.comment?.takeIf { it.isNotEmpty() }?.let {
+                listOfNotNull(trade.comment, trade.comment2, trade.comment3).filter { it.isNotEmpty() }.forEach {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodySmall.copy(

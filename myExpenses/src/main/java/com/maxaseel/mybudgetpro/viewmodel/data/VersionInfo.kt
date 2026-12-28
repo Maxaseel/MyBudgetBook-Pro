@@ -270,23 +270,7 @@ class VersionInfo(val code: Int, val name: String, val tickets: String? = null) 
     fun mastodonLink(context: Context) =
         resolveMoreInfo(context, "version_more_info_")?.let { context.getString(it) }
 
-    fun githubUrl(context: Context) = if (tickets != null) {
-        null
-    } else {
-        githubLink(context)?.let {
-            (
-                if (code <
-                    740
-                ) {
-                    "https://github.com/mtotschnig/MyExpenses/projects/"
-                } else {
-                    "https://github.com/users/mtotschnig/projects/"
-                }
-                ) + it
-        }
-    }
+    fun githubUrl(context: Context): String? = null
 
-    fun mastodonUrl(context: Context) = mastodonLink(context)?.let {
-        "https://mastodon.social/@myexpenses/$it"
-    }
+    fun mastodonUrl(context: Context): String? = null
 }

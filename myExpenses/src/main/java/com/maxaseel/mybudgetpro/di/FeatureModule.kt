@@ -24,7 +24,6 @@ object Bogus {
 @Module
 open class FeatureModule {
     private var ocrFeature: OcrFeature? = null
-    private var bankingFeature: BankingFeature? = null
 
     @Provides
     open fun provideOcrFeature(prefHandler: PrefHandler): OcrFeature? = ocrFeature ?: try {
@@ -40,17 +39,9 @@ open class FeatureModule {
         null
     }
 
+    // An older installation may still contain the dynamic split. Never load it.
     @Provides
-    open fun provideBankingFeature(): BankingFeature? = bankingFeature ?: try {
-        (
-            Class.forName("org.totschnig.fints.BankingFeatureImpl").getConstructor()
-                .newInstance() as BankingFeature
-            ).also {
-            bankingFeature = it
-        }
-    } catch (_: ClassNotFoundException) {
-        null
-    }
+    open fun provideBankingFeature(): BankingFeature? = null
 
     @Provides
     @Singleton

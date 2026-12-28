@@ -89,7 +89,9 @@ object TextUtils {
         }
 
     fun getContribFeatureLabelsAsList(ctx: Context, type: LicenceStatus) =
-        ContribFeature.entries.filter { feature: ContribFeature -> feature.licenceStatus === type }
+        ContribFeature.entries.filter { feature: ContribFeature ->
+            feature != ContribFeature.BANKING && feature.licenceStatus === type
+        }
             .map { feature: ContribFeature -> ctx.getText(feature.labelResId) }
 }
 

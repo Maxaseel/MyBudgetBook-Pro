@@ -22,6 +22,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNT_LABEL
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_COLOR
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
 import com.maxaseel.mybudgetpro.provider.KEY_PATH
@@ -81,7 +83,8 @@ class TemplateRemoteViewsFactory(
         val amount = Money(currency, cursor.requireLong(KEY_AMOUNT))
         val isTransfer = !(cursor.isNull(cursor.getColumnIndexOrThrow(KEY_TRANSFER_ACCOUNT)))
 
-        val comment = cursor.getString(KEY_COMMENT)
+        val comment = listOfNotNull(cursor.getString(KEY_COMMENT), cursor.getString(KEY_COMMENT_2),
+            cursor.getString(KEY_COMMENT_3)).filter { it.isNotBlank() }.joinToString(" / ")
         val payee = cursor.getString(KEY_PAYEE_NAME)
         setTextViewText(
             R.id.line1,

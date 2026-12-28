@@ -4,13 +4,9 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.view.View
 import androidx.annotation.Keep
 import androidx.biometric.BiometricManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -95,30 +91,29 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val encryptInfoPref = requirePreference<Preference>(PrefKey.ENCRYPT_DATABASE_INFO)
-        val encryptDatabase = prefHandler.encryptDatabase
-        encryptInfoPref.isVisible = encryptDatabase
-        if (encryptDatabase) {
-            viewModel.getDatabaseInfo()
-                .observe(viewLifecycleOwner) { (sqliteVersion, cipherVersion) ->
-                    if (cipherVersion != null) {
-                        encryptInfoPref.setIcon(R.drawable.ic_lock)
-                        encryptInfoPref.title = getString(R.string.database_is_encrypted)
-                        encryptInfoPref.summary =
-                            getString(R.string.database_info_format, sqliteVersion, cipherVersion)
-                    } else {
-                        val errorColor =
-                            ContextCompat.getColor(requireContext(), R.color.colorErrorDialog)
-                        encryptInfoPref.setIcon(R.drawable.ic_warning)
-                        encryptInfoPref.title = SpannableString("Database is not encrypted").apply {
-                            setSpan(
-                                ForegroundColorSpan(errorColor),
-                                0,
-                                length,
-                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                            )
-                        }
+        viewModel.getDatabaseInfo().observe(viewLifecycleOwner) { info ->
+            val cipher = info.cipherVersion
+            val sqlite = info.sqliteVersion.takeUnless { it == "Unknown" || it.isBlank() }
+                ?: getString(R.string.database_version_unknown)
+            with(encryptInfoPref) {
+                when {
+                    cipher != null && !info.plainDatabase -> {
+                        setIcon(R.drawable.ic_lock)
+                        setTitle(R.string.database_is_encrypted)
+                        summary = getString(R.string.database_info_format, sqlite, cipher)
+                    }
+                    info.plainDatabase && cipher == null -> {
+                        setIcon(R.drawable.ic_warning)
+                        setTitle(R.string.database_is_plain)
+                        summary = getString(R.string.database_sqlite_version, sqlite)
+                    }
+                    else -> {
+                        setIcon(R.drawable.ic_warning)
+                        setTitle(R.string.database_status_unknown)
+                        summary = getString(R.string.database_sqlite_version, sqlite)
                     }
                 }
+            }
         }
     }
 

@@ -37,11 +37,5 @@
             android:inputType="textPassword"
             android:key="@string/pref_share_target_password_key"
             android:title="@string/password" />
-
-        <Preference
-            android:key="@string/pref_help_key"
-            android:title="@string/menu_help"
-            android:summary="https://faq.myexpenses.mobi/data-share"
-            />
     </PreferenceCategory>
 </PreferenceScreen> 

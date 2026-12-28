@@ -107,6 +107,8 @@ public class TransactionsContract {
      * TYPE: TEXT
      */
     public static final String COMMENT = "comment";
+    public static final String COMMENT_2 = "comment_2";
+    public static final String COMMENT_3 = "comment_3";
 
     /**
      * The label of the payment mehthod. My Expenses has the following methods defined by default:

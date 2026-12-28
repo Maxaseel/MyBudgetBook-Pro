@@ -114,6 +114,8 @@ public class TransactionDatabase extends BaseTransactionDatabase {
       "CREATE TABLE " + TABLE_TRANSACTIONS + "( "
           + KEY_ROWID + " integer primary key autoincrement, "
           + KEY_COMMENT + " text, "
+          + KEY_COMMENT_2 + " text, "
+          + KEY_COMMENT_3 + " text, "
           + KEY_DATE + " datetime not null, "
           + KEY_VALUE_DATE + " datetime not null, "
           + KEY_AMOUNT + " integer not null, "
@@ -199,6 +201,8 @@ public class TransactionDatabase extends BaseTransactionDatabase {
       "CREATE TABLE " + TABLE_TEMPLATES + " ( "
           + KEY_ROWID + " integer primary key autoincrement, "
           + KEY_COMMENT + " text, "
+          + KEY_COMMENT_2 + " text, "
+          + KEY_COMMENT_3 + " text, "
           + KEY_AMOUNT + " integer not null, "
           + KEY_CATID + " integer references " + TABLE_CATEGORIES + "(" + KEY_ROWID + "), "
           + KEY_ACCOUNTID + " integer not null references " + TABLE_ACCOUNTS + "(" + KEY_ROWID + ") ON DELETE CASCADE,"
@@ -277,6 +281,8 @@ public class TransactionDatabase extends BaseTransactionDatabase {
           + KEY_TIMESTAMP + " datetime DEFAULT (strftime('%s','now')), "
           + KEY_PARENT_UUID + " text, "
           + KEY_COMMENT + " text, "
+          + KEY_COMMENT_2 + " text, "
+          + KEY_COMMENT_3 + " text, "
           + KEY_DATE + " datetime, "
           + KEY_VALUE_DATE + " datetime, "
           + KEY_AMOUNT + " integer, "
@@ -718,7 +724,7 @@ public class TransactionDatabase extends BaseTransactionDatabase {
       }
 
       if (oldVersion < 34) {
-        //fix for https://github.com/mtotschnig/MyExpenses/issues/69
+        //fix for upstream issue #69
         db.execSQL("UPDATE transactions set date = (SELECT date from transactions parent WHERE parent._id = transactions.parent_id) WHERE parent_id IS NOT null");
       }
 
@@ -1420,7 +1426,7 @@ public class TransactionDatabase extends BaseTransactionDatabase {
         //repair missed trigger recreation
         //createOrRefreshAccountTriggers(db);
         //while trigger was not set new accounts were added without sort key leading to crash
-        //https://github.com/mtotschnig/MyExpenses/issues/420
+        //upstream issue #420
         //we now set sort_key again for all accounts trying to preserve existing order
         Cursor c = MoreDbUtilsKt.query(db, "accounts", new String[]{"_id"}, null, null, null, null, "sort_key ASC", null);
         if (c.moveToFirst()) {
@@ -2141,6 +2147,23 @@ public class TransactionDatabase extends BaseTransactionDatabase {
 
       if (oldVersion < 193) {
         upgradeTo193(db);
+      }
+
+      if (oldVersion < 194) {
+        db.execSQL("ALTER TABLE transactions ADD COLUMN comment_2 text");
+        db.execSQL("ALTER TABLE transactions ADD COLUMN comment_3 text");
+        db.execSQL("ALTER TABLE templates ADD COLUMN comment_2 text");
+        db.execSQL("ALTER TABLE templates ADD COLUMN comment_3 text");
+        db.execSQL("ALTER TABLE changes ADD COLUMN comment_2 text");
+        db.execSQL("ALTER TABLE changes ADD COLUMN comment_3 text");
+        createOrRefreshTransactionTriggers(db);
+        createOrRefreshViews(db);
+        createOrRefreshFts(db);
+        try (android.database.Cursor cursor = db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'transactions_fts'")) {
+          if (cursor.moveToFirst()) {
+            db.execSQL("UPDATE transactions_fts SET comment = (SELECT COALESCE(comment,'') || ' ' || COALESCE(comment_2,'') || ' ' || COALESCE(comment_3,'') FROM transactions WHERE _id = transactions_fts.rowid)");
+          }
+        }
       }
 
       TransactionProvider.resumeChangeTrigger(db);

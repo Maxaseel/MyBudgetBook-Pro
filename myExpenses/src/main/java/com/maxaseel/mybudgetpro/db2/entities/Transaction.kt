@@ -8,6 +8,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNT_LABEL
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CR_STATUS
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
@@ -158,7 +160,9 @@ data class Transaction(
     /**
      * Read-only property holding type of category
      */
-    val type: Byte = FLAG_NEUTRAL
+    val type: Byte = FLAG_NEUTRAL,
+    val comment2: String? = null,
+    val comment3: String? = null
 ) {
 
     val isTransfer: Boolean = transferAccountId != null
@@ -172,6 +176,8 @@ data class Transaction(
         val projection = arrayOf(
             KEY_ROWID,
             KEY_COMMENT,
+            KEY_COMMENT_2,
+            KEY_COMMENT_3,
             KEY_DATE,
             KEY_VALUE_DATE,
             KEY_AMOUNT,
@@ -210,6 +216,8 @@ data class Transaction(
             Transaction(
                 id = getLong(KEY_ROWID),
                 comment = getStringOrNull(KEY_COMMENT),
+                comment2 = getStringOrNull(KEY_COMMENT_2),
+                comment3 = getStringOrNull(KEY_COMMENT_3),
                 date = getLong(KEY_DATE),
                 valueDate = getLong(KEY_VALUE_DATE),
                 amount = getLong(KEY_AMOUNT),

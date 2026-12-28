@@ -206,30 +206,7 @@ class VersionDialogFragment : ComposeBaseDialogFragment() {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.Center
         ) {
-            changes.forEach { change ->
-                val ticketNumber = change.removePrefix("#")
-                if (version.tickets != null && ticketNumber != change) {
-                    Row(
-                        modifier = Modifier.clickable {
-                            showMoreInfo(
-                                "https://github.com/mtotschnig/MyExpenses/issues/$ticketNumber"
-                            )
-                        },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("\u25b6 ")
-                        Text(
-                            text = change,
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                textDecoration = TextDecoration.Underline
-                            )
-                        )
-                    }
-                } else {
-                    Text("\u25b6 $change")
-                }
-            }
+            changes.forEach { change -> Text("\u25b6 $change") }
         }
     }
 

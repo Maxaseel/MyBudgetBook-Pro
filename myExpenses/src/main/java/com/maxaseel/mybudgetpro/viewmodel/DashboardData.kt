@@ -32,7 +32,9 @@ data class DashboardEntry(
     val isTransfer: Boolean = false,
     val comment: String? = null,
     val transferPeerId: Long? = null,
-    val crStatus: com.maxaseel.mybudgetpro.model.CrStatus = com.maxaseel.mybudgetpro.model.CrStatus.UNRECONCILED
+    val crStatus: com.maxaseel.mybudgetpro.model.CrStatus = com.maxaseel.mybudgetpro.model.CrStatus.UNRECONCILED,
+    val comment2: String? = null,
+    val comment3: String? = null
 ) {
     val detailTransactionId: Long get() = if (isPart) parentId ?: transactionId else transactionId
 }

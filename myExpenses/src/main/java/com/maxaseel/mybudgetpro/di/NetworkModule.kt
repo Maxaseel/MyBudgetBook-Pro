@@ -27,10 +27,13 @@ import com.maxaseel.mybudgetpro.retrofit.CoinApi
 import com.maxaseel.mybudgetpro.retrofit.ExchangeRateService
 import com.maxaseel.mybudgetpro.retrofit.Frankfurter
 import com.maxaseel.mybudgetpro.retrofit.OpenExchangeRates
+import com.maxaseel.mybudgetpro.retrofit.Issue
+import com.maxaseel.mybudgetpro.retrofit.Vote
 import com.maxaseel.mybudgetpro.retrofit.RoadmapService
 import com.maxaseel.mybudgetpro.util.DelegatingSocketFactory
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
 import com.maxaseel.mybudgetpro.viewmodel.repository.RoadmapRepository.Companion.ROADMAP_URL
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
@@ -170,6 +173,14 @@ open class NetworkModule {
             builder: OkHttpClient.Builder,
             converterFactory: GsonConverterFactory
         ): RoadmapService {
+            if (!BuildConfig.DEBUG) {
+                return object : RoadmapService {
+                    override suspend fun issues(): Response<List<Issue>> =
+                        throw IOException("Roadmap service unavailable")
+                    override suspend fun createVote(sha: String, query: Vote): Response<Unit> =
+                        throw IOException("Roadmap service unavailable")
+                }
+            }
             val okHttpClient: OkHttpClient = builder
                 .connectTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(20, TimeUnit.SECONDS)

@@ -65,6 +65,8 @@ object TransactionMapper {
             debtId = transaction.debtId,
             templateEditData = null,
             comment = transaction.comment,
+            comment2 = transaction.comment2,
+            comment3 = transaction.comment3,
             referenceNumber = transaction.referenceNumber,
             transferEditData = repositoryTransaction.transferPeer?.let {
                 TransferEditData(
@@ -107,6 +109,8 @@ object TransactionMapper {
             uuid = template.uuid,
             debtId = template.debtId,
             comment = template.comment,
+            comment2 = template.comment2,
+            comment3 = template.comment3,
             transferEditData = template.transferAccountId?.let {
                 TransferEditData( // for templates peer information is created when instantiated
                     transferAccountId = it,
@@ -178,6 +182,8 @@ object TransactionMapper {
             crStatus = transactionEditData.crStatus,
             uuid = transactionEditData.uuid,
             comment = transactionEditData.comment,
+            comment2 = transactionEditData.comment2,
+            comment3 = transactionEditData.comment3,
             referenceNumber = transactionEditData.referenceNumber,
             transferAccountId = transactionEditData.transferEditData?.transferAccountId,
             payeeId = transactionEditData.party?.id,
@@ -196,6 +202,8 @@ object TransactionMapper {
                 transferAccountId = transactionEditData.accountId,
                 categoryId = transactionEditData.categoryId,
                 comment = transactionEditData.comment,
+                comment2 = transactionEditData.comment2,
+                comment3 = transactionEditData.comment3,
                 transferPeerId = transactionEditData.id,
                 uuid = transactionEditData.uuid,
                 currency = (
@@ -228,6 +236,8 @@ object TransactionMapper {
             originalCurrency = transactionEditData.originalAmount?.currencyUnit?.code,
             parentId = transactionEditData.parentId,
             comment = transactionEditData.comment,
+            comment2 = transactionEditData.comment2,
+            comment3 = transactionEditData.comment3,
             planId = transactionEditData.planId,
             transferAccountId = transactionEditData.transferEditData?.transferAccountId,
             payeeId = transactionEditData.party?.id,

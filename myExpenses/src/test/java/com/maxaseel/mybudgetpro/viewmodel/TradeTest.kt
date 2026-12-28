@@ -1,5 +1,7 @@
 package com.maxaseel.mybudgetpro.viewmodel
 
+import android.content.ContentUris
+import android.content.ContentValues
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +26,9 @@ import com.maxaseel.mybudgetpro.model2.Category
 import com.maxaseel.mybudgetpro.db2.saveCategory
 import com.maxaseel.mybudgetpro.db2.loadTrades
 import com.maxaseel.mybudgetpro.provider.PORTFOLIO_CONTAINER
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
 import com.maxaseel.mybudgetpro.provider.SPLIT_CATID
 import com.maxaseel.mybudgetpro.viewmodel.data.CategoryRef
 import com.maxaseel.mybudgetpro.viewmodel.data.CostLeg
@@ -202,6 +207,10 @@ class TradeTest : BaseViewModelTest() {
         viewModel.saveTrades(portfolioA, listOf(intent))
         val initialId = repository.loadTransactions(portfolioA.id)[0].id
         val initialPeer = repository.findSiblingParentId(initialId)
+        contentResolver.update(ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, initialId),
+            ContentValues().apply { put(KEY_COMMENT_2, "source second"); put(KEY_COMMENT_3, "source third") }, null, null)
+        contentResolver.update(ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, initialPeer!!),
+            ContentValues().apply { put(KEY_COMMENT_2, "target second"); put(KEY_COMMENT_3, "target third") }, null, null)
 
         val updatedIntent = intent.copy(
             quantity = Money(aapl, 2000L),
@@ -217,6 +226,8 @@ class TradeTest : BaseViewModelTest() {
         assertThat(transactionsA).hasSize(1)
         val parentA = transactionsA[0]
         assertThat(parentA.id).isEqualTo(initialId)
+        assertThat(parentA.comment2).isEqualTo("source second")
+        assertThat(parentA.comment3).isEqualTo("source third")
 
         val partsA = repository.loadSplitParts(parentA.id)
         val internalLegA = partsA.find { it.transferAccountId != portfolioB.id }!!
@@ -229,6 +240,8 @@ class TradeTest : BaseViewModelTest() {
         assertThat(transactionsB).hasSize(1)
         val parentB = transactionsB[0]
         assertThat(parentB.id).isEqualTo(initialPeer)
+        assertThat(parentB.comment2).isEqualTo("target second")
+        assertThat(parentB.comment3).isEqualTo("target third")
         val partsB = repository.loadSplitParts(parentB.id)
         val internalLegB = partsB.find { it.transferAccountId != portfolioA.id }!!
         val internalLegBPeer = repository.loadTransaction(internalLegB.transferPeerId!!)
@@ -270,6 +283,41 @@ class TradeTest : BaseViewModelTest() {
         assertThat(loadedTrade.additionalCosts[1].category?.id).isEqualTo(cat2)
         assertThat(loadedTrade.additionalCosts[1].category?.path).isEqualTo("Taxes")
         assertThat(loadedTrade.fee?.amountMinor).isEqualTo(1250L)
+    }
+
+    @Test
+    fun editingTradePreservesAdditionalNotes() = runTest {
+        val usd = currencyContext["USD"]
+        val intent = TradeIntent(targetAsset = aapl, type = TradeType.AssetTrade.BUY,
+            date = LocalDateTime.now(), quantity = Money(aapl, 1000L), price = BigDecimal("150"),
+            principal = Money(usd, 150000L), peerAccountId = null, fee = Money(usd, 0L))
+        viewModel.saveTrades(portfolioA, listOf(intent))
+        val id = repository.loadTransactions(portfolioA.id).single().id
+        contentResolver.update(ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, id),
+            ContentValues().apply { put(KEY_COMMENT_2, "second"); put(KEY_COMMENT_3, "third") }, null, null)
+        viewModel.saveTrades(portfolioA, listOf(intent.copy(tradeId = id, comment = "changed")))
+        val result = repository.loadTransaction(id).data
+        assertThat(result.comment).isEqualTo("changed")
+        assertThat(result.comment2).isEqualTo("second")
+        assertThat(result.comment3).isEqualTo("third")
+    }
+
+    @Test
+    fun tradeAdditionalNotesCanBeCreatedLoadedAndCleared() = runTest {
+        val usd = currencyContext["USD"]
+        val intent = TradeIntent(targetAsset = aapl, type = TradeType.AssetTrade.BUY,
+            date = LocalDateTime.now(), quantity = Money(aapl, 1000L), price = BigDecimal("150"),
+            principal = Money(usd, 150000L), peerAccountId = null, fee = Money(usd, 0L),
+            comment2 = "second", comment3 = "third")
+        viewModel.saveTrades(portfolioA, listOf(intent))
+        val id = repository.loadTransactions(portfolioA.id).single().id
+        val trade = repository.loadTrades(listOf(id)).single()
+        assertThat(trade.comment2).isEqualTo("second")
+        assertThat(trade.comment3).isEqualTo("third")
+        viewModel.saveTrades(portfolioA, listOf(intent.copy(tradeId = id, comment2 = "", comment3 = "updated")))
+        val updated = repository.loadTransaction(id).data
+        assertThat(updated.comment2).isNull()
+        assertThat(updated.comment3).isEqualTo("updated")
     }
 
     @Test

@@ -10,6 +10,7 @@ package com.maxaseel.mybudgetpro.export.qif
 
 import java.io.IOException
 import java.math.BigDecimal
+import java.util.Base64
 import com.maxaseel.mybudgetpro.export.CategoryInfo
 import com.maxaseel.mybudgetpro.export.qif.QifUtils.trimFirstChar
 import com.maxaseel.mybudgetpro.io.ImportAccount
@@ -141,6 +142,13 @@ class QifParser(
                 builder.payee(trimFirstChar(line))
             } else if (line.startsWith("M")) {
                 builder.memo(trimFirstChar(line))
+            } else if (line.startsWith("XMBP2:") || line.startsWith("XMBP3:")) {
+                val note = try {
+                    String(Base64.getDecoder().decode(line.substring(6)), Charsets.UTF_8)
+                } catch (e: IllegalArgumentException) {
+                    throw IOException("Invalid additional note in QIF", e)
+                }
+                if (line.startsWith("XMBP2:")) (split ?: builder).memo2(note) else (split ?: builder).memo3(note)
             } else if (line.startsWith("C")) {
                 builder.status(trimFirstChar(line))
             } else if (line.startsWith("N")) {

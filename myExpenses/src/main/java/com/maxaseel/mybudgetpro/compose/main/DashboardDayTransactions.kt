@@ -168,7 +168,9 @@ internal fun DashboardDayTransactions(
                                                     val account = accountNames[entry.accountId]
                                                     val description = listOfNotNull(
                                                         entry.category?.let { if (account != null) "$it ($account)" else it } ?: account,
-                                                        entry.comment?.takeIf { it != entry.title && it.isNotBlank() }
+                                                        entry.comment?.takeIf { it != entry.title && it.isNotBlank() },
+                                                        entry.comment2?.takeIf { it.isNotBlank() },
+                                                        entry.comment3?.takeIf { it.isNotBlank() }
                                                     ).joinToString(", ")
                                                     if (description.isNotEmpty()) Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

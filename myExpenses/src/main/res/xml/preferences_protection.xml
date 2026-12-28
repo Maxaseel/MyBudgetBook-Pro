@@ -2,6 +2,12 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:my="http://schemas.android.com/apk/res-auto">
     <com.maxaseel.mybudgetpro.preference.HeaderPreference />
+    <Preference
+        android:key="@string/pref_encrypt_database_info_key"
+        android:title="@string/database_encryption_status"
+        android:summary="@string/loading"
+        android:selectable="false"
+        my:allowDividerAbove="true" />
     <PreferenceCategory
         android:key="@string/pref_category_protection_key"
         android:title="@string/screen_lock"
@@ -76,11 +82,6 @@
             android:key="@string/pref_ui_home_screen_shortcuts_show_new_balance_key"
             android:summary="@string/pref_ui_home_screen_shortcuts_show_new_balance_title" />
     </PreferenceCategory>
-    <Preference
-        android:key="@string/pref_encrypt_database_info_key"
-        android:selectable="false"
-        my:allowDividerAbove="true"
-        my:isPreferenceVisible="false" />
     <PreferenceCategory
         android:key="@string/pref_category_privacy_key"
         android:title="@string/privacy_header">

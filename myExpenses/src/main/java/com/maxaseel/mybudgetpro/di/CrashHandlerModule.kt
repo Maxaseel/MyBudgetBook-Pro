@@ -4,7 +4,6 @@ import dagger.Module
 import dagger.Provides
 import javax.inject.Singleton
 import com.maxaseel.mybudgetpro.preference.PrefHandler
-import com.maxaseel.mybudgetpro.util.crashreporting.AcraCrashHandler
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
 
 @Module
@@ -13,5 +12,5 @@ open class CrashHandlerModule {
     @Singleton
     open fun providesCrashHandler(
         prefHandler: PrefHandler
-    ): CrashHandler = AcraCrashHandler(prefHandler)
+    ): CrashHandler = CrashHandler.NO_OP
 }

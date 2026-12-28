@@ -28,6 +28,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT_HOME_EQUIVALENT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CR_STATUS
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
@@ -123,7 +125,9 @@ data class Transaction(
     val iban: String? = null,
     val status: Int = STATUS_NONE,
     val type: Byte = FLAG_NEUTRAL,
-    val isPortfolio: Boolean = false
+    val isPortfolio: Boolean = false,
+    val comment2: String? = null,
+    val comment3: String? = null
 ) {
     val isSameCurrency: Boolean
         get() = transferAmount?.let { amount.currencyUnit == it.currencyUnit } != false
@@ -144,6 +148,8 @@ data class Transaction(
             KEY_VALUE_DATE,
             KEY_AMOUNT,
             KEY_COMMENT,
+            KEY_COMMENT_2,
+            KEY_COMMENT_3,
             KEY_CATID,
             KEY_PATH,
             TRANSFER_ACCOUNT_LABEL,
@@ -204,6 +210,8 @@ data class Transaction(
                 date = epoch2ZonedDateTime(date),
                 valueDate = getLongOrNull(KEY_VALUE_DATE) ?: date,
                 comment = getStringOrNull(KEY_COMMENT),
+                comment2 = getStringOrNull(KEY_COMMENT_2),
+                comment3 = getStringOrNull(KEY_COMMENT_3),
                 catId = getLongOrNull(KEY_CATID),
                 party = DisplayParty.fromCursor(this),
                 methodLabel = getStringOrNull(KEY_METHOD_LABEL),

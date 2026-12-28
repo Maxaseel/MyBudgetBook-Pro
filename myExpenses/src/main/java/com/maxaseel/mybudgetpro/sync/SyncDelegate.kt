@@ -171,6 +171,8 @@ class SyncDelegate(
     private fun TransactionChange.nullifyIfNeeded(merged: TransactionChange?): TransactionChange {
         if (merged == null) return this
         return this.copy(
+            comment2 = if (comment2 != null && merged.comment2 != null && merged.comment2 != comment2) null else comment2,
+            comment3 = if (comment3 != null && merged.comment3 != null && merged.comment3 != comment3) null else comment3,
             comment = if (comment != null && merged.comment != null &&
                 merged.comment != comment
             ) {
@@ -329,6 +331,8 @@ class SyncDelegate(
         var result = initial
         if (change.parentUuid != null) result = result.copy(parentUuid = change.parentUuid)
         if (change.comment != null) result = result.copy(comment = change.comment)
+        if (change.comment2 != null) result = result.copy(comment2 = change.comment2)
+        if (change.comment3 != null) result = result.copy(comment3 = change.comment3)
         if (change.date != null) result = result.copy(date = change.date)
         if (change.valueDate != null) result = result.copy(valueDate = change.valueDate)
         if (change.amount != null) result = result.copy(amount = change.amount)

@@ -32,6 +32,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_ACCOUNTID
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CR_STATUS
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
@@ -104,6 +106,8 @@ fun Transaction.asContentValues(
     withCrStatus: Boolean = true
 ) = ContentValues().apply {
     put(KEY_COMMENT, comment)
+    put(KEY_COMMENT_2, comment2)
+    put(KEY_COMMENT_3, comment3)
     put(KEY_DATE, date)
     put(KEY_VALUE_DATE, valueDate)
     put(KEY_AMOUNT, amount)
@@ -1219,6 +1223,8 @@ fun Repository.loadTrades(
                 additionalCosts = additionalCosts,
                 assetSymbol = peerTransaction.currency,
                 comment = parent.comment,
+                comment2 = parent.comment2,
+                comment3 = parent.comment3,
                 price = price,
                 peerAccount = fundingPart.second?.let { it.accountId to it.accountLabel!! },
                 currency = parentCurrency,
@@ -1243,6 +1249,8 @@ fun Repository.loadTrades(
                 additionalCosts = additionalCosts,
                 assetSymbol = parentCurrency,
                 comment = parent.comment,
+                comment2 = parent.comment2,
+                comment3 = parent.comment3,
                 price = BigDecimal.ONE,
                 peerAccount = fundingPart.second?.let { it.accountId to it.accountLabel!! },
                 currency = parentCurrency,

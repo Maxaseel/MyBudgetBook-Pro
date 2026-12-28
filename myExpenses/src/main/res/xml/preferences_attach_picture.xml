@@ -24,11 +24,6 @@
             android:key="@string/pref_camera_chooser_key"
             android:title="@string/pick_image_intent_chooser_title" />
 
-        <Preference
-            android:key="@string/pref_help_key"
-            android:summary="https://faq.myexpenses.mobi/data-picture-source"
-            android:title="@string/menu_help" />
-
     </PreferenceCategory>
 
     <SwitchPreferenceCompat
@@ -67,9 +62,4 @@
         android:key="@string/pref_copy_attachment_key"
         android:summaryOff="@string/pref_copy_attachments_summary_off"
         android:summaryOn="@string/pref_copy_attachments_summary_on" />
-    <Preference
-        android:key="@string/pref_help_key"
-        android:title="@string/menu_help"
-        android:summary="https://faq.myexpenses.mobi/data-attachments"
-        />
 </PreferenceScreen>

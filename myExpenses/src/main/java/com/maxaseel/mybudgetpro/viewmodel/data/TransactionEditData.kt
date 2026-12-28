@@ -91,7 +91,9 @@ data class TransactionEditData(
     val isSplitPart: Boolean = false,
     val splitParts: List<TransactionEditData>? = null,
     val planInstanceId: Long? = null,
-    val type: Byte = FLAG_NEUTRAL
+    val type: Byte = FLAG_NEUTRAL,
+    val comment2: String? = null,
+    val comment3: String? = null
 ) : Parcelable {
     @IgnoredOnParcel
     val isSplit = categoryId == SPLIT_CATID

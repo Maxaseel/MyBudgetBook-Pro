@@ -125,15 +125,6 @@ class MergePartiesDialogFragment : ComposeBaseDialogFragment3() {
         }
         ButtonRow {
             TextButton(onClick = {
-                (requireActivity() as BaseActivity).startActionView(
-                    "https://faq.myexpenses.mobi/parties-merge"
-                )
-            }) {
-                Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(id = R.string.menu_help))
-            }
-            TextButton(onClick = {
                 setFragmentResult(
                     DIALOG_MERGE_PARTY,
                     bundleOf(

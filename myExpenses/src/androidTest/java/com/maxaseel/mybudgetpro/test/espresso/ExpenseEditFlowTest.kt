@@ -17,12 +17,6 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.rule.GrantPermissionRule
 import com.google.common.truth.Truth.assertThat
-import java.time.LocalDate
-import org.hamcrest.CoreMatchers.allOf
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.ExpenseEdit.Companion.ACTION_CREATE_FROM_TEMPLATE
 import com.maxaseel.mybudgetpro.db2.createPaymentMethod
@@ -50,6 +44,12 @@ import com.maxaseel.mybudgetpro.testutils.TestShard2
 import com.maxaseel.mybudgetpro.testutils.cleanup
 import com.maxaseel.mybudgetpro.testutils.uriStartsWith
 import com.maxaseel.mybudgetpro.testutils.withIdAndParent
+import java.time.LocalDate
+import org.hamcrest.CoreMatchers.allOf
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
 
 @TestShard2
 class ExpenseEditFlowTest : BaseExpenseEditTest() {
@@ -153,7 +153,7 @@ class ExpenseEditFlowTest : BaseExpenseEditTest() {
         checkAmount(5)
     }
 
-    // Bug https://github.com/mtotschnig/MyExpenses/issues/1408
+    // Bug upstream issue #1408
     @Test
     fun saveAsTemplateCreatesTemplateWithTags() {
         launchForResult()
@@ -249,7 +249,7 @@ class ExpenseEditFlowTest : BaseExpenseEditTest() {
         clickFab()
     }
 
-    // Bug https://github.com/mtotschnig/MyExpenses/issues/1426
+    // Bug upstream issue #1426
     @Test
     fun instantiateTemplateForEditDoesNotAffectTemplate() {
         launchForResult(
@@ -269,7 +269,7 @@ class ExpenseEditFlowTest : BaseExpenseEditTest() {
         }
     }
 
-    // https://github.com/mtotschnig/MyExpenses/issues/1793
+    // upstream issue #1793
     @Test
     fun calculatePriceCorrectlyWhenFractionDigitsAreDifferent() {
         val account2 = buildAccount(
@@ -293,7 +293,7 @@ class ExpenseEditFlowTest : BaseExpenseEditTest() {
         }
     }
 
-    // https://github.com/mtotschnig/MyExpenses/issues/1793
+    // upstream issue #1793
     @Test
     fun doNotStorePriceWhenTransactionIsEditedButAmountIsUntouched() {
         val foreignCurrency = if (homeCurrency.code == "DKK") "GBP" else "DKK"

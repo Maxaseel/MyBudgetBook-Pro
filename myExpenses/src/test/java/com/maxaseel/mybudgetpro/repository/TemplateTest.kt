@@ -99,6 +99,19 @@ class TemplateTest : BaseTestWithRepository() {
     }
 
     @Test
+    fun additionalNotesSurviveTemplateAndInstantiation() {
+        val transaction = repository.insertTransaction(accountId = account1, amount = -500, comment = "first")
+        val withNotes = transaction.copy(data = transaction.data.copy(comment2 = "second", comment3 = "third"))
+        val template = repository.createTemplate(RepositoryTemplate.fromTransaction(withNotes, "Extra notes"))
+        val reloaded = repository.loadTemplate(template.id)!!
+        assertThat(reloaded.data.comment2).isEqualTo("second")
+        assertThat(reloaded.data.comment3).isEqualTo("third")
+        val instantiated = reloaded.instantiate()
+        assertThat(instantiated.data.comment2).isEqualTo("second")
+        assertThat(instantiated.data.comment3).isEqualTo("third")
+    }
+
+    @Test
     fun testTemplate() {
         val template = buildTransactionTemplate()
         with(repository.loadTemplate(template.id)!!) {

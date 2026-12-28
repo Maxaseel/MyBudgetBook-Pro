@@ -15,6 +15,8 @@
 package com.maxaseel.mybudgetpro.export
 
 import android.content.Context
+import android.content.ContentUris
+import android.content.ContentValues
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.core.net.toUri
@@ -31,6 +33,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import org.apache.commons.text.translate.UnicodeEscaper
 import org.apache.commons.csv.CSVFormat
+import org.apache.commons.csv.QuoteMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
@@ -57,6 +60,11 @@ import com.maxaseel.mybudgetpro.io.CSVParser
 import com.maxaseel.mybudgetpro.fragment.hasCsvNotesHeader
 import com.maxaseel.mybudgetpro.fragment.matchCsvHeader
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
+import com.maxaseel.mybudgetpro.export.qif.QifBufferedReader
+import com.maxaseel.mybudgetpro.export.qif.QifParser
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.viewmodel.TestImportDataViewModel
 import com.maxaseel.mybudgetpro.model.CrStatus
@@ -400,6 +408,68 @@ class ExportTest : BaseTestWithRepository() {
     }
 
     @Test
+    fun additionalNotesSurviveCsvAndQifExportAndImport() {
+        val account = buildAccount1()
+        val transaction = repository.insertTransaction(accountId = account.id, amount = -1300, comment = "الأولى", date = base)
+        val note2 = "ملاحظة ثانية; \"قيمة\"\nسطر آخر"
+        val note3 = "ثالثة 003"
+        contentResolver.update(
+            ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, transaction.id),
+            ContentValues().apply { put(KEY_COMMENT_2, note2); put(KEY_COMMENT_3, note3) }, null, null
+        )
+
+        expect.that(exportAll(account, ExportFormat.CSV, withAccountColumn = true).isSuccess).isTrue()
+        val records = outFile.reader().use { CSVFormat.DEFAULT.withDelimiter(';').parse(it).records }
+        val fields = intArrayOf(R.string.account, R.string.split_transaction, R.string.date, R.string.payer_or_payee,
+            R.string.income, R.string.expense, R.string.category, R.string.notes, R.string.notes_2, R.string.notes_3)
+        val csv = CSVParser(context, records.drop(1), fields, QifDateFormat.EU,
+            CurrencyUnit.DebugInstance, AccountType.BANK)
+        csv.parse()
+        val imported = csv.accounts.map { it.copy(memo = "Additional notes imported") }
+        expect.that(imported.single().transactions.single().memo2).isEqualTo(note2)
+        expect.that(imported.single().transactions.single().memo3).isEqualTo(note3)
+        val importer = TestImportDataViewModel(application)
+        application.appComponent.inject(importer)
+        importer.insertAccounts(imported, CurrencyUnit.DebugInstance, "file:///extra-notes.csv".toUri())
+        runBlocking {
+            importer.insertTransactions(imported, CurrencyUnit.DebugInstance, false)
+            val stored = repository.loadTransactions(repository.findAnyOpenByLabel("Additional notes imported")!!).single()
+            expect.that(stored.comment2).isEqualTo(note2)
+            expect.that(stored.comment3).isEqualTo(note3)
+        }
+
+        expect.that(exportAll(account, ExportFormat.QIF).isSuccess).isTrue()
+        val qif = outFile.bufferedReader().use { reader ->
+            QifParser(QifBufferedReader(reader), QifDateFormat.EU, CurrencyUnit.DebugInstance).apply { parse() }
+        }
+        val qifTransaction = qif.accounts.flatMap { it.transactions }.single()
+        expect.that(qifTransaction.memo2).isEqualTo(note2)
+        expect.that(qifTransaction.memo3).isEqualTo(note3)
+
+        expect.that(exportAll(account, ExportFormat.JSON).isSuccess).isTrue()
+        val jsonTransaction = JsonParser.parseReader(FileReader(outFile)).asJsonObject
+            .getAsJsonArray("transactions").single().asJsonObject
+        expect.that(jsonTransaction.get("comment2").asString).isEqualTo(note2)
+        expect.that(jsonTransaction.get("comment3").asString).isEqualTo(note3)
+
+        expect.that(exportAll(account, ExportFormat.HTML).isSuccess).isTrue()
+        expect.that(outFile.readText()).contains(note3)
+        expect.that(exportAll(account, ExportFormat.XLSX).isSuccess).isTrue()
+        expect.that(workbookSheet()).contains(note3)
+
+        val rows = File.createTempFile("pdf-extra-notes-", ".jsonl", context.cacheDir)
+        try {
+            val pdf = PdfExporter(account, currencyContext, null, false, "dd/MM/yyyy", '.', false, defaultPdfColumns)
+            expect.that(pdf.exportRows(context, rows).isSuccess).isTrue()
+            val entry = org.json.JSONObject(rows.readLines().single())
+            expect.that(entry.getString("notes2")).isEqualTo(note2)
+            expect.that(entry.getString("notes3")).isEqualTo(note3)
+        } finally {
+            rows.delete()
+        }
+    }
+
+    @Test
     fun csvHeaderMapsArabicNotesAndPreservesNumericTextInDatabase() {
         val csv = "Date;Amount;Account;\u200fالملاحظات\u200e;Notes extra\n" +
             "15/12/2017;-12;Notes import;000١٢٣;ignored\n" +
@@ -450,7 +520,7 @@ class ExportTest : BaseTestWithRepository() {
                 ExportFormat.CSV
             ).isSuccess
         ).isTrue()
-        compare(linesCSV)
+        compareCsv(linesCSV)
     }
 
     @Test
@@ -543,7 +613,7 @@ class ExportTest : BaseTestWithRepository() {
                     false
                 ).isSuccess
         ).isTrue()
-        compare(linesCSV)
+        compareCsv(linesCSV)
     }
 
     @Test
@@ -664,7 +734,7 @@ class ExportTest : BaseTestWithRepository() {
                 notYetExportedP = true
             ).isSuccess
         ).isTrue()
-        compare(linesCSV)
+        compareCsv(linesCSV)
     }
 
     @Test
@@ -692,7 +762,7 @@ class ExportTest : BaseTestWithRepository() {
                 withAccountColumn = true
             ).isSuccess
         ).isTrue()
-        compare(linesCSV)
+        compareCsv(linesCSV)
     }
 
     @Test
@@ -797,7 +867,24 @@ class ExportTest : BaseTestWithRepository() {
                     false
                 ).isSuccess
         ).isTrue()
-        compare(linesCSV)
+        compareCsv(linesCSV)
+    }
+
+    private fun compareCsv(lines: Array<String>) {
+        val separator = if (lines.first().contains("\";\"")) ';' else ','
+        val format = CSVFormat.DEFAULT.withDelimiter(separator)
+        val noteIndex = format.parse(lines.first().reader()).records.single().toList()
+            .indexOf(context.getString(R.string.notes))
+        check(noteIndex >= 0)
+        val updated = lines.mapIndexed { index, line ->
+            if (index == 0) line else {
+                val fields = format.parse(line.reader()).records.single().toList().toMutableList()
+                fields.add(noteIndex + 1, "")
+                fields.add(noteIndex + 2, "")
+                format.withQuoteMode(QuoteMode.ALL).format(*fields.toTypedArray())
+            }
+        }.toTypedArray()
+        compare(updated)
     }
 
     private fun compare(lines: Array<String>) {
@@ -844,6 +931,8 @@ class ExportTest : BaseTestWithRepository() {
                 add(context.getString(R.string.category))
             }
             add(context.getString(R.string.notes))
+            add(context.getString(R.string.notes_2))
+            add(context.getString(R.string.notes_3))
             add(context.getString(R.string.method))
             add(context.getString(R.string.status))
             add(context.getString(R.string.reference_number))

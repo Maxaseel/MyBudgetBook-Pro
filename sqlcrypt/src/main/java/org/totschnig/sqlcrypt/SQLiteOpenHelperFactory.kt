@@ -9,14 +9,14 @@ import java.security.SecureRandom
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import com.maxaseel.mybudgetpro.di.SqlCryptProvider
-import com.maxaseel.mybudgetpro.util.crypt.PassphraseRepository
+import com.maxaseel.mybudgetpro.util.crypt.DatabasePassphraseRepository
 
 private const val PASSPHRASE_LENGTH = 32
 
 @Keep
 class SQLiteOpenHelperFactory : SqlCryptProvider {
     private fun passPhrase(context: Context): ByteArray =
-        PassphraseRepository(context, File(context.filesDir, "passphrase.bin")) {
+        DatabasePassphraseRepository(context) {
             val random = SecureRandom.getInstanceStrong()
             val result = ByteArray(PASSPHRASE_LENGTH)
 

@@ -59,6 +59,8 @@ internal class CsvDuplicateIndex(
             existing.isSplit == incoming.isSplit &&
             (R.string.payer_or_payee !in mappedFields || existing.payeeId == incoming.payeeId) &&
             (R.string.notes !in mappedFields || existing.comment.orEmpty() == incoming.comment.orEmpty()) &&
+            (R.string.notes_2 !in mappedFields || existing.comment2.orEmpty() == incoming.comment2.orEmpty()) &&
+            (R.string.notes_3 !in mappedFields || existing.comment3.orEmpty() == incoming.comment3.orEmpty()) &&
             (R.string.reference_number !in mappedFields ||
                 existing.referenceNumber.orEmpty() == incoming.referenceNumber.orEmpty()) &&
             (R.string.method !in mappedFields || existing.methodId == incoming.methodId) &&

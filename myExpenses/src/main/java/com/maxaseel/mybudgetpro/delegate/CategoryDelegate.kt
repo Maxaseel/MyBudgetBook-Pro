@@ -79,6 +79,12 @@ class CategoryDelegate(
         if (TextUtils.isEmpty(viewBinding.Comment.text.toString()) && data.comment != null) {
             viewBinding.Comment.setText(data.comment)
         }
+        if (TextUtils.isEmpty(viewBinding.Comment2.text.toString()) && data.comment2 != null) {
+            viewBinding.Comment2.setText(data.comment2)
+        }
+        if (TextUtils.isEmpty(viewBinding.Comment3.text.toString()) && data.comment3 != null) {
+            viewBinding.Comment3.setText(data.comment3)
+        }
 
         if (viewBinding.Amount.getAmount(
                 showToUser = false

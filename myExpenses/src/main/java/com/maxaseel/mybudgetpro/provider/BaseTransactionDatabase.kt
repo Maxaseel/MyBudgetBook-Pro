@@ -35,7 +35,7 @@ import com.maxaseel.mybudgetpro.sync.json.TransactionChange
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
 import timber.log.Timber
 
-const val DATABASE_VERSION = 193
+const val DATABASE_VERSION = 194
 
 private const val RAISE_UPDATE_SEALED_DEBT = "SELECT RAISE (FAIL, 'attempt to update sealed debt');"
 private const val RAISE_INCONSISTENT_CATEGORY_HIERARCHY =
@@ -367,7 +367,7 @@ const val TRANSACTIONS_SEALED_INSERT_TRIGGER_CREATE =
 // we allow update of status
 const val TRANSACTIONS_SEALED_UPDATE_TRIGGER_CREATE =
     """CREATE TRIGGER sealed_account_transaction_update
- BEFORE UPDATE OF $KEY_COMMENT, $KEY_DATE, $KEY_VALUE_DATE, $KEY_AMOUNT, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_PEER, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_PARENTID, $KEY_REFERENCE_NUMBER, $KEY_UUID, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_DEBT_ID, $KEY_CR_STATUS
+ BEFORE UPDATE OF $KEY_COMMENT, $KEY_COMMENT_2, $KEY_COMMENT_3, $KEY_DATE, $KEY_VALUE_DATE, $KEY_AMOUNT, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_PEER, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_PARENTID, $KEY_REFERENCE_NUMBER, $KEY_UUID, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_DEBT_ID, $KEY_CR_STATUS
  ON $TABLE_TRANSACTIONS
  WHEN (SELECT max($KEY_SEALED) FROM $TABLE_ACCOUNTS WHERE $KEY_ROWID IN (new.$KEY_ACCOUNTID,old.$KEY_ACCOUNTID)) = 1
  BEGIN $RAISE_UPDATE_SEALED_ACCOUNT END"""
@@ -375,7 +375,7 @@ const val TRANSACTIONS_SEALED_UPDATE_TRIGGER_CREATE =
 // we allow update of cr_status and status
 const val TRANSFER_SEALED_UPDATE_TRIGGER_CREATE =
     """CREATE TRIGGER sealed_account_tranfer_update
- BEFORE UPDATE OF $KEY_COMMENT, $KEY_DATE, $KEY_VALUE_DATE, $KEY_AMOUNT, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_PEER, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_PARENTID, $KEY_REFERENCE_NUMBER, $KEY_UUID, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_DEBT_ID
+ BEFORE UPDATE OF $KEY_COMMENT, $KEY_COMMENT_2, $KEY_COMMENT_3, $KEY_DATE, $KEY_VALUE_DATE, $KEY_AMOUNT, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_PEER, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_PARENTID, $KEY_REFERENCE_NUMBER, $KEY_UUID, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_DEBT_ID
  ON $TABLE_TRANSACTIONS
  WHEN (SELECT $KEY_SEALED FROM $TABLE_ACCOUNTS WHERE $KEY_ROWID = old.$KEY_TRANSFER_ACCOUNT) = 1
  BEGIN $RAISE_UPDATE_SEALED_ACCOUNT END"""
@@ -573,7 +573,7 @@ abstract class BaseTransactionDatabase(
     }
 
     fun SupportSQLiteDatabase.upgradeTo122() {
-        // repair transactions corrupted due to bug https://github.com/mtotschnig/MyExpenses/issues/921
+        // repair transactions corrupted due to bug upstream issue #921
         repairWithSealedAccountsAndDebts {
             execSQL(
                 "update transactions set transfer_account = (select account_id from transactions peer where _id = transactions.transfer_peer);"
@@ -894,7 +894,7 @@ abstract class BaseTransactionDatabase(
     }
 
     fun SupportSQLiteDatabase.upgradeTo156() {
-        // repair split transactions corrupted due to bug https://github.com/mtotschnig/MyExpenses/issues/1333
+        // repair split transactions corrupted due to bug upstream issue #1333
         repairWithSealedAccountsAndDebts {
             val affected =
                 query(
@@ -1377,13 +1377,22 @@ abstract class BaseTransactionDatabase(
     """.trimIndent()
 
     private fun SupportSQLiteDatabase.createFtsTransactionTriggers() {
+        val hasExtraNotes = query("PRAGMA table_info($TABLE_TRANSACTIONS)").use { cursor ->
+            val name = cursor.getColumnIndexOrThrow("name")
+            generateSequence { if (cursor.moveToNext()) cursor.getString(name) else null }
+                .any { it == KEY_COMMENT_2 }
+        }
+        val extraColumns = if (hasExtraNotes) ", $KEY_COMMENT_2, $KEY_COMMENT_3" else ""
+        val extraContent = if (hasExtraNotes) {
+            " || ' ' || COALESCE(new.$KEY_COMMENT_2, '') || ' ' || COALESCE(new.$KEY_COMMENT_3, '')"
+        } else ""
         execSQL(
             """
             CREATE TRIGGER insert_fts AFTER INSERT ON $TABLE_TRANSACTIONS
             BEGIN
                 INSERT INTO $TABLE_TRANSACTIONS_FTS(rowid, comment, payee, category, ref)
                 SELECT new.$KEY_ROWID,
-                       COALESCE(new.$KEY_COMMENT, ''),
+                       COALESCE(new.$KEY_COMMENT, '')$extraContent,
                        COALESCE((SELECT name FROM $TABLE_PAYEES WHERE _id = new.$KEY_PAYEEID), ''),
                        ${catPathForFTS("new")},
                        COALESCE(new.$KEY_REFERENCE_NUMBER, '');
@@ -1393,10 +1402,10 @@ abstract class BaseTransactionDatabase(
 
         execSQL(
             """
-            CREATE TRIGGER update_fts AFTER UPDATE OF $KEY_COMMENT, $KEY_PAYEEID, $KEY_CATID, $KEY_REFERENCE_NUMBER ON $TABLE_TRANSACTIONS
+            CREATE TRIGGER update_fts AFTER UPDATE OF $KEY_COMMENT$extraColumns, $KEY_PAYEEID, $KEY_CATID, $KEY_REFERENCE_NUMBER ON $TABLE_TRANSACTIONS
             BEGIN
                 UPDATE $TABLE_TRANSACTIONS_FTS SET
-                    comment = COALESCE(new.$KEY_COMMENT, ''),
+                    comment = COALESCE(new.$KEY_COMMENT, '')$extraContent,
                     payee = COALESCE((SELECT name FROM $TABLE_PAYEES WHERE _id = new.$KEY_PAYEEID), ''),
                     category = ${catPathForFTS("new")},
                     ref = COALESCE(new.$KEY_REFERENCE_NUMBER, '')

@@ -231,6 +231,8 @@ class SplitDelegate(
                     uuid = part.uuid,
                     amount = part.amount,
                     comment = part.comment,
+                    comment2 = part.comment2,
+                    comment3 = part.comment3,
                     categoryPath = part.categoryPath,
                     transferAccount = part.transferEditData?.transferAccountId?.let { id ->
                         mAccounts.find { it.id == id }

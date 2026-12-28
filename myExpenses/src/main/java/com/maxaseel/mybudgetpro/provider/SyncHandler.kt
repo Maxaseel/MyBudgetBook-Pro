@@ -264,6 +264,8 @@ class SyncHandler(
                 values.put(KEY_COMMENT, it)
             }
         }
+        comment2?.let { if (it.isEmpty()) values.putNull(KEY_COMMENT_2) else values.put(KEY_COMMENT_2, it) }
+        comment3?.let { if (it.isEmpty()) values.putNull(KEY_COMMENT_3) else values.put(KEY_COMMENT_3, it) }
         if (date != null || forInsert) {
             values.put(KEY_DATE, date ?: System.currentTimeMillis())
         }

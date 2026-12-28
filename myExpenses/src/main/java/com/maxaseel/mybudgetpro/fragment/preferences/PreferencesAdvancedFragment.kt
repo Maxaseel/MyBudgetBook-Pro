@@ -156,7 +156,7 @@ class PreferencesAdvancedFragment :
         lifecycleScope.launch {
             configureMultiSelectListPref(
                 PrefKey.FEATURE_UNINSTALL_FEATURES,
-                featureManager.installedModules(requireContext(), prefHandler, dataStore),
+                featureManager.installedModules(requireContext(), prefHandler, dataStore) - Module.FINTS.moduleName,
                 featureManager::uninstallModules
             ) { Module.print(requireContext(), it) }
             configureMultiSelectListPref(
@@ -199,7 +199,6 @@ class PreferencesAdvancedFragment :
                     val logDir = File(requireContext().getExternalFilesDir(null), "logs")
                     startActivity(
                         Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                            putExtra(Intent.EXTRA_EMAIL, arrayOf(getString(R.string.support_email)))
                             putExtra(
                                 Intent.EXTRA_SUBJECT,
                                 "[${getString(R.string.app_name)}]: Logs"

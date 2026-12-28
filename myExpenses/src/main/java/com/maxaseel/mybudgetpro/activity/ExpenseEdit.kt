@@ -1519,7 +1519,7 @@ open class ExpenseEdit :
                 forwardDataEntryFromWidget(this)
                 // we pass the currently selected category in to prevent
                 // it from being deleted, which can theoretically lead
-                // to crash upon saving https://github.com/mtotschnig/MyExpenses/issues/71
+                // to crash upon saving upstream issue #71
                 (delegate as? CategoryDelegate)?.catId?.let<Long, Unit> {
                     putExtra(KEY_PROTECTION_INFO, ManageCategories.ProtectionInfo(it, isTemplate))
                 }

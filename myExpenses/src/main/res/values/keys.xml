@@ -207,7 +207,7 @@
      so we leave it without localization -->
     <string name="error_accessing_market">No market application found</string>
     <string name="restore_cannot_downgrade">You cannot restore a backup from a newer database schema version (%1$d). The current one is %2$d.</string>
-    <string name="website">https://www.myexpenses.mobi</string>
+    <string name="website">https://github.com/Maxaseel/MyBudgetBook-Pro</string>
 
     <string name="instant_plan" tools:ignore="UnusedResources">@string/plan</string>
     <string name="pref_protection_password_title">@string/password</string>
@@ -249,7 +249,7 @@
     <string name="roadmap_email_rationale">In order to guarantee fair participation, we require validation of your vote by email.</string>
     <string name="roadmap_vote_success">Your vote has been recorded. An email with a link for validation has been sent to you.</string>
     <string name="roadmap_vote_outdated">Your vote cannot be recorded, because your locally cached issue list is outdated. Please select Refresh from the menu and submit your vote again.</string>
-    <string name="roadmap_vote_validation_failure">Your vote was not recorded, because your professional licence status could not be validated. Please try again later, or contact support@myexpenses.mobi.</string>
+    <string name="roadmap_vote_validation_failure">Your vote was not recorded, because your professional licence status could not be validated. Please try again later.</string>
     <string name="roadmap_consent_checkbox">Consent to be contacted for sharing ideas on how issues you voted for should be implemented</string>
     <string name="reminder_vote_update" tools:ignore="UnusedResources">The list of issues on the roadmap might have changed since you last voted. You might want to update your vote.</string>
     <!-- During onboarding, user can select to restore data from synchronized account-specific data . This is the title for the tab where the accounts are listed -->
@@ -281,7 +281,7 @@
     <string name="pref_running_balance_key">running_balance</string>
     <string name="html">HTML</string>
     <string name="txt">TXT</string>
-    <string name="support_email">support@myexpenses.mobi</string>
+    <string name="support_email" translatable="false"></string>
     <string name="pref_optimize_picture_key">optimize_picture</string>
     <string name="pref_optimize_picture_max_size_key">optimize_picture_max_size</string>
     <string name="pref_optimize_picture_format_key">optimize_picture_format</string>

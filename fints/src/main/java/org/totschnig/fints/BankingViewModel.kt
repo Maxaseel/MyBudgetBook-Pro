@@ -960,7 +960,7 @@ class BankingViewModel(application: Application) : ContentResolvingAndroidViewMo
                     if (flicker.isNotEmpty()) {
                         throwAndReport(
                             HBCI_Exception(
-                                "Flicker not yet implemented for ${bankingCredentials.blz} Please contact support@myexpenses.mobi !"
+                                "Flicker not yet implemented for ${bankingCredentials.blz}"
                             )
                         )
                     } else {

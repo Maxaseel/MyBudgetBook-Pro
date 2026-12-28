@@ -71,7 +71,9 @@ data class TradeIntent(
     val comment: String = "",
     val linkedTransactionId: Long? = null,
     // edit of existing trade
-    val tradeId: Long? = null
+    val tradeId: Long? = null,
+    val comment2: String? = null,
+    val comment3: String? = null
 ) {
     constructor(
         targetAsset: CurrencyUnit,
@@ -85,7 +87,9 @@ data class TradeIntent(
         fee: Money,
         comment: String = "",
         linkedTransactionId: Long? = null,
-        tradeId: Long? = null
+        tradeId: Long? = null,
+        comment2: String? = null,
+        comment3: String? = null
     ) : this(
         targetAsset = targetAsset,
         type = type,
@@ -98,7 +102,9 @@ data class TradeIntent(
         additionalCosts = if (fee.amountMinor != 0L) listOf(CostLeg(fee)) else emptyList(),
         comment = comment,
         linkedTransactionId = linkedTransactionId,
-        tradeId = tradeId
+        tradeId = tradeId,
+        comment2 = comment2,
+        comment3 = comment3
     )
 
     init {

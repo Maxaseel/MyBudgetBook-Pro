@@ -2,10 +2,6 @@ package com.maxaseel.mybudgetpro.test.espresso
 
 import android.widget.Spinner
 import com.google.common.truth.Truth.assertThat
-import java.util.Currency
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.adapter.SpinnerItem
 import com.maxaseel.mybudgetpro.contract.TransactionsContract.Transactions
@@ -23,6 +19,10 @@ import com.maxaseel.mybudgetpro.testutils.ACCOUNT_LABEL_1
 import com.maxaseel.mybudgetpro.testutils.BaseExpenseEditTest
 import com.maxaseel.mybudgetpro.testutils.TestShard2
 import com.maxaseel.mybudgetpro.testutils.cleanup
+import java.util.Currency
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
 
 @TestShard2
 class ExpenseEditAccountSpinnerTest : BaseExpenseEditTest() {
@@ -79,7 +79,7 @@ class ExpenseEditAccountSpinnerTest : BaseExpenseEditTest() {
         }
     }
 
-    // https://github.com/mtotschnig/MyExpenses/issues/1775
+    // upstream issue #1775
     @Test
     fun transferAccountSelectionIsValid() {
         launch(getBaseIntent(Transactions.TYPE_TRANSFER)).use {

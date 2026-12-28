@@ -20,5 +20,7 @@ data class TransactionDTO(
     val splits: List<TransactionDTO>?,
     val equivalentAmount: BigDecimal? = null,
     val originalCurrency: String? = null,
-    val originalAmount: BigDecimal? = null
+    val originalAmount: BigDecimal? = null,
+    val comment2: String? = null,
+    val comment3: String? = null
 )

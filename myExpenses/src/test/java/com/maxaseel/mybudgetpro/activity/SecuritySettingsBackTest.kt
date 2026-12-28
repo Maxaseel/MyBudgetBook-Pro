@@ -188,6 +188,20 @@ class SecuritySettingsBackTest : BaseTestWithRepository() {
         }
     }
 
+    @Test fun databaseStatusIsVisibleWithoutEncryption() {
+        ActivityScenario.launch(PreferenceActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                openSecurity(activity)
+                activity.twoPanePreference.childFragmentManager.executePendingTransactions()
+                val fragment = activity.twoPanePreference.getDetailFragment<PreferencesProtectionFragment>()!!
+                val info = fragment.findPreference<Preference>(prefHandler.getKey(PrefKey.ENCRYPT_DATABASE_INFO))!!
+                assertThat(info.isVisible).isTrue()
+                assertThat(info.isSelectable).isFalse()
+                assertThat(info.title.isNullOrBlank()).isFalse()
+            }
+        }
+    }
+
     @Test fun autoConfirmationPreferenceIsAvailableOnlyForAppPasswordLock() {
         ActivityScenario.launch(PreferenceActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->

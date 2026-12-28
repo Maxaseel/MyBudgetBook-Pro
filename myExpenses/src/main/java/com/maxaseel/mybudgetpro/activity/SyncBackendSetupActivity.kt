@@ -176,7 +176,7 @@ abstract class SyncBackendSetupActivity :
                 if ("xiaomi".equals(Build.MANUFACTURER, ignoreCase = true)) {
                     @Suppress("MaxLineLength")
                     showMessage(
-                        "On some Xiaomi devices, synchronization does not work without AutoStart permission. Visit <a href=\"https://faq.myexpenses.mobi/sync-xiaomi\">MyExpenses FAQ</a> for more information."
+                        "On some Xiaomi devices, synchronization does not work without AutoStart permission. Enable AutoStart permission in your device settings."
                     )
                 }
                 onReceiveSyncAccountData(it)

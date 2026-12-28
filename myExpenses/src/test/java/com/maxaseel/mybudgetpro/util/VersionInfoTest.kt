@@ -4,9 +4,6 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.junit.Assume
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,17 +29,9 @@ class VersionInfoTest {
     }
 
     @Test
-    fun testVersionLinksForCurrentVersion() {
-        Assume.assumeFalse(BuildConfig.BETA)
-        if (currentVersion.tickets != null) return
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        urlReachable(currentVersion.githubUrl(context)!!)
-        val mastodonUrl = currentVersion.mastodonUrl(context)
-        if (mastodonUrl != null) {
-            urlReachable(mastodonUrl)
-        } else {
-            assertThat(isBugFixVersion).isTrue()
-        }
+    fun versionLinksDoNotPointToTheOriginalProject() {
+        assertThat(currentVersion.githubUrl(context)).isNull()
+        assertThat(currentVersion.mastodonUrl(context)).isNull()
     }
 
     @Test
@@ -57,15 +46,4 @@ class VersionInfoTest {
         }
     }
 
-    private fun urlReachable(url: String) {
-        val client = OkHttpClient()
-        val request = Request.Builder()
-            .url(url)
-            .head()
-            .build()
-
-        val response = client.newCall(request).execute()
-
-        assertWithMessage("Error retrieving $url").that(response.code).isEqualTo(200)
-    }
 }

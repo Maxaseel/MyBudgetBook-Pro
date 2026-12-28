@@ -31,7 +31,7 @@ class TransactionTagsAttachmentsTest : BaseDbTest() {
     }
 
     /**
-     * Bug https://github.com/mtotschnig/MyExpenses/issues/1325
+     * Bug upstream issue #1325
      */
     fun testAggregateJoinedTables() {
         val transactionId = mDb.insert(

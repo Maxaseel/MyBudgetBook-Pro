@@ -30,6 +30,26 @@ import java.util.Collections
 class QifParserTest {
     private lateinit var p: QifParser
 
+    @Test
+    fun additionalNotesAreAssignedToTheirSplitAndParent() {
+        fun encoded(s: String) = java.util.Base64.getEncoder().encodeToString(s.toByteArray(Charsets.UTF_8))
+        val parent = "ملاحظة أصلية\nسطر"
+        val part = "ملاحظة الجزء"
+        parseQif("""
+            !Type:Cash
+            D08/02/2011
+            T-2.00
+            XMBP2:${encoded(parent)}
+            SFood
+            XMBP3:${encoded(part)}
+            ${'$'}-2.00
+            ^
+        """.trimIndent())
+        val transaction = p.accounts.single().transactions.single()
+        Truth.assertThat(transaction.memo2).isEqualTo(parent)
+        Truth.assertThat(transaction.splits!!.single().memo3).isEqualTo(part)
+    }
+
     private fun ImportAccount.assertAccountType(accountType: AccountType) {
         Truth.assertThat(this.type).isEqualTo(accountType.name)
     }

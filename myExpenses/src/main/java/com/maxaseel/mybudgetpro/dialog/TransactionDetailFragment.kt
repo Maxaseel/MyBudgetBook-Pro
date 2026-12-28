@@ -455,6 +455,14 @@ class TransactionDetailFragment : ComposeBaseDialogFragment3() {
                 content = transaction.comment
             )
         }
+        if (!transaction.isArchive) {
+            transaction.comment2?.takeIf { it.isNotBlank() }?.let {
+                TableRow(label = R.string.notes_2, content = it)
+            }
+            transaction.comment3?.takeIf { it.isNotBlank() }?.let {
+                TableRow(label = R.string.notes_3, content = it)
+            }
+        }
         if (transaction.party != null || transaction.debtLabel != null) {
             TableRow(
                 label = when {
@@ -665,6 +673,11 @@ class TransactionDetailFragment : ComposeBaseDialogFragment3() {
                             append(it)
                             isNotEmpty = true
                         }
+                    }
+                    listOfNotNull(part.comment2, part.comment3).filter { it.isNotBlank() }.forEach {
+                        if (isNotEmpty) append(COMMENT_SEPARATOR)
+                        withStyle(style = SpanStyle(fontStyle = FontStyle.Italic)) { append(it) }
+                        isNotEmpty = true
                     }
                     if (parentIsArchive) {
                         part.party?.let {

@@ -67,6 +67,8 @@ const val KEY_AMOUNT: String = "amount"
  */
 const val KEY_DISPLAY_AMOUNT: String = "display_amount"
 const val KEY_COMMENT: String = "comment"
+const val KEY_COMMENT_2: String = "comment_2"
+const val KEY_COMMENT_3: String = "comment_3"
 const val KEY_ROWID: String = "_id"
 const val KEY_CATID: String = "cat_id"
 const val KEY_ACCOUNTID: String = "account_id"

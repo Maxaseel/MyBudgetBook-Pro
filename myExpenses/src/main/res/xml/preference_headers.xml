@@ -111,17 +111,7 @@
             android:key="print"
             android:icon="@drawable/ic_menu_print"
             android:title="@string/menu_print" />
-        <Preference
-            android:key="@string/pref_banking_fints_key"
-            android:icon="@drawable/ic_bank"
-            android:title="Multibanking" />
     </PreferenceCategory>
-
-    <Preference
-        android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesFeedbackFragment"
-        android:key="feedback"
-        android:icon="@drawable/ic_menu_help"
-        android:title="@string/help_and_feedback" />
 
     <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.PreferencesAdvancedFragment"

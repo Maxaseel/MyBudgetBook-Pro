@@ -11,6 +11,15 @@ internal enum class DashboardFooterAmount(@param:StringRes val label: Int) {
     Balance(R.string.dashboard_current_balance)
 }
 
+internal enum class DashboardFooterTone { Income, Expense, Neutral }
+
+internal fun dashboardFooterTone(amount: Long, visible: Boolean): DashboardFooterTone =
+    when {
+        !visible || amount == 0L -> DashboardFooterTone.Neutral
+        amount < 0L -> DashboardFooterTone.Expense
+        else -> DashboardFooterTone.Income
+    }
+
 internal data class DashboardTabChoice(val tab: DashboardTab, val visible: Boolean)
 
 internal fun dashboardTabChoices(setting: String?): List<DashboardTabChoice> {

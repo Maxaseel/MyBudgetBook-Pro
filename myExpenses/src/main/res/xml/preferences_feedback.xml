@@ -6,7 +6,6 @@
 
     <Preference
         android:key="@string/pref_send_feedback_key"
-        android:summary="@string/support_email"
         android:title="@string/contact_us" />
 
     <PreferenceCategory
@@ -18,13 +17,6 @@
             <intent
                 android:action="android.intent.action.VIEW"
                 android:data="@string/website" />
-        </com.maxaseel.mybudgetpro.preference.SafePreference>
-
-        <com.maxaseel.mybudgetpro.preference.SafePreference
-            android:key="@string/pref_news_key">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:data="https://mastodon.social/@myexpenses" />
         </com.maxaseel.mybudgetpro.preference.SafePreference>
 
     </PreferenceCategory>

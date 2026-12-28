@@ -14,7 +14,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.PreferenceViewHolder
 import com.evernote.android.state.State
 import com.evernote.android.state.StateSaver
-import java.util.Locale
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.dialog.ConfirmationDialogFragment
 import com.maxaseel.mybudgetpro.dialog.MoreInfoDialogFragment
@@ -105,10 +104,6 @@ class MainPreferenceFragment :
         requirePreference<Preference>(PrefKey.CATEGORY_IO).title = ioTitle
         requirePreference<Preference>(PrefKey.CATEGORY_BACKUP_RESTORE).title = backupRestoreTitle
         requirePreference<Preference>(PrefKey.CATEGORY_SECURITY).title = protectionTitle
-        with(requirePreference<Preference>(PrefKey.BANKING_FINTS)) {
-            summary = "FinTS (${Locale.GERMANY.displayCountry})"
-        }
-
         viewModel.appData.observe(this) { fileInfos ->
             with(requirePreference<MultiSelectListPreference>(PrefKey.MANAGE_APP_DIR_FILES)) {
                 if (fileInfos.isEmpty()) {
@@ -229,8 +224,6 @@ class MainPreferenceFragment :
         }
 
         super.onPreferenceTreeClick(preference) -> true
-
-        handleContrib(PrefKey.BANKING_FINTS, ContribFeature.BANKING, preference) -> true
 
         else -> false
     }

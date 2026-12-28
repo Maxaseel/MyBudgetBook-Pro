@@ -22,12 +22,6 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withText
-import java.time.LocalDate
-import kotlinx.coroutines.runBlocking
-import org.hamcrest.CoreMatchers.allOf
-import org.hamcrest.CoreMatchers.containsString
-import org.junit.After
-import org.junit.Test
 import com.maxaseel.mybudgetpro.activity.BudgetActivity
 import com.maxaseel.mybudgetpro.compose.TestTags
 import com.maxaseel.mybudgetpro.db2.deleteAccount
@@ -48,6 +42,12 @@ import com.maxaseel.mybudgetpro.testutils.BaseComposeTest
 import com.maxaseel.mybudgetpro.testutils.TestShard1
 import com.maxaseel.mybudgetpro.testutils.cleanup
 import com.maxaseel.mybudgetpro.viewmodel.BudgetViewModel
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
+import org.hamcrest.CoreMatchers.allOf
+import org.hamcrest.CoreMatchers.containsString
+import org.junit.After
+import org.junit.Test
 import timber.log.Timber
 
 @TestShard1
@@ -61,7 +61,7 @@ class BudgetActivityTest : BaseComposeTest<BudgetActivity>() {
     fun setup(withFilter: Boolean) {
         account = buildAccount("Account")
         // we write first a category to force category's id to be different from account id
-        // in order to verify fix for https://github.com/mtotschnig/MyExpenses/issues/1189
+        // in order to verify fix for upstream issue #1189
         catIgnore = writeCategory("ignore")
         mainCat1 = writeCategory("A", null)
         mainCat2 = writeCategory("B", null)

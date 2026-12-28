@@ -22,13 +22,6 @@ import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
-import org.hamcrest.Matchers.containsString
-import org.junit.After
-import org.junit.AfterClass
-import org.junit.BeforeClass
-import org.junit.Rule
-import org.junit.rules.RuleChain
-import org.junit.rules.TestRule
 import com.maxaseel.mybudgetpro.BuildConfig
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.compose.TestTags
@@ -37,6 +30,13 @@ import com.maxaseel.mybudgetpro.dialog.MenuItem
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.test.espresso.SettingsTest
 import com.maxaseel.mybudgetpro.util.distrib.DistributionHelper.versionNumber
+import org.hamcrest.Matchers.containsString
+import org.junit.After
+import org.junit.AfterClass
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
 import tools.fastlane.screengrab.Screengrab
 import tools.fastlane.screengrab.cleanstatusbar.CleanStatusBar
 
@@ -206,7 +206,7 @@ abstract class TestMain(locale: String?) : BaseMyExpensesTest() {
                 takeScreenshot("2_edit")
             }
 
-            // Illustrating implementation of https://github.com/mtotschnig/MyExpenses/issues/675
+            // Illustrating implementation of upstream issue #675
             "3" -> {
                 navigateToTransactions()
                 takeScreenshot("week_numbers")

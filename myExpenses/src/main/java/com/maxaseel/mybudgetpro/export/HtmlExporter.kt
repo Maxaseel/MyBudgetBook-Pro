@@ -78,7 +78,9 @@ class HtmlExporter(
         context.getString(R.string.category),
         context.getString(R.string.account),
         context.getString(R.string.amount),
-        context.getString(R.string.comment)
+        context.getString(R.string.comment),
+        context.getString(R.string.notes_2),
+        context.getString(R.string.notes_3)
     )
 
     override fun TransactionDTO.marshall(categoryPaths: Map<Long, List<String>>): String =
@@ -101,6 +103,8 @@ class HtmlExporter(
             .append(escapeHtml(displayFormat?.format(dto.amount) ?: nfFormat.format(amount)))
             .append("</td>")
         sb.append("<td>").append(escapeHtml(dto.comment ?: "")).append("</td>")
+        sb.append("<td>").append(escapeHtml(dto.comment2 ?: "")).append("</td>")
+        sb.append("<td>").append(escapeHtml(dto.comment3 ?: "")).append("</td>")
         sb.append("</tr>\n")
         dto.splits?.forEach { part ->
             sb.append(buildRow(categoryPaths, part, isSplitPart = true))

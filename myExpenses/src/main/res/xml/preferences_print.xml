@@ -40,10 +40,6 @@
             android:key="@string/pref_print_footer_right_key"
             android:title="@string/bottom_right"
             my:useSimpleSummaryProvider="true" />
-        <Preference
-            android:key="@string/pref_help_key"
-            android:summary="https://faq.myexpenses.mobi/pdf-layout"
-            android:title="@string/menu_help" />
     </PreferenceCategory>
     <ListPreference
         android:entries="@array/pref_print_paper_size_entries"

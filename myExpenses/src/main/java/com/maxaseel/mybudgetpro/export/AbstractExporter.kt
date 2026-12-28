@@ -22,6 +22,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT_HOME_EQUIVALENT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CR_STATUS
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
 import com.maxaseel.mybudgetpro.provider.KEY_LABEL
@@ -135,6 +137,8 @@ abstract class AbstractExporter(
             KEY_PAYEE_NAME,
             KEY_AMOUNT,
             KEY_COMMENT,
+            KEY_COMMENT_2,
+            KEY_COMMENT_3,
             localizedLabelForPaymentMethod(
                 context,
                 KEY_METHOD_LABEL
@@ -223,6 +227,8 @@ abstract class AbstractExporter(
                 catId = readCat.getLongOrNull(KEY_CATID),
                 transferAccount = readCat.getStringOrNull(KEY_TRANSFER_ACCOUNT_LABEL),
                 comment = getStringOrNull(KEY_COMMENT)?.takeIf { it.isNotEmpty() },
+                comment2 = getStringOrNull(KEY_COMMENT_2)?.takeIf { it.isNotEmpty() },
+                comment3 = getStringOrNull(KEY_COMMENT_3)?.takeIf { it.isNotEmpty() },
                 methodLabel = if (isPart) null else getStringOrNull(KEY_METHOD_LABEL),
                 status = if (isPart) {
                     null

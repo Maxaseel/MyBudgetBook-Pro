@@ -100,6 +100,8 @@ import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT_HOME_EQUIVALENT
 import com.maxaseel.mybudgetpro.provider.KEY_CATID
 import com.maxaseel.mybudgetpro.provider.KEY_COLOR
 import com.maxaseel.mybudgetpro.provider.KEY_COMMENT
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_2
+import com.maxaseel.mybudgetpro.provider.KEY_COMMENT_3
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
 import com.maxaseel.mybudgetpro.provider.KEY_CR_STATUS
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
@@ -753,7 +755,9 @@ open class MyExpensesV2ViewModel(
                 KEY_STATUS,
                 "(SELECT parent.$KEY_STATUS FROM $TABLE_TRANSACTIONS parent WHERE parent.$KEY_ROWID = $CTE_SEARCH.$KEY_PARENTID) AS dashboard_parent_status",
                 KEY_TRANSFER_PEER,
-                KEY_CR_STATUS
+                KEY_CR_STATUS,
+                KEY_COMMENT_2,
+                KEY_COMMENT_3
             ),
             selection = (if (includeTransfers) "" else "$KEY_TRANSFER_PEER IS NULL AND ") +
                 "$KEY_CR_STATUS != ? AND $KEY_DATE >= ? AND $KEY_DATE < ?" +
@@ -779,7 +783,9 @@ open class MyExpensesV2ViewModel(
                 isTransfer = !cursor.isNull(11),
                 comment = cursor.getString(4),
                 transferPeerId = if (cursor.isNull(11)) null else cursor.getLong(11),
-                crStatus = com.maxaseel.mybudgetpro.model.CrStatus.valueOf(cursor.getString(12))
+                crStatus = com.maxaseel.mybudgetpro.model.CrStatus.valueOf(cursor.getString(12)),
+                comment2 = cursor.getString(13),
+                comment3 = cursor.getString(14)
             )
         }
 
@@ -1124,12 +1130,15 @@ open class MyExpensesV2ViewModel(
         val totalPortfolioAmount = parts
             .fold(Money(portfolioCurrency, 0L)) { acc, part -> acc + part.amount }
 
+        val previousTrade = intent.tradeId?.let { repository.loadTransaction(it).data }
         val parent = TransactionEditData(
             id = intent.tradeId ?: 0L,
             accountId = currentAccount.id,
             amount = totalPortfolioAmount,
             date = intent.date,
             comment = intent.comment,
+            comment2 = intent.comment2 ?: previousTrade?.comment2,
+            comment3 = intent.comment3 ?: previousTrade?.comment3,
             uuid = generateUuid(),
             categoryId = SPLIT_CATID,
             splitParts = parts
@@ -1321,6 +1330,8 @@ open class MyExpensesV2ViewModel(
         )
 
         val oldParent = intent.tradeId?.let { repository.loadTransaction(it) }
+        val changedComment2 = intent.comment2?.takeIf { it != oldParent?.data?.comment2.orEmpty() }
+        val changedComment3 = intent.comment3?.takeIf { it != oldParent?.data?.comment3.orEmpty() }
         val oldSiblingParent = intent.tradeId?.let { repository.findSiblingParentId(it) }?.let {
             repository.loadTransaction(it)
         }
@@ -1342,6 +1353,8 @@ open class MyExpensesV2ViewModel(
         val oldA1 = oldParts1.find { it.data.transferAccountId == sourceAssetAccountId }
         val legA1Source = Transaction(
             id = oldA1?.id ?: 0L,
+            comment2 = oldA1?.data?.comment2,
+            comment3 = oldA1?.data?.comment3,
             accountId = sourcePortfolio.id,
             amount = Money.convertBigDecimal(valuation.amountMajor, sourceCurrency.fractionDigits),
             transferAccountId = sourceAssetAccountId,
@@ -1353,6 +1366,8 @@ open class MyExpensesV2ViewModel(
         )
         val legA1Peer = Transaction(
             id = oldA1?.transferPeer?.id ?: 0L,
+            comment2 = oldA1?.transferPeer?.comment2,
+            comment3 = oldA1?.transferPeer?.comment3,
             accountId = sourceAssetAccountId,
             amount = Money.convertBigDecimal(
                 quantity.amountMajor.negate(),
@@ -1373,6 +1388,8 @@ open class MyExpensesV2ViewModel(
         sourceParts.add(
             Transaction(
                 id = oldA2?.id ?: 0L,
+                comment2 = oldA2?.data?.comment2,
+                comment3 = oldA2?.data?.comment3,
                 accountId = sourcePortfolio.id,
                 amount = Money.convertBigDecimal(
                     valuation.amountMajor.negate(),
@@ -1394,6 +1411,8 @@ open class MyExpensesV2ViewModel(
             date = dateEpoch,
             valueDate = dateEpoch,
             comment = intent.comment,
+            comment2 = changedComment2 ?: oldRepoTrans1?.data?.comment2,
+            comment3 = changedComment3 ?: oldRepoTrans1?.data?.comment3,
             uuid = oldRepoTrans1?.data?.uuid ?: generateUuid(),
             categoryId = SPLIT_CATID,
             currency = sourceCurrency.code
@@ -1408,6 +1427,8 @@ open class MyExpensesV2ViewModel(
         targetParts.add(
             Transaction(
                 id = oldB1?.id ?: 0L,
+                comment2 = oldB1?.data?.comment2,
+                comment3 = oldB1?.data?.comment3,
                 accountId = targetPortfolio.id,
                 amount = Money.convertBigDecimal(
                     valuation.amountMajor,
@@ -1426,6 +1447,8 @@ open class MyExpensesV2ViewModel(
         val oldB2 = oldParts2.find { it.data.transferAccountId == targetAssetAccountId }
         val legB2Source = Transaction(
             id = oldB2?.id ?: 0L,
+            comment2 = oldB2?.data?.comment2,
+            comment3 = oldB2?.data?.comment3,
             accountId = targetPortfolio.id,
             amount = Money.convertBigDecimal(
                 valuation.amountMajor.negate(),
@@ -1440,6 +1463,8 @@ open class MyExpensesV2ViewModel(
         )
         val legB2Peer = Transaction(
             id = oldB2?.transferPeer?.id ?: 0L,
+            comment2 = oldB2?.transferPeer?.comment2,
+            comment3 = oldB2?.transferPeer?.comment3,
             accountId = targetAssetAccountId,
             amount = Money.convertBigDecimal(
                 quantity.amountMajor,
@@ -1462,6 +1487,8 @@ open class MyExpensesV2ViewModel(
             date = dateEpoch,
             valueDate = dateEpoch,
             comment = intent.comment,
+            comment2 = changedComment2 ?: oldRepoTrans2?.data?.comment2,
+            comment3 = changedComment3 ?: oldRepoTrans2?.data?.comment3,
             uuid = oldRepoTrans2?.data?.uuid ?: generateUuid(),
             categoryId = SPLIT_CATID,
             currency = targetCurrency.code

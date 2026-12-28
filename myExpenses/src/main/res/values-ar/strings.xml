@@ -936,6 +936,10 @@
     <string name="button_relink_update_date">إعادة الارتباط وتحديث التاريخ</string>
     <string name="widget_title_budget">ميزانيتي</string>
     <string name="pref_copy_attachments_summary_on">يتم نسخ الملفات إلى مجلد التطبيق.</string>
+    <string name="database_encryption_status">تشفير قاعدة البيانات</string>
+    <string name="database_is_plain">قاعدة البيانات غير مشفّرة.</string>
+    <string name="database_status_unknown">تعذّر التحقق من تشفير قاعدة البيانات.</string>
+    <string name="database_version_unknown">غير متاح</string>
     <string name="database_is_encrypted">قاعدة البيانات مشفرة.</string>
     <string name="pref_purge_backup_require_confirmation_summary">إظهار مطالبة التأكيد قبل مسح الملفات</string>
     <string name="attachments">المرفقات</string>
@@ -1268,4 +1272,10 @@
     <string name="settings_not_assigned">غير مخصص</string>
     <string name="select_all_retry">تعذّر تحديد كل المعاملات. حاول مرة أخرى.</string>
     <string name="selection_update_failed">تعذّر تحديث جميع المعاملات المحددة.</string>
+    <string name="external_help_unavailable">المساعدة الخارجية غير متاحة.</string>
+    <string name="external_service_unavailable">هذه الخدمة غير متاحة.</string>
+    <string name="notes_2">ملاحظات 2</string>
+    <string name="notes_3">ملاحظات 3</string>
+    <string name="show_additional_notes">إظهار الملاحظات الإضافية</string>
+    <string name="hide_additional_notes">إخفاء الملاحظات الإضافية</string>
 </resources>

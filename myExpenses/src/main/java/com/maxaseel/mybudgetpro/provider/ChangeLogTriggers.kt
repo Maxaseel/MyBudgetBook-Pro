@@ -49,13 +49,15 @@ val TRANSACTIONS_UPDATE_TRIGGER_CREATE =
         new.$KEY_ACCOUNTID = old.$KEY_ACCOUNTID AND
         new.$KEY_TRANSFER_PEER IS old.$KEY_TRANSFER_PEER AND
         new.$KEY_UUID IS NOT NULL
-        BEGIN INSERT INTO $TABLE_CHANGES($KEY_TYPE,$KEY_SYNC_SEQUENCE_LOCAL, $KEY_UUID, $KEY_ACCOUNTID, $KEY_PARENT_UUID, $KEY_COMMENT, $KEY_DATE, $KEY_VALUE_DATE, $KEY_AMOUNT, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_CATID, $KEY_PAYEEID, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_CR_STATUS, $KEY_STATUS, $KEY_REFERENCE_NUMBER)
+        BEGIN INSERT INTO $TABLE_CHANGES($KEY_TYPE,$KEY_SYNC_SEQUENCE_LOCAL, $KEY_UUID, $KEY_ACCOUNTID, $KEY_PARENT_UUID, $KEY_COMMENT, $KEY_COMMENT_2, $KEY_COMMENT_3, $KEY_DATE, $KEY_VALUE_DATE, $KEY_AMOUNT, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_CATID, $KEY_PAYEEID, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_CR_STATUS, $KEY_STATUS, $KEY_REFERENCE_NUMBER)
         VALUES ('${TransactionChange.Type.updated}', 
         ${sequenceNumberSelect("old")},
         new.$KEY_UUID, 
         new.$KEY_ACCOUNTID,
         ${parentUuidExpression("new")},
         ${buildChangeTriggerDefinitionForTextColumn(KEY_COMMENT)}, 
+        ${buildChangeTriggerDefinitionForTextColumn(KEY_COMMENT_2)},
+        ${buildChangeTriggerDefinitionForTextColumn(KEY_COMMENT_3)},
         ${buildChangeTriggerDefinitionForColumnNotNull(KEY_DATE)},
         ${buildChangeTriggerDefinitionForColumnNotNull(KEY_VALUE_DATE)},
         ${buildChangeTriggerDefinitionForColumnNotNull(KEY_AMOUNT)},
@@ -71,12 +73,12 @@ val TRANSACTIONS_UPDATE_TRIGGER_CREATE =
         END;"""
 
 val INSERT_TRIGGER_ACTION =
-    """INSERT INTO $TABLE_CHANGES($KEY_TYPE,$KEY_SYNC_SEQUENCE_LOCAL, $KEY_UUID, $KEY_PARENT_UUID, $KEY_COMMENT, $KEY_DATE, $KEY_VALUE_DATE, $KEY_AMOUNT, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_CR_STATUS, $KEY_STATUS, $KEY_REFERENCE_NUMBER)
+    """INSERT INTO $TABLE_CHANGES($KEY_TYPE,$KEY_SYNC_SEQUENCE_LOCAL, $KEY_UUID, $KEY_PARENT_UUID, $KEY_COMMENT, $KEY_COMMENT_2, $KEY_COMMENT_3, $KEY_DATE, $KEY_VALUE_DATE, $KEY_AMOUNT, $KEY_ORIGINAL_AMOUNT, $KEY_ORIGINAL_CURRENCY, $KEY_CATID, $KEY_ACCOUNTID, $KEY_PAYEEID, $KEY_TRANSFER_ACCOUNT, $KEY_METHODID, $KEY_CR_STATUS, $KEY_STATUS, $KEY_REFERENCE_NUMBER)
         VALUES ('${TransactionChange.Type.created}',
         ${sequenceNumberSelect("new")},
         new.$KEY_UUID,
         ${parentUuidExpression("new")},
-        new.$KEY_COMMENT, new.$KEY_DATE, new.$KEY_VALUE_DATE, new.$KEY_AMOUNT, new.$KEY_ORIGINAL_AMOUNT, new.$KEY_ORIGINAL_CURRENCY, new.$KEY_CATID, new.$KEY_ACCOUNTID, new.$KEY_PAYEEID, new.$KEY_TRANSFER_ACCOUNT, new.$KEY_METHODID, new.$KEY_CR_STATUS, new.$KEY_STATUS, new.$KEY_REFERENCE_NUMBER);"""
+        new.$KEY_COMMENT, new.$KEY_COMMENT_2, new.$KEY_COMMENT_3, new.$KEY_DATE, new.$KEY_VALUE_DATE, new.$KEY_AMOUNT, new.$KEY_ORIGINAL_AMOUNT, new.$KEY_ORIGINAL_CURRENCY, new.$KEY_CATID, new.$KEY_ACCOUNTID, new.$KEY_PAYEEID, new.$KEY_TRANSFER_ACCOUNT, new.$KEY_METHODID, new.$KEY_CR_STATUS, new.$KEY_STATUS, new.$KEY_REFERENCE_NUMBER);"""
 
 val TRANSACTIONS_UUID_UPDATE_TRIGGER_CREATE =
     """CREATE TRIGGER uuid_update_change_log AFTER UPDATE ON $TABLE_TRANSACTIONS 
@@ -111,12 +113,24 @@ fun SupportSQLiteDatabase.createOrRefreshChangeLogTriggers() {
     execSQL("DROP TRIGGER IF EXISTS update_change_log")
     execSQL("DROP TRIGGER IF EXISTS uuid_update_change_log")
 
-    execSQL(TRANSACTIONS_INSERT_TRIGGER_CREATE)
-    execSQL(TRANSACTIONS_INSERT_AFTER_UPDATE_TRIGGER_CREATE)
+    // Older schema migrations may refresh these triggers before the new columns exist.
+    val hasExtraNotes = query("PRAGMA table_info($TABLE_TRANSACTIONS)").use { cursor ->
+        val name = cursor.getColumnIndexOrThrow("name")
+        generateSequence { if (cursor.moveToNext()) cursor.getString(name) else null }
+            .any { it == KEY_COMMENT_2 }
+    }
+    fun compatible(sql: String) = if (hasExtraNotes) sql else sql
+        .replace(", $KEY_COMMENT_2, $KEY_COMMENT_3", "")
+        .replace(", new.$KEY_COMMENT_2, new.$KEY_COMMENT_3", "")
+        .replace("${buildChangeTriggerDefinitionForTextColumn(KEY_COMMENT_2)},", "")
+        .replace("${buildChangeTriggerDefinitionForTextColumn(KEY_COMMENT_3)},", "")
+
+    execSQL(compatible(TRANSACTIONS_INSERT_TRIGGER_CREATE))
+    execSQL(compatible(TRANSACTIONS_INSERT_AFTER_UPDATE_TRIGGER_CREATE))
     execSQL(TRANSACTIONS_DELETE_AFTER_UPDATE_TRIGGER_CREATE)
     execSQL(TRANSACTIONS_DELETE_TRIGGER_CREATE)
-    execSQL(TRANSACTIONS_UPDATE_TRIGGER_CREATE)
-    execSQL(TRANSACTIONS_UUID_UPDATE_TRIGGER_CREATE)
+    execSQL(compatible(TRANSACTIONS_UPDATE_TRIGGER_CREATE))
+    execSQL(compatible(TRANSACTIONS_UUID_UPDATE_TRIGGER_CREATE))
 }
 
 fun SupportSQLiteDatabase.createOrRefreshEquivalentAmountTriggers() {
