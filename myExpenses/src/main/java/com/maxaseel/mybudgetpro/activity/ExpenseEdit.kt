@@ -1101,6 +1101,7 @@ open class ExpenseEdit :
         val table = rootBinding.Table
         val ordered = listOfNotNull(
             rootBinding.PayeeRow, methodRowBinding.ReferenceNumberRow, rootBinding.CommentRow,
+            rootBinding.AdditionalNotesRow, rootBinding.Comment2Row, rootBinding.Comment3Row,
             rootBinding.DateAmountRow, rootBinding.CategoryRow,
             rootBinding.AccountRow, rootBinding.RecurringRow, rootBinding.PlanRow,
             rootBinding.ReminderRow, rootBinding.AttachmentsRow

@@ -1280,6 +1280,7 @@
     <string name="settings_search_unavailable">هذا الخيار غير متاح حاليًا</string>
     <string name="notes_2">ملاحظات 2</string>
     <string name="notes_3">ملاحظات 3</string>
+    <string name="additional_notes">ملاحظات إضافية</string>
     <string name="show_additional_notes">إظهار الملاحظات الإضافية</string>
     <string name="hide_additional_notes">إخفاء الملاحظات الإضافية</string>
 </resources>

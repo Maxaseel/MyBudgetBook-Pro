@@ -292,7 +292,10 @@ abstract class TransactionDelegate(
         fun updateAdditionalNotesVisibility() {
             viewBinding.Comment2Row.isVisible = additionalNotesExpanded
             viewBinding.Comment3Row.isVisible = additionalNotesExpanded
-            viewBinding.AdditionalNotesToggle.setText(
+            viewBinding.AdditionalNotesToggle.setIconResource(
+                if (additionalNotesExpanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more
+            )
+            viewBinding.AdditionalNotesToggle.contentDescription = context.getString(
                 if (additionalNotesExpanded) R.string.hide_additional_notes else R.string.show_additional_notes
             )
         }

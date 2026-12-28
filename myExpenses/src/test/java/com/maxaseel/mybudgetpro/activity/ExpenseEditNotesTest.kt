@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.core.net.toUri
@@ -89,9 +90,10 @@ class ExpenseEditNotesTest : BaseTestWithRepository() {
             scenario.onActivity { activity ->
                 val row = activity.findViewById<View>(R.id.Comment2Row)
                 val toggle = activity.findViewById<View>(R.id.AdditionalNotesToggle)
-                assertThat(row.visibility).isEqualTo(View.GONE)
+                assertAdditionalNotesPosition(activity)
+                assertAdditionalNotesState(activity, expanded = false)
                 toggle.performClick()
-                assertThat(row.visibility).isEqualTo(View.VISIBLE)
+                assertAdditionalNotesState(activity, expanded = true)
                 assertThat(activity.findViewById<EditText>(R.id.Comment2).text.toString()).isEqualTo("الثانية")
                 assertThat(activity.findViewById<EditText>(R.id.Comment3).text.toString()).isEqualTo("الثالثة")
                 toggle.performClick()
@@ -120,6 +122,26 @@ class ExpenseEditNotesTest : BaseTestWithRepository() {
             }
             assertThat(saved).isTrue()
         }
+    }
+
+    private fun assertAdditionalNotesPosition(activity: ExpenseEdit) {
+        val table = activity.findViewById<ViewGroup>(R.id.Table)
+        val commentIndex = table.indexOfChild(activity.findViewById(R.id.CommentRow))
+        val followingRows = listOf(
+            R.id.AdditionalNotesRow, R.id.Comment2Row, R.id.Comment3Row, R.id.DateAmountRow
+        )
+        followingRows.forEachIndexed { index, id ->
+            assertThat(table.indexOfChild(activity.findViewById(id))).isEqualTo(commentIndex + index + 1)
+        }
+    }
+
+    private fun assertAdditionalNotesState(activity: ExpenseEdit, expanded: Boolean) {
+        val visibility = if (expanded) View.VISIBLE else View.GONE
+        assertThat(activity.findViewById<View>(R.id.Comment2Row).visibility).isEqualTo(visibility)
+        assertThat(activity.findViewById<View>(R.id.Comment3Row).visibility).isEqualTo(visibility)
+        val description = if (expanded) R.string.hide_additional_notes else R.string.show_additional_notes
+        assertThat(activity.findViewById<View>(R.id.AdditionalNotesToggle).contentDescription.toString())
+            .isEqualTo(activity.getString(description))
     }
 
     private fun assertEditorFields(transactionId: Long, note: String, expectedReference: String) {

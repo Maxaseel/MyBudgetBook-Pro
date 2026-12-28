@@ -488,13 +488,22 @@
                         </LinearLayout>
                     </TableRow>
 
-                    <TableRow android:layout_marginTop="4dp">
-                        <Button
+                    <TableRow
+                        android:id="@+id/AdditionalNotesRow"
+                        android:layout_marginTop="4dp">
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/AdditionalNotesToggle"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_span="2"
-                            android:text="@string/show_additional_notes" />
+                            android:gravity="start|center_vertical"
+                            android:text="@string/additional_notes"
+                            app:cornerRadius="16dp"
+                            app:icon="@drawable/ic_expand_more"
+                            app:iconGravity="end"
+                            app:iconTint="?attr/colorOnSurface"
+                            app:strokeColor="?attr/colorOutlineVariant" />
                     </TableRow>
 
                     <TableRow
