@@ -9,19 +9,37 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import org.apache.commons.csv.CSVFormat
 import org.apache.commons.csv.CSVPrinter
 import org.apache.commons.csv.CSVRecord
 
 /** The raw remittance statement is distinct from the already converted Arabic CSV format. */
 internal object BankStatementCsv {
-    data class Layout(val delimiter: Char, val columns: Map<String, Int>, val size: Int)
+    data class Layout(val delimiter: Char, val columns: Map<String, Int>, val size: Int, val alternate: Boolean)
 
     private val required = listOf("المدين", "الدائن", "الرصيد", "حالته", "المستند", "الرقم", "التاريخ", "ملاحظات")
-    private val namePattern = Regex("باسم\\s+(.+?)\\s+حوالة\\s+من(?:\\s|$)", setOf(RegexOption.DOT_MATCHES_ALL))
-    private val expressPattern = Regex(
-        "(?<!\\p{L})(?:رقم\\s*)?(?:ال)?[اأإآ]?كس(?:برس|بريس)\\s*[:：#-]?\\s*([0-9٠-٩۰-۹]+)"
+    private val alternateHeaders = required.zip(
+        listOf("مدين", "دائن", "الرصيد", "حالته", "المستند", "رقمه", "التاريخ", "البيان")
+    ).toMap()
+    private const val NAME_WORD = """(?!باسم(?:\s|$))[\p{L}\p{M}]+"""
+    private val namePattern = Regex(
+        """(?<!\p{L})باسم\s+($NAME_WORD(?:\s+$NAME_WORD)*?)\s+(?:حوالة\s+)?من(?:\s|$)"""
     )
+    private const val EXPRESS = """(?:ال)?[اأإآ]?كس(?:برس|بريس)"""
+    private const val REFERENCE = """\s*[:：#-]?\s*([0-9٠-٩۰-۹]+)(?![\p{L}\p{N}])"""
+    private val explicitReference = Regex(
+        """(?<!\p{L})(?:الرقم\s+العام|رقم\s*$EXPRESS|داديه\s+[اأإآ]ون\s+لاين)$REFERENCE"""
+    )
+    private val supplementaryExpress = Regex(
+        """(?:/\s*(?:(?:البرق|الهتار)\s+)?|المستلم\s*/\s*)$EXPRESS$REFERENCE"""
+    )
+    private val bareExpress = Regex("""(?<!\p{L})$EXPRESS$REFERENCE""")
+    private val continuation = Regex("""المستلم\s*/\s*$EXPRESS$REFERENCE""")
+    private val alternateDate = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT)
+    private val outputDate = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+    private val bidiMarks = Regex("[\\u200e\\u200f\\u061c]")
+    private val whitespace = Regex("[\\s\\p{Z}]+")
     private val headers = listOf("التاريخ", "الاسم", "رقم الحوالة", "الفئة الرئيسية", "فئة فرعية", "الحساب", "المبلغ", "ملاحظات", "ملاحظات 2", "نص الكشف الأصلي")
 
     fun detectAndRewind(input: PushbackInputStream, encoding: String): Layout? {
@@ -39,9 +57,13 @@ internal object BankStatementCsv {
             runCatching {
                 val row = CSVFormat.DEFAULT.withDelimiter(delimiter).parse(line.reader()).records.single()
                 val names = row.map(ArabicStatementCsv::header)
-                val keys = required.map(ArabicStatementCsv::header)
-                if (keys.any { key -> names.count { it == key } != 1 }) null
-                else Layout(delimiter, required.associateWith { names.indexOf(ArabicStatementCsv.header(it)) }, row.size())
+                val alternate = "المدين" !in names && "العملة" in names
+                val keys = if (alternate) alternateHeaders else required.associateWith { it }
+                val columns = keys.mapValues { (_, label) ->
+                    val normalized = ArabicStatementCsv.header(label)
+                    names.indices.singleOrNull { names[it] == normalized } ?: return@runCatching null
+                }
+                Layout(delimiter, columns, row.size(), alternate)
             }.getOrNull()
         }
     }
@@ -69,16 +91,30 @@ internal object BankStatementCsv {
         val output = StringWriter()
         CSVPrinter(output, CSVFormat.DEFAULT.withDelimiter(';')).use { printer ->
             printer.printRecord(headers)
-            records.drop(1).forEachIndexed { index, row ->
-                require(row.size() == layout.size) { "Invalid number of columns in row ${index + 2}" }
+            val source = records.drop(1)
+            var index = 0
+            while (index < source.size) {
+                val row = source[index++]
+                require(row.size() == layout.size) { "Invalid number of columns in row ${row.recordNumber}" }
                 fun field(key: String) = row[layout.columns.getValue(key)]
-                val original = field("ملاحظات")
-                val clean = original.replace(Regex("[\\u200e\\u200f\\u061c]"), "")
-                val name = namePattern.findAll(clean).map { it.groupValues[1].trim() }
-                    .filter { it.isNotEmpty() }.distinct().toList().singleOrNull().orEmpty()
-                val express = expressPattern.findAll(clean).map { it.groupValues[1] }.distinct().toList().singleOrNull().orEmpty()
+                val notes = field("ملاحظات")
+                val next = source.getOrNull(index)
+                val original = if (layout.alternate && next?.size() == 1 &&
+                    continuation.matches(cleanNotes(next[0]))
+                ) {
+                    index++
+                    "$notes\n${next[0]}"
+                } else notes
+                val clean = cleanNotes(original)
+                val name = namePattern.findAll(clean).map { it.groupValues[1] }
+                    .distinct().toList().singleOrNull().orEmpty()
+                val express = preferredReference(clean)
                 val date = runCatching {
-                    LocalDate.parse(digits(field("التاريخ"))).format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))
+                    val value = digits(field("التاريخ"))
+                    val parsed = if (layout.alternate) {
+                        LocalDate.parse(value.replace("//", "/"), alternateDate)
+                    } else LocalDate.parse(value)
+                    parsed.format(outputDate)
                 }.getOrDefault(field("التاريخ"))
                 val debit = amount(field("المدين"))
                 val credit = amount(field("الدائن"))
@@ -91,6 +127,18 @@ internal object BankStatementCsv {
             }
         }
         return CSVFormat.DEFAULT.withDelimiter(';').parse(output.toString().reader()).records
+    }
+
+    private fun cleanNotes(value: String) = value.replace(bidiMarks, "").replace(whitespace, " ").trim()
+
+    private fun preferredReference(notes: String): String {
+        fun Regex.references() = findAll(notes).map { it.groupValues[1] }.distinctBy(::digits).toList()
+        val explicit = explicitReference.references()
+        if (explicit.isNotEmpty()) return explicit.singleOrNull().orEmpty()
+        val supplementary = supplementaryExpress.references()
+        if (supplementary.isNotEmpty()) return supplementary.singleOrNull().orEmpty()
+        // Preserve the digits as written for the existing bare Express format.
+        return bareExpress.findAll(notes).map { it.groupValues[1] }.distinct().toList().singleOrNull().orEmpty()
     }
 
     fun fingerprint(records: List<CSVRecord>): String {

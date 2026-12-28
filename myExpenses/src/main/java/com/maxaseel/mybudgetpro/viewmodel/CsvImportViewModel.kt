@@ -220,20 +220,20 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                 require((savedStateHandle.get<Long>("BANK_ACCOUNT_ID") ?: 0L) > 0L) {
                     getApplication<Application>().getString(R.string.bank_statement_select_account)
                 }
+                val transformed = BankStatementCsv.transform(parsed, bankLayout,
+                    savedStateHandle.get<String>("BANK_CATEGORY").orEmpty(),
+                    savedStateHandle.get<String>("BANK_ACCOUNT").orEmpty(),
+                    savedStateHandle.get<Boolean>("BANK_KEEP_NOTES") == true).toMutableList()
                 val sourceHash = BankStatementCsv.fingerprint(parsed)
                 val changed = fromProcessDeath && savedStateHandle.get<String>(KEY_STATEMENT_SOURCE) != sourceHash
                 if (changed) {
                     savedStateHandle[KEY_STATEMENT_EDITS] = Bundle()
-                    savedStateHandle[KEY_SELECTED_ROWS] = BooleanArray(parsed.size) { false }.saveSelection()
+                    savedStateHandle[KEY_SELECTED_ROWS] = BooleanArray(transformed.size) { false }.saveSelection()
                     savedStateHandle[KEY_HEADER_LINE_POSITION] = 0
                     savedStateHandle.remove<IntArray>(KEY_MAPPING)
                     savedStateHandle["BANK_SOURCE_CHANGED"] = true
                 }
                 savedStateHandle[KEY_STATEMENT_SOURCE] = sourceHash
-                val transformed = BankStatementCsv.transform(parsed, bankLayout,
-                    savedStateHandle.get<String>("BANK_CATEGORY").orEmpty(),
-                    savedStateHandle.get<String>("BANK_ACCOUNT").orEmpty(),
-                    savedStateHandle.get<Boolean>("BANK_KEEP_NOTES") == true).toMutableList()
                 if (fromProcessDeath) savedStateHandle.get<Bundle>(KEY_STATEMENT_EDITS)?.let { edits ->
                     edits.keySet().forEach { key ->
                         val indices = key.split(':').mapNotNull(String::toIntOrNull)

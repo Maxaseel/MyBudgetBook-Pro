@@ -31,6 +31,42 @@ class BankStatementCsvTest {
     }
 
     @Test
+    fun prefersExplicitReferenceAndAcceptsBothNameBoundaries() {
+        val notes = listOf(
+            "باسم أحمد سالم حوالة من المرسل رقم الحوالة 111 /الرقم العام 00222",
+            "باسم أحمد سالم حوالة من المرسل رقم الحوالة 111 /داديه اون لاين 00333",
+            "باسم أحمد سالم حوالة من المرسل اكسبرس 111 / اكسبرس مرجعي /رقم الاكسبرس 00444",
+            "باسم أحمد سالم من المرسل اكسبرس 111; وخدمة تحويل 300/الرقم العام 00555",
+            "باسم أحمد سالم حوالة من المرسل /الهتار اكسبرس 00666"
+        )
+        val rows = convert(notes.joinToString("\n", prefix = "$header\n") {
+            "1\t0\t0\t \tقبض\t12\t2026-12-23\t$it"
+        }).drop(1)
+        assertThat(rows.map { it[1] }).containsExactlyElementsIn(List(5) { "أحمد سالم" })
+        assertThat(rows.map { it[2] }).containsExactly("00222", "00333", "00444", "00555", "00666").inOrder()
+        assertThat(rows.all { BankStatementCsv.invalidColumns(it).isEmpty() }).isTrue()
+        val conflicted = convert("$header\n1\t0\t0\t \tقبض\t12\t2026-12-23\t" +
+            "باسم أحمد سالم من المرسل اكسبرس 111 /الرقم العام 222 /رقم الاكسبرس 333")[1]
+        assertThat(BankStatementCsv.invalidColumns(conflicted)).containsExactly(2)
+    }
+
+    @Test
+    fun recognizesAlternateStatementAndAppendsRecipientReferenceToPrecedingRow() {
+        val alternate = "مدين\tدائن\tالرصيد \tحالته\tالعملة\tالتاريخ\tالمستند\tرقمه\tالبيان"
+        val rows = convert(
+            "$alternate\n100\t0\t0\t \tريال\t2\u200f//10\u200f//2026\tقبض\t12\t" +
+                "باسم أحمد سالم حوالة من المرسل اكسبرس 111\nالمستلم/الإكسبرس 00222\n" +
+                "200\t0\t0\t \tريال\t3/10/2026\tقبض\t13\tباسم علي سالم من المرسل /الرقم العام 00333"
+        )
+        assertThat(rows).hasSize(3)
+        assertThat(rows[1][0]).isEqualTo("02/10/2026")
+        assertThat(rows[1][2]).isEqualTo("00222")
+        assertThat(rows[1][8]).contains("\nالمستلم/الإكسبرس 00222")
+        assertThat(rows[2][2]).isEqualTo("00333")
+        assertThat(BankStatementCsv.invalidColumns(rows[2])).isEmpty()
+    }
+
+    @Test
     fun handlesQuotedCommaCsvCreditUnicodeDigitsAndLeadingZeros() {
         val csv = "\uFEFFالمدين,الدائن,الرصيد,حالته,المستند,الرقم,التاريخ,ملاحظات\n" +
             "0,\"1,234.50\",0,,قبض,0007,٢٠٢٦-١٢-٢٣,\"باسم سارة محمد حوالة من أمل /الإكسبريس ٠٠١٢٣\""
