@@ -19,7 +19,7 @@ import java.util.zip.ZipOutputStream
 
 enum class XlsxColumn(@param:StringRes val label: Int) {
     SPLIT(R.string.split_transaction), DATE(R.string.date), NAME(R.string.payer_or_payee),
-    CATEGORY(R.string.category), ACCOUNT(R.string.account), AMOUNT(R.string.amount),
+    CATEGORY(R.string.pdf_main_category), SUBCATEGORY(R.string.subcategory), ACCOUNT(R.string.account), AMOUNT(R.string.amount),
     CURRENCY(R.string.currency), NOTES(R.string.notes), NOTES_2(R.string.notes_2),
     NOTES_3(R.string.notes_3), METHOD(R.string.method), STATUS(R.string.status),
     REFERENCE(R.string.reference_number), ATTACHMENTS(R.string.attachments), TAGS(R.string.tags)
@@ -27,6 +27,11 @@ enum class XlsxColumn(@param:StringRes val label: Int) {
 
 internal fun xlsxHasAllColumns(columns: Collection<XlsxColumn>): Boolean =
     columns.toSet() == XlsxColumn.entries.toSet()
+
+internal fun restoreXlsxCategories(columns: List<XlsxColumn>, legacy: Boolean): List<XlsxColumn> =
+    if (legacy && XlsxColumn.CATEGORY in columns && XlsxColumn.SUBCATEGORY !in columns) {
+        columns.toMutableList().apply { add(indexOf(XlsxColumn.CATEGORY) + 1, XlsxColumn.SUBCATEGORY) }
+    } else columns
 
 /** Streams transaction rows into an Office Open XML workbook. */
 class XlsxExporter(
@@ -54,12 +59,14 @@ class XlsxExporter(
         buildString {
             fun appendRow(dto: TransactionDTO, splitPart: Boolean) {
                 append("<row>")
+                val category = dto.catId?.let { categoryPaths[it] }.orEmpty()
                 val values = mapOf(
                     XlsxColumn.SPLIT to if (splitPart) "-" else if (dto.splits != null) "*" else "",
                     XlsxColumn.DATE to dateFormatter.format(dto.date),
                     XlsxColumn.NAME to dto.payee.orEmpty(),
                     XlsxColumn.CATEGORY to (dto.transferAccount?.let { "[$it]" }
-                        ?: dto.catId?.let { categoryPaths[it]?.joinToString(" > ") }.orEmpty()),
+                        ?: category.firstOrNull().orEmpty()),
+                    XlsxColumn.SUBCATEGORY to if (dto.transferAccount == null) category.drop(1).joinToString(" > ") else "",
                     XlsxColumn.ACCOUNT to account.label,
                     XlsxColumn.CURRENCY to dto.currency,
                     XlsxColumn.NOTES to dto.comment.orEmpty(),

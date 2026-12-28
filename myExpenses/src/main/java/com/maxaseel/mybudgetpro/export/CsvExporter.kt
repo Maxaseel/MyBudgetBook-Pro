@@ -42,7 +42,8 @@ class CsvExporter(
     private val withEquivalentAmountHeader: Boolean = false,
     override val withEquivalentAmount: Boolean = false,
     override val categoryPathSeparator: String = " > ",
-    private val withCurrencyColumn: Boolean = false
+    private val withCurrencyColumn: Boolean = false,
+    private val separateMainAndSubcategory: Boolean = false
 ) :
     AbstractExporter(
         account,
@@ -63,6 +64,9 @@ class CsvExporter(
         outputStream: Lazy<Result<DocumentFile>>,
         append: Boolean
     ): Result<DocumentFile> {
+        if (separateMainAndSubcategory && categoryPathSeparator.isEmpty()) {
+            return Result.failure(IllegalArgumentException(context.getString(R.string.csv_category_separator_required)))
+        }
         numberOfCategoryColumns = context.contentResolver.query(
             BaseTransactionProvider.CATEGORY_DEPTH_URI,
             null,
@@ -97,7 +101,10 @@ class CsvExporter(
             if (withCurrencyColumn) {
                 add(context.getString(R.string.currency))
             }
-            if (splitCategoryLevels) {
+            if (separateMainAndSubcategory) {
+                add(context.getString(R.string.pdf_main_category))
+                add(context.getString(R.string.subcategory))
+            } else if (splitCategoryLevels) {
                 repeat(numberOfCategoryColumns) {
                     add(context.getString(R.string.category) + " " + (it + 1))
                 }
@@ -144,7 +151,13 @@ class CsvExporter(
 
     private fun TransactionDTO.handleLabel(stringBuilder: StringBuilder) {
         with(stringBuilder) {
-            if (splitCategoryLevels) {
+            if (separateMainAndSubcategory) {
+                val path = catId?.let { categoryPaths[it] }.orEmpty()
+                appendQ(transferAccount?.let { "[$it]" } ?: path.firstOrNull())
+                append(delimiter)
+                appendQ(if (transferAccount == null) path.drop(1).joinToString(categoryPathSeparator) else "")
+                append(delimiter)
+            } else if (splitCategoryLevels) {
                 val path = catId?.let { categoryPaths[catId] }
                 repeat(numberOfCategoryColumns) {
                     if (transferAccount != null) {

@@ -242,10 +242,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                                     withHeader = !append,
                                                     delimiter = delimiter,
                                                     withAccountColumn = mergeP,
-                                                    splitCategoryLevels = prefHandler.getBoolean(
-                                                        PrefKey.CSV_EXPORT_SPLIT_CATEGORIES,
-                                                        false
-                                                    ),
+                                                    separateMainAndSubcategory = true,
                                                     splitAmount = prefHandler.getBoolean(
                                                         PrefKey.CSV_EXPORT_SPLIT_AMOUNT,
                                                         true

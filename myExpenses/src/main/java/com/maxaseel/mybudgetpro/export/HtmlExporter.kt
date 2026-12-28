@@ -75,7 +75,8 @@ class HtmlExporter(
     private fun columns(context: Context): List<String> = listOf(
         context.getString(R.string.date),
         context.getString(R.string.payer_or_payee),
-        context.getString(R.string.category),
+        context.getString(R.string.pdf_main_category),
+        context.getString(R.string.subcategory),
         context.getString(R.string.account),
         context.getString(R.string.amount),
         context.getString(R.string.comment),
@@ -95,7 +96,9 @@ class HtmlExporter(
         sb.append("<tr").append(if (isSplitPart) " class=\"split\"" else "").append(">")
         sb.append("<td>").append(escapeHtml(dateFormatter.format(dto.date))).append("</td>")
         sb.append("<td>").append(escapeHtml(dto.payee ?: "")).append("</td>")
-        sb.append("<td>").append(escapeHtml(categoryLabel(categoryPaths, dto))).append("</td>")
+        val category = dto.catId?.let { categoryPaths[it] }.orEmpty()
+        sb.append("<td>").append(escapeHtml(dto.transferAccount?.let { "[$it]" } ?: category.firstOrNull().orEmpty())).append("</td>")
+        sb.append("<td>").append(escapeHtml(if (dto.transferAccount == null) category.drop(1).joinToString(" > ") else "")).append("</td>")
         sb.append("<td>").append(escapeHtml(account.label)).append("</td>")
         val amount = dto.amount.setScale(currencyUnit.fractionDigits, RoundingMode.HALF_UP)
         val cls = if (amount.signum() >= 0) "num in" else "num ex"
@@ -111,12 +114,6 @@ class HtmlExporter(
         }
         return sb.toString()
     }
-
-    private fun categoryLabel(
-        categoryPaths: Map<Long, List<String>>,
-        dto: TransactionDTO
-    ): String = dto.transferAccount?.let { "[$it]" }
-        ?: dto.catId?.let { categoryPaths[it]?.joinToString(categoryPathSeparator) } ?: ""
 
     private fun escapeHtml(s: String): String = s
         .replace("&", "&amp;")

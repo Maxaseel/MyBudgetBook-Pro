@@ -112,7 +112,7 @@ class PdfExporter(
             headerStyle: PdfHeaderStyle = PdfHeaderStyle()
         ): Result<DocumentFile> = runCatching {
             require(pdfColumnsAreValid(columns, withSummary)) { context.getString(R.string.export_pdf_columns_error) }
-            val summaries = linkedMapOf<Pair<String, String>, Pair<BigDecimal, BigDecimal>>()
+            val summaries = linkedMapOf<Triple<String, String, String>, Pair<BigDecimal, BigDecimal>>()
             val periodTotals = linkedMapOf<String, PdfAmountTotals>()
             val includeTotals = pdfIncludesTotals(columns)
             if (includeTotals) {
@@ -193,19 +193,21 @@ class PdfExporter(
                         } } }
                     }
                     if (withSummary) {
-                        if (!pdfSummaryCurrenciesAreValid(summaries.keys.map { it.second }, columns)) {
+                        if (!pdfSummaryCurrenciesAreValid(summaries.keys.map { it.third }, columns)) {
                             throw IOException(context.getString(R.string.export_pdf_summary_currency_required))
                         }
                         writer.addParagraph(context.getString(R.string.dashboard_category_summary), PdfTextStyle.HEADER, spacingBefore = 12f)
-                        writer.table(floatArrayOf(4f, 2f), header = listOf(
-                            heading(context.getString(R.string.category)),
-                            heading(context.getString(R.string.amount))
-                        )) {
+                        val categoryColumns = listOf(PdfColumn.MAIN_CATEGORY, PdfColumn.SUBCATEGORY).filter { it in columns }
+                        writer.table((List(categoryColumns.size) { 3f } + 2f).toFloatArray(),
+                            header = categoryColumns.map { heading(context.getString(it.label)) } + heading(context.getString(R.string.amount))) {
                             summaries.forEach { (key, values) ->
                                 val total = values.first.add(values.second)
-                                val formatted = formatAmount(key.second, total)
-                                row(PdfCell.text(key.first, align = PdfAlign.CENTER, padding = padding, borders = borders),
-                                    PdfCell.text(formatted + if (PdfColumn.CURRENCY in columns) " ${key.second}" else "", if (total.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME, PdfAlign.CENTER, padding = padding, borders = borders))
+                                val formatted = formatAmount(key.third, total)
+                                val categoryCells = categoryColumns.map { column ->
+                                    PdfCell.text(if (column == PdfColumn.MAIN_CATEGORY) key.first else key.second,
+                                        align = PdfAlign.CENTER, padding = padding, borders = borders)
+                                }
+                                row(categoryCells + PdfCell.text(formatted + if (PdfColumn.CURRENCY in columns) " ${key.third}" else "", if (total.signum() < 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME, PdfAlign.CENTER, padding = padding, borders = borders))
                             }
                         }
                     }

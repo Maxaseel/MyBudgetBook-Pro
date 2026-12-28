@@ -38,6 +38,33 @@
             android:id="@+id/AccountTable"
             layout="@layout/import_account" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="@string/bank_statement_options" />
+
+        <EditText
+            android:id="@+id/bankStatementCategory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/bank_statement_category"
+            android:inputType="textCapSentences"
+            android:singleLine="true" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/bankStatementChooseCategory"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/bank_statement_choose_category" />
+
+        <CheckBox
+            android:id="@+id/bankStatementKeepNotes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/bank_statement_keep_notes" />
+
         <CheckBox
             android:id="@+id/ignoreExistingTransactions"
             android:layout_width="match_parent"

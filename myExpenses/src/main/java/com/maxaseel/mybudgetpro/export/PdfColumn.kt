@@ -52,17 +52,18 @@ internal fun pdfSummaryCurrenciesAreValid(currencies: Collection<String>, column
     PdfColumn.CURRENCY in columns || currencies.distinct().size <= 1
 
 internal fun addPdfSummary(
-    totals: MutableMap<Pair<String, String>, Pair<BigDecimal, BigDecimal>>,
+    totals: MutableMap<Triple<String, String, String>, Pair<BigDecimal, BigDecimal>>,
     entry: JSONObject,
     columns: Collection<PdfColumn>,
     unmapped: String
 ) {
     if (!entry.getBoolean("summary")) return
-    val category = listOfNotNull(
-        entry.optString("mainCategory").takeIf { PdfColumn.MAIN_CATEGORY in columns && it.isNotBlank() },
-        entry.optString("subCategory").takeIf { PdfColumn.SUBCATEGORY in columns && it.isNotBlank() }
-    ).joinToString(" > ").ifBlank { unmapped }
-    val key = category to entry.getString("currency")
+    var main = entry.optString("mainCategory").takeIf { PdfColumn.MAIN_CATEGORY in columns }.orEmpty()
+    var sub = entry.optString("subCategory").takeIf { PdfColumn.SUBCATEGORY in columns }.orEmpty()
+    if (main.isBlank() && sub.isBlank()) {
+        if (PdfColumn.MAIN_CATEGORY in columns) main = unmapped else sub = unmapped
+    }
+    val key = Triple(main, sub, entry.getString("currency"))
     val amount = BigDecimal(entry.getString("amount"))
     val (income, expenses) = totals[key] ?: (BigDecimal.ZERO to BigDecimal.ZERO)
     totals[key] = if (amount.signum() < 0) income to expenses.add(amount) else income.add(amount) to expenses

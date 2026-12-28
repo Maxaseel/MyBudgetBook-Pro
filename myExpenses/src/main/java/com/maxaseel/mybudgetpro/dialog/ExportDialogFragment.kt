@@ -70,6 +70,7 @@ import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8
 import com.maxaseel.mybudgetpro.export.PdfHeaderStyle
 import com.maxaseel.mybudgetpro.export.PdfColumn
 import com.maxaseel.mybudgetpro.export.XlsxColumn
+import com.maxaseel.mybudgetpro.export.restoreXlsxCategories
 import com.maxaseel.mybudgetpro.export.xlsxHasAllColumns
 import com.maxaseel.mybudgetpro.export.defaultPdfColumns
 import com.maxaseel.mybudgetpro.export.pdfExportIsReady
@@ -176,6 +177,7 @@ class ExportDialogFragment :
         outState.putBoolean(KEY_EXPORT_NEWEST_FIRST, newestFirst)
         outState.putStringArray(KEY_PDF_COLUMNS, pdfColumns.map { it.name }.toTypedArray())
         outState.putStringArray(KEY_XLSX_COLUMNS, xlsxColumns.map { it.name }.toTypedArray())
+        outState.putBoolean(STATE_XLSX_SEPARATE_CATEGORIES, true)
         outState.putBoolean(STATE_PDF_COLUMNS_CONFIRMED, pdfColumnsConfirmed)
         outState.putInt(KEY_PDF_HEADER_COLOR, pdfHeaderColor)
         outState.putInt(KEY_PDF_HEADER_SIZE, pdfHeaderSize)
@@ -273,7 +275,8 @@ class ExportDialogFragment :
         } ?: defaultPdfColumns
         xlsxColumns = savedInstanceState?.getStringArray(KEY_XLSX_COLUMNS)?.mapNotNull { name ->
             XlsxColumn.entries.firstOrNull { it.name == name }
-        } ?: XlsxColumn.entries
+        }?.let { restoreXlsxCategories(it, !savedInstanceState.getBoolean(STATE_XLSX_SEPARATE_CATEGORIES)) }
+            ?: XlsxColumn.entries
         pdfColumnsConfirmed = savedInstanceState?.getBoolean(STATE_PDF_COLUMNS_CONFIRMED) ?: false
         pdfHeaderColor = savedInstanceState?.getInt(KEY_PDF_HEADER_COLOR, PdfHeaderStyle.DEFAULT_COLOR) ?: PdfHeaderStyle.DEFAULT_COLOR
         pdfHeaderSize = savedInstanceState?.getInt(KEY_PDF_HEADER_SIZE, PdfHeaderStyle.DEFAULT_FONT_SIZE) ?: PdfHeaderStyle.DEFAULT_FONT_SIZE
@@ -1070,6 +1073,7 @@ class ExportDialogFragment :
         private const val STATE_ACCOUNTS = "export_selected_accounts"
         private const val STATE_ACCOUNT_LABELS = "export_selected_account_labels"
         private const val STATE_PDF_COLUMNS_CONFIRMED = "export_pdf_columns_confirmed"
+        private const val STATE_XLSX_SEPARATE_CATEGORIES = "export_xlsx_separate_categories"
         const val PREF_KEY_EXPORT_DATE_FORMAT = "export_date_format"
         const val PREF_KEY_EXPORT_TIME_FORMAT = "export_time_format"
         const val PREF_KEY_EXPORT_ENCODING = "export_encoding"

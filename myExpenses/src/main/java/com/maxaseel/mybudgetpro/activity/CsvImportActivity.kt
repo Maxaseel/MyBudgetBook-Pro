@@ -132,9 +132,13 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
     }
 
     fun parseFile(uri: Uri, delimiter: Char, encoding: String) {
+        val source = parseFragment ?: return
         showProgress()
         csvImportViewModel.withAccountColumn = accountId == 0L
-        csvImportViewModel.parseFile(uri, delimiter, encoding).observe(this) { result ->
+        csvImportViewModel.parseFile(
+            uri, delimiter, encoding, source.statementCategory, source.selectedAccountLabel,
+            accountId, source.keepStatementNotes
+        ).observe(this) { result ->
             hideProgress()
             result.onSuccess {
                 binding.viewPager.currentItem = 1

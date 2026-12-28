@@ -28,6 +28,14 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical">
 
+                <TextView
+                    android:id="@+id/bankStatementPreviewHelp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="8dp"
+                    android:text="@string/bank_statement_preview_help"
+                    android:visibility="gone" />
+
                 <LinearLayout
                     android:id="@+id/header_line"
                     android:layout_width="match_parent"

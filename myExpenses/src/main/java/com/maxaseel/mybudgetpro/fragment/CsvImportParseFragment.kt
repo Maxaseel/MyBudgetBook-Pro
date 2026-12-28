@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
+import com.maxaseel.mybudgetpro.activity.PickCategoryContract
 import com.maxaseel.mybudgetpro.activity.ProtectedFragmentActivity
 import com.maxaseel.mybudgetpro.adapter.CurrencyAdapter
 import com.maxaseel.mybudgetpro.adapter.GroupedSpinnerAdapter
@@ -45,6 +46,8 @@ import com.maxaseel.mybudgetpro.adapter.IdAdapter
 import com.maxaseel.mybudgetpro.adapter.SpinnerItem
 import com.maxaseel.mybudgetpro.databinding.FilenameBinding
 import com.maxaseel.mybudgetpro.databinding.ImportCsvParseBinding
+import com.maxaseel.mybudgetpro.db2.Repository
+import com.maxaseel.mybudgetpro.db2.getCategoryInfoList
 import com.maxaseel.mybudgetpro.dialog.DialogUtils
 import com.maxaseel.mybudgetpro.dialog.addAllAccountTypes
 import com.maxaseel.mybudgetpro.dialog.configureCurrencySpinner
@@ -56,6 +59,7 @@ import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
+import com.maxaseel.mybudgetpro.provider.filter.CategoryCriterion
 import com.maxaseel.mybudgetpro.ui.SpinnerHelper
 import com.maxaseel.mybudgetpro.util.CsvImportFile
 import com.maxaseel.mybudgetpro.util.CsvImportFolder
@@ -92,6 +96,9 @@ class CsvImportParseFragment :
     @Inject
     lateinit var prefHandler: PrefHandler
 
+    @Inject
+    lateinit var repository: Repository
+
     override val prefKey: String = "import_csv_file_uri"
 
     override val filenameEditText: EditText
@@ -113,7 +120,36 @@ class CsvImportParseFragment :
     private var folderUri: Uri? = null
     private var folderFiles: List<CsvImportFile> = emptyList()
     private var folderLoad: Job? = null
+    private var statementCategoryLoad: Job? = null
     private var sortByName = false
+
+    private val chooseStatementCategory = registerForActivityResult(PickCategoryContract()) { result ->
+        val category = result as? CategoryCriterion
+        if (category != null && _binding != null) {
+            val categoryId = category.values.singleOrNull()?.takeIf { it > 0 }
+            if (categoryId != null) {
+                statementCategoryLoad?.cancel()
+                binding.bankStatementCategory.setText("")
+                statementCategoryLoad = viewLifecycleOwner.lifecycleScope.launch {
+                    val separator = prefHandler.requireString(PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR, " > ")
+                    val path = withContext(Dispatchers.IO) {
+                        runCatching { statementCategoryPath(repository, categoryId, separator) }.getOrNull()
+                    }
+                    if (_binding == null) return@launch
+                    if (binding.bankStatementCategory.text.isNotEmpty()) return@launch
+                    if (path == null) {
+                        (requireActivity() as CsvImportActivity).showSnackBar(R.string.bank_statement_category_unavailable)
+                    } else {
+                        binding.bankStatementCategory.setText(path)
+                    }
+                }
+            } else if (category.values.isNotEmpty()) {
+                statementCategoryLoad?.cancel()
+                binding.bankStatementCategory.setText("")
+                (requireActivity() as CsvImportActivity).showSnackBar(R.string.bank_statement_one_category)
+            }
+        }
+    }
 
     private val chooseFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) {
@@ -353,6 +389,7 @@ class CsvImportParseFragment :
         binding.csvRefreshFiles.setOnClickListener { folderUri?.let { loadFolder(it) } }
         fileNameBinding.btnBrowse.setOnClickListener(this)
         binding.browseCsvFolder.setOnClickListener { chooseFolder.launch(folderUri) }
+        binding.bankStatementChooseCategory.setOnClickListener { chooseStatementCategory.launch(null to null) }
         linkInputsWithLabels(binding.Table)
         linkInputsWithLabels(binding.csvAdvancedOptions)
         return binding.root
@@ -551,6 +588,15 @@ class CsvImportParseFragment :
 
     fun getSelectedAccountId(): Long = binding.AccountTable.Account.selectedItemId
 
+    val selectedAccountLabel: String
+        get() = (binding.AccountTable.Account.selectedItem as? AccountMinimal)?.label.orEmpty()
+
+    val statementCategory: String
+        get() = binding.bankStatementCategory.text.toString()
+
+    val keepStatementNotes: Boolean
+        get() = binding.bankStatementKeepNotes.isChecked
+
     fun getSelectedCurrency(): String = (binding.AccountTable.Currency.selectedItem as Currency)
         .code
 
@@ -574,4 +620,14 @@ class CsvImportParseFragment :
         const val PREF_KEY_IMPORT_CSV_DELIMITER = "import_csv_delimiter"
         fun newInstance(): CsvImportParseFragment = CsvImportParseFragment()
     }
+}
+
+// A multi-select result may contain only a leaf label, so resolve the selected id.
+// Reject names that the CSV category parser would split or unescape incorrectly.
+internal fun statementCategoryPath(repository: Repository, id: Long, separator: String): String? {
+    val labels = repository.getCategoryInfoList(id)?.map { it.label }.orEmpty()
+    if (labels.isEmpty() || (separator.isEmpty() && labels.size > 1) ||
+        labels.any { it.isBlank() || '\\' in it || (separator.isNotEmpty() && separator in it) }
+    ) return null
+    return labels.joinToString(separator)
 }

@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.CompoundButton
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
 import android.widget.Spinner
@@ -25,6 +26,7 @@ import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
 import androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_UNIFORM
 import androidx.fragment.app.Fragment
@@ -39,6 +41,9 @@ import org.apache.commons.csv.CSVRecord
 import org.json.JSONException
 import org.json.JSONObject
 import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
+import com.maxaseel.mybudgetpro.io.BankStatementCsv
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.color.MaterialColors
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
@@ -177,8 +182,18 @@ class CsvImportDataFragment : Fragment() {
     }
 
     private fun setData(data: List<CSVRecord>) {
-        if (data.isEmpty()) return
+        if (data.isEmpty()) {
+            (binding.switcher.getChildAt(0) as TextView).setText(
+                if (viewModel.bankSourceUnavailable) R.string.bank_statement_source_unavailable else R.string.no_data
+            )
+            binding.switcher.displayedChild = 0
+            return
+        }
         binding.switcher.displayedChild = 1
+        binding.bankStatementPreviewHelp.isVisible = viewModel.bankStatement || viewModel.bankSourceChanged
+        if (viewModel.bankStatement || viewModel.bankSourceChanged) binding.bankStatementPreviewHelp.setText(
+            if (viewModel.bankSourceChanged) R.string.bank_statement_source_changed else R.string.bank_statement_preview_help
+        )
         val withValueDate = prefHandler.getBoolean(PrefKey.TRANSACTION_WITH_VALUE_DATE, false)
         val withTime =
             !withValueDate && prefHandler.getBoolean(PrefKey.TRANSACTION_WITH_TIME, false)
@@ -247,6 +262,7 @@ class CsvImportDataFragment : Fragment() {
                 val cell = AppCompatSpinner(requireContext())
                 cell.id = View.generateViewId()
                 cell.adapter = fieldAdapter
+                cell.isEnabled = !viewModel.bankStatement
                 cell.setPaddingRelative(0, 0, spinnerRightPadding, 0)
                 addView(cell, cellParams)
                 viewModel.mapping?.get(i)?.let { cell.setSelection(it) }
@@ -364,11 +380,6 @@ class CsvImportDataFragment : Fragment() {
                 cell.ellipsize = TextUtils.TruncateAt.END
                 cell.isSelected = true
                 cell.gravity = Gravity.CENTER_HORIZONTAL
-                cell.setOnClickListener { v1: View ->
-                    (requireActivity() as ProtectedFragmentActivity).showSnackBar(
-                        (v1 as TextView).text
-                    )
-                }
                 if (viewType == 0) {
                     cell.setTypeface(null, Typeface.BOLD)
                 }
@@ -382,14 +393,46 @@ class CsvImportDataFragment : Fragment() {
             val isHeader = position == viewModel.headerLine
             holder.itemView.isActivated = !isSelected && !isHeader
             val record = dataSet[position]
+            val invalid = if (viewModel.bankStatement && !isHeader) BankStatementCsv.invalidColumns(record) else emptySet()
             for (i in 0 until record.size()) {
                 val cell = holder.itemBinding.root.getChildAt(i + 1) as TextView
                 cell.text = record[i]
+                if (viewModel.bankStatement && !isHeader) {
+                    cell.setTextColor(MaterialColors.getColor(cell,
+                        if (i in invalid) androidx.appcompat.R.attr.colorError
+                        else com.google.android.material.R.attr.colorOnSurface))
+                }
+                cell.setOnClickListener {
+                    if (viewModel.bankStatement && !isHeader && i != 5 && i != 9) {
+                        val input = EditText(requireContext()).apply {
+                            setText(record[i])
+                            setSelection(text.length)
+                        }
+                        MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(dataSet.first().get(i))
+                            .setView(input)
+                            .setPositiveButton(android.R.string.ok) { _, _ ->
+                                viewModel.mapping = (0 until nrOfColumns).map { index ->
+                                    (binding.headerLine.getChildAt(index + 1) as Spinner).selectedItemPosition
+                                }.toIntArray()
+                                viewModel.editStatementCell(position, i, input.text.toString())
+                            }
+                            .setNegativeButton(android.R.string.cancel, null).show()
+                    } else if (viewModel.bankStatement && !isHeader && i == 9) {
+                        MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(dataSet.first().get(i))
+                            .setMessage(record[i])
+                            .setPositiveButton(android.R.string.ok, null).show()
+                    } else {
+                        (requireActivity() as ProtectedFragmentActivity).showSnackBar(cell.text)
+                    }
+                }
             }
             with(holder.itemBinding.checkBox) {
                 tag = position
                 setOnCheckedChangeListener(null)
                 isChecked = isSelected
+                isEnabled = !viewModel.bankStatement || !isHeader
                 setOnCheckedChangeListener(this@MyAdapter)
             }
         }
@@ -416,6 +459,10 @@ class CsvImportDataFragment : Fragment() {
     @Deprecated("Deprecated in Java")
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == R.id.IMPORT_COMMAND) {
+            if (dataSet.isEmpty()) {
+                (requireActivity() as ProtectedFragmentActivity).showSnackBar(R.string.no_data)
+                return true
+            }
             val columnToFieldMap = IntArray(nrOfColumns)
             val header = viewModel.headerLine.takeIf { it > -1 }?.let { dataSet[it] }
             for (i in 0 until nrOfColumns) {
@@ -438,6 +485,18 @@ class CsvImportDataFragment : Fragment() {
                 }
             }
             if (validateMapping(columnToFieldMap)) {
+                if (viewModel.bankStatement) {
+                    val invalid = dataSet.indices.firstOrNull { index ->
+                        viewModel.isSelected(index) && BankStatementCsv.invalidColumn(dataSet[index]) != null
+                    }
+                    if (invalid != null) {
+                        (requireActivity() as ProtectedFragmentActivity).showSnackBar(
+                            getString(R.string.bank_statement_invalid_row, invalid + 1)
+                        )
+                        binding.myRecyclerView.scrollToPosition(invalid)
+                        return true
+                    }
+                }
                 prefHandler.putString(
                     PrefKey.CSV_IMPORT_HEADER_TO_FIELD_MAP,
                     header2FieldMap.toString()
@@ -519,7 +578,8 @@ internal fun matchCsvHeader(context: Context, header: String, fields: List<Pair<
                     "COMMENT" -> ArabicStatementCsv.isNotesHeader(header)
                     "PAYEE" -> label == "الاسم"
                     "NUMBER" -> label == "رقم الحوالة"
-                    "CATEGORY" -> label == normalized("الفئة الرئيسية")
+                    "CATEGORY" -> label == normalized("الفئة الرئيسية") ||
+                        localizedContexts.any { normalized(it.getString(R.string.pdf_main_category)) == label }
                     "SUB_CATEGORY" -> label == normalized("فئة فرعية")
                     "BOOKING_DATE" -> label == "التاريخ" || label == "date"
                     else -> false

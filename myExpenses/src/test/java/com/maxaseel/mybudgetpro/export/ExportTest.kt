@@ -870,6 +870,77 @@ class ExportTest : BaseTestWithRepository() {
         compareCsv(linesCSV)
     }
 
+    @Test
+    fun csvSeparatesMainAndSubcategoriesAndMapsHeadersForImport() {
+        val account = insertData4()
+        val exporter = CsvExporter(account, currencyContext, null, false, "dd/MM/yyyy", '.',
+            "UTF-8", true, ';', false, splitAmount = false, separateMainAndSubcategory = true)
+        expect.that(exporter.export(context, lazyFile, false).isSuccess).isTrue()
+        val rows = outFile.reader().use { CSVFormat.DEFAULT.withDelimiter(';').parse(it).records }
+        val fields = listOf(R.string.discard to null, R.string.date to "DATE", R.string.amount to "AMOUNT",
+            R.string.category to "CATEGORY", R.string.subcategory to "SUB_CATEGORY", R.string.notes to "COMMENT")
+        val mapped = rows.first().map { fields.getOrNull(matchCsvHeader(context, it, fields))?.first ?: R.string.discard }
+        val mainIndex = mapped.indexOf(R.string.category)
+        val subIndex = mapped.indexOf(R.string.subcategory)
+        expect.that(mainIndex).isAtLeast(0)
+        expect.that(subIndex).isEqualTo(mainIndex + 1)
+        expect.that(rows[1][mainIndex]).isEqualTo("A")
+        expect.that(rows[1][subIndex]).isEmpty()
+        expect.that(rows[2][subIndex]).isEqualTo("B")
+        expect.that(rows[3][subIndex]).isEqualTo("B > C")
+        expect.that(rows[4][mainIndex]).isEmpty()
+        expect.that(rows[5][mainIndex]).isEqualTo("[Account 2]")
+        expect.that(rows[5][subIndex]).isEmpty()
+        val parser = CSVParser(context, rows.drop(1).take(3), mapped.toIntArray(), QifDateFormat.EU,
+            CurrencyUnit.DebugInstance, AccountType.BANK, " > ")
+        parser.parse()
+        expect.that(parser.categories.map { it.name }).containsExactly("A", "A > B", "A > B > C")
+        val imported = parser.accounts.map { it.copy(memo = "Category roundtrip", type = PREDEFINED_NAME_BANK) }
+        val importer = TestImportDataViewModel(application)
+        application.appComponent.inject(importer)
+        importer.insertAccounts(imported, CurrencyUnit.DebugInstance, "file:///categories.csv".toUri())
+        importer.insertCategories(parser.categories, false, " > ")
+        runBlocking {
+            importer.insertTransactions(imported, CurrencyUnit.DebugInstance, false)
+            val id = repository.findAnyOpenByLabel("Category roundtrip")!!
+            expect.that(repository.loadTransactions(id).map { it.categoryPath })
+                .containsExactly("A", "A > B", "A > B > C")
+        }
+    }
+
+    @Test
+    fun csvRejectsAnEmptyCategorySeparatorBeforeOpeningOutput() {
+        val account = insertData4()
+        var opened = false
+        val exporter = CsvExporter(account, currencyContext, null, false, "dd/MM/yyyy", '.',
+            "UTF-8", true, ';', false, categoryPathSeparator = "", separateMainAndSubcategory = true)
+        val result = exporter.export(context, lazy {
+            opened = true
+            Result.success(DocumentFile.fromFile(outFile))
+        }, false)
+        expect.that(result.isFailure).isTrue()
+        expect.that(opened).isFalse()
+    }
+
+    @Test
+    fun htmlAndExcelUseSeparateCategoryCells() {
+        val account = insertData4()
+        expect.that(exportAll(account, ExportFormat.HTML).isSuccess).isTrue()
+        val html = outFile.readText()
+        expect.that(html).contains("<td>A</td><td>B &gt; C</td>")
+        expect.that(html).contains("<td>[Account 2]</td><td></td>")
+        expect.that(exportAll(account, ExportFormat.XLSX).isSuccess).isTrue()
+        val sheet = workbookSheet()
+        expect.that(sheet).contains(
+            "<t xml:space=\"preserve\">A</t></is></c><c t=\"inlineStr\"><is><t xml:space=\"preserve\">B &gt; C</t>"
+        )
+        expect.that(sheet).doesNotContain("A &gt; B &gt; C")
+        val oldSelection = listOf(XlsxColumn.CATEGORY, XlsxColumn.AMOUNT)
+        expect.that(restoreXlsxCategories(oldSelection, true))
+            .containsExactly(XlsxColumn.CATEGORY, XlsxColumn.SUBCATEGORY, XlsxColumn.AMOUNT).inOrder()
+        expect.that(restoreXlsxCategories(oldSelection, false)).containsExactlyElementsIn(oldSelection).inOrder()
+    }
+
     private fun compareCsv(lines: Array<String>) {
         val separator = if (lines.first().contains("\";\"")) ';' else ','
         val format = CSVFormat.DEFAULT.withDelimiter(separator)
@@ -1295,7 +1366,7 @@ class ExportTest : BaseTestWithRepository() {
 
     @Test
     fun pdfSummaryUsesSelectedCategoriesAndExcludesIneligibleRows() {
-        val totals = linkedMapOf<Pair<String, String>, Pair<BigDecimal, BigDecimal>>()
+        val totals = linkedMapOf<Triple<String, String, String>, Pair<BigDecimal, BigDecimal>>()
         val columns = listOf(PdfColumn.MAIN_CATEGORY, PdfColumn.AMOUNT)
         fun add(subcategory: String, currency: String, amount: String, eligible: Boolean) {
             val entry = org.json.JSONObject().apply {
@@ -1311,10 +1382,19 @@ class ExportTest : BaseTestWithRepository() {
         add("other", "USD", "-2.50", true)
         add("private", "USD", "-999", false)
         add("private", "EUR", "1", true)
-        expect.that(totals.keys).containsExactly("Travel" to "USD", "Travel" to "EUR")
-        expect.that(totals.getValue("Travel" to "USD").first.toPlainString()).isEqualTo("12.50")
-        expect.that(totals.getValue("Travel" to "USD").second.toPlainString()).isEqualTo("-2.50")
-        expect.that(totals.getValue("Travel" to "EUR").first.toPlainString()).isEqualTo("1")
+        expect.that(totals.keys).containsExactly(Triple("Travel", "", "USD"), Triple("Travel", "", "EUR"))
+        expect.that(totals.getValue(Triple("Travel", "", "USD")).first.toPlainString()).isEqualTo("12.50")
+        expect.that(totals.getValue(Triple("Travel", "", "USD")).second.toPlainString()).isEqualTo("-2.50")
+        expect.that(totals.getValue(Triple("Travel", "", "EUR")).first.toPlainString()).isEqualTo("1")
+        val detailed = linkedMapOf<Triple<String, String, String>, Pair<BigDecimal, BigDecimal>>()
+        addPdfSummary(detailed, org.json.JSONObject().apply {
+            put("mainCategory", "Travel")
+            put("subCategory", "Fuel")
+            put("currency", "USD")
+            put("amount", "1")
+            put("summary", true)
+        }, listOf(PdfColumn.MAIN_CATEGORY, PdfColumn.SUBCATEGORY, PdfColumn.AMOUNT), "Unmapped")
+        expect.that(detailed.keys).containsExactly(Triple("Travel", "Fuel", "USD"))
     }
 
     @Test
