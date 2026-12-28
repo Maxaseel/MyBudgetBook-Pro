@@ -137,10 +137,12 @@ sealed class AppEvent {
     object CreatePortfolio : AppEvent()
     data class CreateTransaction(
         val action: Action,
-        val transferEnabled: Boolean = true
+        val transferEnabled: Boolean = true,
+        val date: java.time.LocalDate? = null
     ) : AppEvent()
 
     data class SetAccountGrouping(val newGrouping: AccountGrouping<*>) : AppEvent()
+    data class DeleteTransaction(val id: Long, val status: com.maxaseel.mybudgetpro.model.CrStatus) : AppEvent()
     data class SetTransactionGrouping(val grouping: Grouping) : AppEvent()
     data class SetTransactionSort(val transactionSort: TransactionSort) : AppEvent()
     object PrintBalanceSheet : AppEvent()

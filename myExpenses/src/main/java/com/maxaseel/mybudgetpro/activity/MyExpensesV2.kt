@@ -396,7 +396,8 @@ class MyExpensesV2 :
                                                         event.action.type,
                                                         event.transferEnabled,
                                                         event.action == Action.Income ||
-                                                            event.action == Action.Deposit
+                                                            event.action == Action.Deposit,
+                                                        event.date
                                                     )
                                                 }
                                             }
@@ -419,6 +420,8 @@ class MyExpensesV2 :
                                         is AppEvent.ContextMenuItemClicked -> onContextItemClicked(
                                             event.action
                                         )
+
+                                        is AppEvent.DeleteTransaction -> delete(listOf(event.id to event.status))
 
                                         is AppEvent.MenuItemClicked -> when (event.itemId) {
                                             R.id.IMPORT_TRADES_COMMAND -> showImportTrades = true

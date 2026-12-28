@@ -752,7 +752,8 @@ open class MyExpensesV2ViewModel(
                 KEY_ACCOUNTID,
                 KEY_STATUS,
                 "(SELECT parent.$KEY_STATUS FROM $TABLE_TRANSACTIONS parent WHERE parent.$KEY_ROWID = $CTE_SEARCH.$KEY_PARENTID) AS dashboard_parent_status",
-                KEY_TRANSFER_PEER
+                KEY_TRANSFER_PEER,
+                KEY_CR_STATUS
             ),
             selection = (if (includeTransfers) "" else "$KEY_TRANSFER_PEER IS NULL AND ") +
                 "$KEY_CR_STATUS != ? AND $KEY_DATE >= ? AND $KEY_DATE < ?" +
@@ -775,7 +776,10 @@ open class MyExpensesV2ViewModel(
                 accountId = cursor.getLong(8),
                 parentId = if (cursor.isNull(5)) null else cursor.getLong(5),
                 status = cursor.getInt(9),
-                isTransfer = !cursor.isNull(11)
+                isTransfer = !cursor.isNull(11),
+                comment = cursor.getString(4),
+                transferPeerId = if (cursor.isNull(11)) null else cursor.getLong(11),
+                crStatus = com.maxaseel.mybudgetpro.model.CrStatus.valueOf(cursor.getString(12))
             )
         }
 

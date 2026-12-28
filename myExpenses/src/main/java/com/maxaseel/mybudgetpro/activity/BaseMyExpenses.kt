@@ -835,18 +835,24 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> :
     fun createRow(
         @Transactions.TransactionType type: Int,
         transferEnabled: Boolean,
-        isIncome: Boolean = false
+        isIncome: Boolean = false,
+        date: java.time.LocalDate? = null
     ) {
         when (type) {
             TYPE_SPLIT -> contribFeatureRequested(ContribFeature.SPLIT_TRANSACTION)
             TYPE_TRANSFER if !transferEnabled -> showTransferAccountMissingMessage()
-            else -> createRowDo(type, isIncome)
+            else -> createRowDo(type, isIncome, date)
         }
     }
 
-    fun createRowDo(type: Int, isIncome: Boolean) {
+    fun createRowDo(type: Int, isIncome: Boolean, date: java.time.LocalDate? = null) {
         lifecycleScope.launch {
-            createRowIntent(type, isIncome)?.let { startEdit(it) }
+            createRowIntent(type, isIncome)?.apply {
+                date?.let {
+                    putExtra(com.maxaseel.mybudgetpro.provider.KEY_DATE,
+                        it.atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond())
+                }
+            }?.let { startEdit(it) }
         }
     }
 

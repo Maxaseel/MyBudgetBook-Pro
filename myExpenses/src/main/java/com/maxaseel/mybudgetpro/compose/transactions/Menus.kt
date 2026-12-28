@@ -128,9 +128,10 @@ fun ActionMenu(
     items: List<MenuItem>,
     onEvent: AppEventHandler,
     isChecked: @Composable (MenuItem) -> Boolean,
-    groupingOverride: Grouping? = null
+    groupingOverride: Grouping? = null,
+    extraItems: Menu = emptyList()
 ) {
-    if (items.isNotEmpty()) {
+    if (items.isNotEmpty() || extraItems.isNotEmpty()) {
         OverFlowMenu(
             testTag = TestTags.Transactions.OVERFLOW_MENU,
             menu = items
@@ -160,7 +161,7 @@ fun ActionMenu(
                             command = it.testTag
                         ) { onEvent(AppEvent.MenuItemClicked(it.id)) }
                     }
-                }
+                } + extraItems
         )
     }
 }

@@ -145,7 +145,7 @@ public class DialogUtils {
             prefHandler.putBoolean(PrefKey.BIOMETRIC_UNLOCK, false);
             prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, false);
             ctx.showDismissibleSnackBar(R.string.password_disabled_reenable);
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText(R.string.password_lost);
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setText(R.string.password_lost);
             dialog.setTitle(R.string.password_prompt);
             input.setTag(Boolean.FALSE);
           }

@@ -36,6 +36,59 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(AndroidJUnit4::class)
 class DashboardDataTest : BaseTestWithRepository() {
     @Test
+    fun dayQueryRefreshesWhenATransactionIsAdded() = runBlocking {
+        val day = LocalDate.of(2026, 12, 3)
+        val account = insertAccount("Live day")
+        val model = MyExpensesV2ViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val ready = CompletableDeferred<Unit>()
+        val updated = CompletableDeferred<List<DashboardEntry>>()
+        val collector = launch {
+            model.dashboardEntries(account, day, day.plusDays(1), includeTransfers = true).collect { rows ->
+                ready.complete(Unit)
+                if (rows.any { it.amount == -1234L }) updated.complete(rows)
+            }
+        }
+        suspend fun waitFor(result: CompletableDeferred<*>) = withTimeout(5_000) {
+            while (!result.isCompleted) {
+                shadowOf(Looper.getMainLooper()).idle()
+                delay(10)
+            }
+        }
+        try {
+            waitFor(ready)
+            repository.insertTransaction(account, -1234, date = day.atStartOfDay())
+            application.contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+            waitFor(updated)
+            assertThat(updated.await().single().amount).isEqualTo(-1234L)
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun dayQueryHonorsDateAndSelectedAccountsAndRetainsTransferAndComment() = runTest {
+        val day = LocalDate.of(2026, 12, 31)
+        val cash = insertAccount("Day cash")
+        val bank = insertAccount("Day bank")
+        val other = insertAccount("Day other")
+        val expense = repository.insertTransaction(cash, -100, comment = "Day note", date = day.atTime(23, 59))
+        repository.insertTransaction(cash, -200, date = day.plusDays(1).atStartOfDay())
+        repository.insertTransaction(other, -300, date = day.atStartOfDay())
+        repository.insertTransfer(cash, bank, -40, date = day.atStartOfDay())
+        val model = MyExpensesV2ViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val selected = model.dashboardEntries(null, day, day.plusDays(1), listOf(cash, bank),
+            includeTransfers = true).first()
+        assertThat(selected.map { it.accountId }.toSet()).containsExactly(cash, bank)
+        assertThat(selected.single { it.transactionId == expense.data.id }.comment).isEqualTo("Day note")
+        val transfers = selected.filter { it.isTransfer }
+        assertThat(transfers).hasSize(2)
+        assertThat(transfers.map { it.transferPeerId }).containsExactlyElementsIn(transfers.map { it.transactionId })
+        assertThat(selected).hasSize(3)
+    }
+
+    @Test
     fun calendarUpdatesWhenTransactionsChange() = runBlocking {
         val date = LocalDate.of(2026, 12, 1)
         val account = insertAccount("Live updates")

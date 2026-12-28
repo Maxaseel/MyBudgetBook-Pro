@@ -571,6 +571,13 @@ open class MyExpensesViewModel(
     }
 
     private val dashboardPeriod = MutableStateFlow<DateCriterion?>(null)
+    private val dashboardFutureLimit = MutableStateFlow<DateCriterion?>(null)
+
+    fun setDashboardFutureLimit(lastVisibleDate: LocalDate?) {
+        dashboardFutureLimit.value = lastVisibleDate?.let {
+            DateCriterion(com.maxaseel.mybudgetpro.provider.filter.Operation.LTE, it)
+        }
+    }
 
     fun setDashboardMonth(month: LocalDate?) {
         dashboardPeriod.value = month?.let {
@@ -581,12 +588,13 @@ open class MyExpensesViewModel(
 
     private val dashboardFilters: Map<Long, StateFlow<Criterion?>> = lazyMap { accountId ->
         val saved = filterPersistence.getValue(accountId).whereFilter
-        fun combined(filter: Criterion?, period: DateCriterion?, watch: TagCriterion?): Criterion? {
+        fun combined(filter: Criterion?, period: DateCriterion?, watch: TagCriterion?, future: DateCriterion?): Criterion? {
             val base = combineDashboardPeriod(filter, period)
-            return if (watch == null) base else if (base == null) watch else AndCriterion(setOf(base, watch))
+            val withWatch = if (watch == null) base else if (base == null) watch else AndCriterion(setOf(base, watch))
+            return combineDashboardPeriod(withWatch, future)
         }
-        combine(saved, dashboardPeriod, dashboardWatch, ::combined)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, combined(saved.value, dashboardPeriod.value, dashboardWatch.value))
+        combine(saved, dashboardPeriod, dashboardWatch, dashboardFutureLimit, ::combined)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, combined(saved.value, dashboardPeriod.value, dashboardWatch.value, dashboardFutureLimit.value))
     }
 
     internal fun dashboardEffectiveFilter(accountId: Long): StateFlow<Criterion?> = dashboardFilters.getValue(accountId)

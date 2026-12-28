@@ -432,9 +432,7 @@ abstract class BaseActivity :
             HarmonizedColorsOptions.Builder()
                 .setColorResourceIds(
                     intArrayOf(
-                        R.color.colorExpenseLight,
                         R.color.colorIncomeLight,
-                        R.color.colorExpenseDark,
                         R.color.colorIncomeDark,
                         R.color.UNRECONCILED,
                         R.color.CLEARED,
@@ -721,6 +719,8 @@ abstract class BaseActivity :
         shouldHideWindow: Boolean = true,
         shouldLock: Boolean = true
     ) {
+        val managingProtection = requestCode == CONFIRM_DEVICE_CREDENTIALS_MANAGE_PROTECTION_SETTINGS_REQUEST
+        if (managingProtection && requireApplication().isLocked) return
         if (prefHandler.getBoolean(PrefKey.PROTECTION_DEVICE_LOCK_SCREEN, false)) {
             val intent = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager)
                 .createConfirmDeviceCredentialIntent(null, null)
@@ -740,9 +740,10 @@ abstract class BaseActivity :
             }
         } else if (prefHandler.getBoolean(PrefKey.PROTECTION_LEGACY, true)) {
             if (shouldHideWindow) hideWindow()
-            if (pwDialog == null) {
-                pwDialog = DialogUtils.passwordDialog(this, false)
-            }
+            // A settings confirmation may be canceled; the app unlock prompt must still lock the task.
+            // Recreate the dialog so that neither its cancel behavior nor its input leaks between uses.
+            pwDialog?.dismiss()
+            pwDialog = DialogUtils.passwordDialog(this, managingProtection && !shouldLock && !shouldHideWindow)
             DialogUtils.showPasswordDialog(this, pwDialog, legacyUnlockCallback)
             if (shouldLock) {
                 requireApplication().lock()

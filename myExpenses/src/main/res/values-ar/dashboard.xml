@@ -24,8 +24,14 @@
     <string name="dashboard_configure">تخصيص الرئيسية</string>
     <string name="dashboard_previous_month">الشهر السابق</string>
     <string name="dashboard_next_month">الشهر التالي</string>
+    <string name="dashboard_previous_day">اليوم السابق</string>
+    <string name="dashboard_next_day">اليوم التالي</string>
+    <string name="dashboard_day_error">تعذّر تحميل معاملات هذا اليوم</string>
     <string name="dashboard_today">اليوم</string>
     <string name="dashboard_view_options">خيارات العرض</string>
+    <string name="dashboard_hide_future">إخفاء المعاملات المستقبلية</string>
+    <string name="dashboard_changelog">آخر التغييرات</string>
+    <string name="dashboard_support">الدعم</string>
     <string name="dashboard_hide_amounts">إخفاء المبالغ</string>
     <string name="dashboard_show_amounts">إظهار المبالغ</string>
     <string name="dashboard_budget_management">إدارة الميزانيات</string>

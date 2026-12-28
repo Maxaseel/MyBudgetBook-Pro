@@ -24,8 +24,14 @@
     <string name="dashboard_configure">Configure home</string>
     <string name="dashboard_previous_month">Previous month</string>
     <string name="dashboard_next_month">Next month</string>
+    <string name="dashboard_previous_day">Previous day</string>
+    <string name="dashboard_next_day">Next day</string>
+    <string name="dashboard_day_error">Could not load transactions for this day</string>
     <string name="dashboard_today">Today</string>
     <string name="dashboard_view_options">View options</string>
+    <string name="dashboard_hide_future">Hide future transactions</string>
+    <string name="dashboard_changelog">Recent changes</string>
+    <string name="dashboard_support">Support</string>
     <string name="dashboard_hide_amounts">Hide amounts</string>
     <string name="dashboard_show_amounts">Show amounts</string>
     <string name="dashboard_budget_management">Budget management</string>

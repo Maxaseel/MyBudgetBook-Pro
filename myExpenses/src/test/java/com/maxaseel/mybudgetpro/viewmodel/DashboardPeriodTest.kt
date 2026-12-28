@@ -44,6 +44,41 @@ class DashboardPeriodTest : BaseViewModelTest() {
         assertThat(condition()).isTrue()
     }
 
+    @Test fun futureLimitFiltersRowsAndPreservesTheSavedFilter() = runBlocking {
+        val viewModel = MyExpensesViewModel(ApplicationProvider.getApplicationContext(), SavedStateHandle())
+        application.appComponent.inject(viewModel)
+        val id = insertAccount("Future limit")
+        val day = LocalDate.of(2026, 12, 15)
+        val past = repository.insertTransaction(accountId = id, amount = -100, comment = "keep",
+            date = day.minusDays(1).atStartOfDay()).data.id
+        val today = repository.insertTransaction(accountId = id, amount = -200, comment = "keep",
+            date = day.atTime(23, 59)).data.id
+        repository.insertTransaction(accountId = id, amount = -300, comment = "keep",
+            date = day.plusDays(1).atStartOfDay())
+        val saved = CommentCriterion("keep")
+        viewModel.filterPersistence.getValue(id).persist(saved)
+        val filter = viewModel.dashboardEffectiveFilter(id)
+        pumpUntil { filter.value == saved }
+        viewModel.setDashboardMonth(day)
+        viewModel.setDashboardFutureLimit(day)
+        val expected = AndCriterion(setOf(
+            AndCriterion(setOf(saved, DateCriterion(day.withDayOfMonth(1), day.withDayOfMonth(31)))),
+            DateCriterion(com.maxaseel.mybudgetpro.provider.filter.Operation.LTE, day)
+        ))
+        pumpUntil { filter.value == expected }
+        val account = PageAccount(id = id, currencyUnit = currencyContext[currencyContext.homeCurrencyString],
+            label = "Future limit", grouping = Grouping.DAY)
+        val source = viewModel.buildTransactionPagingSource(account)
+        val page = source.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))
+            as PagingSource.LoadResult.Page
+        assertThat(page.data.map { it.id }).containsExactly(past, today)
+        source.invalidate()
+        viewModel.setDashboardFutureLimit(null)
+        viewModel.setDashboardMonth(null)
+        pumpUntil { filter.value == saved }
+        assertThat(viewModel.filterPersistence.getValue(id).getValue()).isEqualTo(saved)
+    }
+
     @Test fun configuredMonthStartSetsRangeAcrossTheCalendarBoundary() {
         val viewModel = MyExpensesViewModel(ApplicationProvider.getApplicationContext(), SavedStateHandle())
         application.appComponent.inject(viewModel)

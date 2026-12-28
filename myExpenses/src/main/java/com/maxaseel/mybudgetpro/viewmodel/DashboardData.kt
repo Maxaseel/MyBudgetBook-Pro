@@ -29,7 +29,10 @@ data class DashboardEntry(
     val accountId: Long = 0,
     val parentId: Long? = null,
     val status: Int = 0,
-    val isTransfer: Boolean = false
+    val isTransfer: Boolean = false,
+    val comment: String? = null,
+    val transferPeerId: Long? = null,
+    val crStatus: com.maxaseel.mybudgetpro.model.CrStatus = com.maxaseel.mybudgetpro.model.CrStatus.UNRECONCILED
 ) {
     val detailTransactionId: Long get() = if (isPart) parentId ?: transactionId else transactionId
 }
@@ -138,6 +141,18 @@ data class CalendarDay(
     val balance: Long
 ) {
     val cashFlow: Long get() = income + expenses
+}
+
+/** Calculate a day's totals even when it is outside the current calendar grid. */
+fun calendarDay(date: LocalDate, openingBalance: Long, groups: List<CalendarGroup>): CalendarDay {
+    val current = groups.filter { it.date == date }
+    return CalendarDay(
+        date,
+        current.sumOf { it.income },
+        current.sumOf { it.expenses },
+        openingBalance + groups.asSequence().filter { it.date <= date }
+            .sumOf { it.income + it.expenses + it.transfers }
+    )
 }
 
 fun calendarDays(month: LocalDate, openingBalance: Long, groups: List<CalendarGroup>): List<CalendarDay> {

@@ -25,11 +25,12 @@
     <color name="colorIncomeHistoryChart">@color/colorIncomeLight</color>
     <color name="colorTransfer">#000080</color>
     <color name="colorAggregate">@color/material_grey_600</color>
-    <color name="colorExpenseDark">#800000</color>
+    <color name="colorExpenseDefault">#FFF44336</color>
+    <color name="colorExpenseDark">@color/colorExpenseDefault</color>
     <color name="colorIncomeDark">#006800</color>
-    <color name="colorExpenseLight">#FF5E5E</color>
+    <color name="colorExpenseLight">@color/colorExpenseDefault</color>
     <color name="colorIncomeLight">#00D000</color>
-    <color name="colorExpenseOnCard">#C62828</color>
+    <color name="colorExpenseOnCard">@color/colorExpenseDefault</color>
     <color name="colorIncomeOnCard">#2D7B31</color>
 
     <color name="cardBackground">#f0f0f0</color>

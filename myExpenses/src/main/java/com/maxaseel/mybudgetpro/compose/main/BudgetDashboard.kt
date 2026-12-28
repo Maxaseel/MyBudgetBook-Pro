@@ -55,6 +55,8 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PieChart
@@ -68,6 +70,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -117,6 +120,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.CalculatorInput
+import com.maxaseel.mybudgetpro.activity.BaseActivity
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
 import com.maxaseel.mybudgetpro.activity.ManageBudgets
 import com.maxaseel.mybudgetpro.activity.BudgetEdit
@@ -126,6 +130,7 @@ import com.maxaseel.mybudgetpro.activity.ManageMethods
 import com.maxaseel.mybudgetpro.compose.LocalColors
 import com.maxaseel.mybudgetpro.compose.ColoredAmountText
 import com.maxaseel.mybudgetpro.compose.OverFlowMenu
+import com.maxaseel.mybudgetpro.compose.MenuEntry
 import com.maxaseel.mybudgetpro.compose.TestTags
 import androidx.compose.ui.platform.testTag
 import com.maxaseel.mybudgetpro.compose.transactions.SelectionAction
@@ -141,6 +146,7 @@ import com.maxaseel.mybudgetpro.util.convAmount
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.model.Grouping
+import com.maxaseel.mybudgetpro.model.sort.TransactionSort
 import com.maxaseel.mybudgetpro.preference.PreferenceState
 import com.maxaseel.mybudgetpro.viewmodel.BudgetListViewModel
 import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
@@ -151,11 +157,15 @@ import com.maxaseel.mybudgetpro.viewmodel.MyExpensesV2ViewModel
 import com.maxaseel.mybudgetpro.viewmodel.dashboardTotals
 import com.maxaseel.mybudgetpro.viewmodel.dashboardCategoryGroups
 import com.maxaseel.mybudgetpro.viewmodel.dashboardCombinedBalance
+import com.maxaseel.mybudgetpro.viewmodel.calendarDay
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.Duration
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlin.math.roundToLong
 import com.maxaseel.mybudgetpro.provider.filter.TagCriterion
 
@@ -232,6 +242,11 @@ fun BudgetDashboard(
     var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
     var showCardPicker by rememberSaveable { mutableStateOf(false) }
     var showViewOptions by rememberSaveable { mutableStateOf(false) }
+    var showSortOptions by rememberSaveable { mutableStateOf(false) }
+    var hideFuture by remember(sharedPreferences) {
+        mutableStateOf(sharedPreferences.getBoolean("dashboard_hide_future", false))
+    }
+    var today by remember { mutableStateOf(LocalDate.now()) }
     var watchList by rememberSaveable { mutableStateOf(false) }
     val watching = preferences.watchEnabled && watchList && tab == DashboardTab.Transactions
     val watchLabel = stringResource(R.string.input_watch_list)
@@ -245,6 +260,7 @@ fun BudgetDashboard(
     var amountsVisible by rememberSaveable { mutableStateOf(true) }
     var selectedCategory by rememberSaveable { mutableStateOf<DashboardCategorySelection?>(null) }
     var selectedOverviewMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCalendarDate by rememberSaveable { mutableStateOf<String?>(null) }
     val account = accounts.firstOrNull { it.id == accountId }
     val pageAccounts by viewModel.accountList.collectAsStateWithLifecycle()
     val currentPageAccount = pageAccounts.firstOrNull { it.id == selectedAccountId } ?: pageAccounts.firstOrNull()
@@ -286,11 +302,22 @@ fun BudgetDashboard(
         viewModel.clearSelection()
         viewModel.setDashboardMonth(if (tab == DashboardTab.Transactions) month else null)
     }
+    LaunchedEffect(tab, hideFuture) {
+        if (tab == DashboardTab.Transactions && hideFuture) {
+            while (true) {
+                val now = ZonedDateTime.now()
+                today = now.toLocalDate()
+                viewModel.setDashboardFutureLimit(today)
+                delay(Duration.between(now, today.plusDays(1).atStartOfDay(now.zone)).toMillis().coerceAtLeast(1L))
+            }
+        } else viewModel.setDashboardFutureLimit(null)
+    }
     DisposableEffect(viewModel) {
         onDispose {
             viewModel.setDashboardMonth(null)
             viewModel.setDashboardAccounts(null)
             viewModel.setDashboardWatch(null)
+            viewModel.setDashboardFutureLimit(null)
         }
     }
     val enabledCardNames by viewModel.dashboardCards.collectAsStateWithLifecycle(
@@ -307,7 +334,10 @@ fun BudgetDashboard(
         flow.collectAsStateWithLifecycle(initialValue = emptyList()).value
     }
     val transactions = remember(entries) { entries.filterNot { it.isPart } }
-    val inMonth = remember(transactions, rangeStart) { transactions.filter { it.date >= rangeStart } }
+    val inMonth = remember(transactions, rangeStart, tab, hideFuture, today) {
+        transactions.filter { it.date >= rangeStart &&
+            (tab != DashboardTab.Transactions || !hideFuture || it.date <= today) }
+    }
     val topExpenses = remember(entries, rangeStart) {
         entries.asSequence()
             .filter { it.date >= rangeStart && it.amount < 0 && !it.isSplit }
@@ -587,6 +617,9 @@ fun BudgetDashboard(
                                 Icon(Icons.Default.Visibility, stringResource(R.string.dashboard_view_options), Modifier.size(20.dp))
                             }
                             if (tab == DashboardTab.Transactions && currentPageAccount != null && transactionMenu is PreferenceState.Loaded) {
+                                IconButton(onClick = { showSortOptions = true }) {
+                                    Icon(Icons.Default.Sort, stringResource(R.string.display_options_sort_list_by), Modifier.size(20.dp))
+                                }
                                 ActionMenu(
                                     currentAccount = currentPageAccount,
                                     items = transactionMenu.value.filter { onPrepareMenuItem(it.id) },
@@ -607,7 +640,13 @@ fun BudgetDashboard(
                                             MenuItem.ShowStatusHandle -> viewModel.showStatusHandle.flow.collectAsState(false).value
                                             else -> false
                                         }
-                                    }
+                                    },
+                                    extraItems = listOf(
+                                        MenuEntry(R.string.settings_label, "dashboard_settings") { command(MenuItem.Settings) },
+                                        MenuEntry(R.string.menu_help, "dashboard_help") { command(MenuItem.Help) },
+                                        MenuEntry(R.string.dashboard_changelog, "dashboard_changelog") { (activity as? BaseActivity)?.showVersionDialog(0) },
+                                        MenuEntry(R.string.dashboard_support, "dashboard_support") { onAppEvent(AppEvent.MenuItemClicked(R.id.FEEDBACK_COMMAND)) }
+                                    )
                                 )
                             } else {
                                 IconButton(onClick = { showCardPicker = true }) {
@@ -662,7 +701,7 @@ fun BudgetDashboard(
                             Text(month.format(DateTimeFormatter.ofPattern("uuuu", locale)))
                         }
                         IconButton(onClick = { showTransactionSearch() }) {
-                            Icon(Icons.Default.FilterList, stringResource(R.string.menu_search), Modifier.size(20.dp))
+                            Icon(Icons.Default.FilterAlt, stringResource(R.string.filter), Modifier.size(20.dp))
                         }
                         IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) {
                             Icon(
@@ -786,7 +825,34 @@ fun BudgetDashboard(
                         }
                     } else if (pageTab == DashboardTab.Calendar) {
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            DashboardCalendar(month, calendarResult.getOrThrow(), openingBalance, locale, ::formatCalendar)
+                            DashboardCalendar(month, calendarResult.getOrThrow(), openingBalance, locale, ::formatCalendar) {
+                                selectedCalendarDate = it.toString()
+                            }
+                        }
+                        selectedCalendarDate?.let { selectedDate ->
+                            val date = LocalDate.parse(selectedDate)
+                            var dayRetry by remember(selectedDate, selectedAccountIds) { mutableStateOf(0) }
+                            val dayFlow = remember(viewModel, account?.id, multipleAccountIds, date, dayRetry) {
+                                viewModel.dashboardEntries(account?.id, date, date.plusDays(1), multipleAccountIds,
+                                    includeTransfers = true)
+                                    .map { Result.success(it) }.catch { emit(Result.failure(it)) }
+                            }
+                            val dayResult = key(dayFlow) { dayFlow.collectAsStateWithLifecycle(initialValue = null).value }
+                            DashboardDayTransactions(
+                                calendarDay(date, openingBalance, calendarResult.getOrThrow()), dayResult,
+                                accounts, account == null, locale, ::formatCalendar,
+                                onDate = { selectedCalendarDate = it.toString() },
+                                onDismiss = { selectedCalendarDate = null },
+                                onRetry = { dayRetry++ },
+                                onTransaction = { onAppEvent(AppEvent.ShowTransactionDetails(it.detailTransactionId)) },
+                                onDelete = {
+                                    onAppEvent(AppEvent.DeleteTransaction(it.transactionId, it.crStatus))
+                                },
+                                onAdd = { day ->
+                                    viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
+                                    onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1, day))
+                                }
+                            )
                         }
                     } else {
                         DashboardOverview(
@@ -1032,16 +1098,49 @@ fun BudgetDashboard(
         AlertDialog(
             onDismissRequest = { showViewOptions = false },
             title = { Text(stringResource(R.string.dashboard_view_options)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    amountsVisible = !amountsVisible
-                    showViewOptions = false
-                }) {
-                    Text(stringResource(
-                        if (amountsVisible) R.string.dashboard_hide_amounts else R.string.dashboard_show_amounts
-                    ))
+            text = {
+                Column {
+                    if (tab == DashboardTab.Transactions) Row(Modifier.fillMaxWidth().clickable {
+                        hideFuture = !hideFuture
+                        sharedPreferences.edit().putBoolean("dashboard_hide_future", hideFuture).apply()
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = hideFuture, onCheckedChange = {
+                            hideFuture = it
+                            sharedPreferences.edit().putBoolean("dashboard_hide_future", it).apply()
+                        })
+                        Text(stringResource(R.string.dashboard_hide_future))
+                    }
+                    Row(Modifier.fillMaxWidth().clickable { amountsVisible = !amountsVisible },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = amountsVisible, onCheckedChange = { amountsVisible = it })
+                        Text(stringResource(R.string.dashboard_show_amounts))
+                    }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = { showViewOptions = false }) { Text(stringResource(android.R.string.ok)) }
             }
+        )
+    }
+    if (showSortOptions && currentPageAccount != null) {
+        AlertDialog(
+            onDismissRequest = { showSortOptions = false },
+            title = { Text(stringResource(R.string.display_options_sort_list_by)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TransactionSort.entries.forEach { sort ->
+                        val selected = currentPageAccount.sortBy == sort.column && currentPageAccount.sortDirection == sort.sortDirection
+                        Row(Modifier.fillMaxWidth().clickable {
+                            onAppEvent(AppEvent.SetTransactionSort(sort))
+                            showSortOptions = false
+                        }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = selected, onClick = null)
+                            Text("${stringResource(sort.label)} / ${stringResource(sort.sortDirection.label)}")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSortOptions = false }) { Text(stringResource(android.R.string.cancel)) } }
         )
     }
 }
