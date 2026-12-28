@@ -1,6 +1,9 @@
 package com.maxaseel.mybudgetpro.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
+import com.maxaseel.mybudgetpro.compose.main.MonthSort
+import com.maxaseel.mybudgetpro.compose.main.withDashboardSort
+import com.maxaseel.mybudgetpro.db2.insertTransfer
 import androidx.paging.PagingSource
 import androidx.paging.PagingConfig
 import androidx.paging.PagingState
@@ -229,6 +232,69 @@ class DashboardPeriodTest : BaseViewModelTest() {
             as PagingSource.LoadResult.Page
         assertThat(allPage.data).hasSize(2)
         all.invalidate()
+    }
+
+    @Test fun dashboardSortOrdersThePagedQueryAndKeepsAggregateTransfersTogether() = runBlocking {
+        val viewModel = MyExpensesViewModel(ApplicationProvider.getApplicationContext(), SavedStateHandle())
+        application.appComponent.inject(viewModel)
+        val firstAccount = insertAccount("Alpha")
+        val secondAccount = insertAccount("Zeta")
+        val day = LocalDate.of(2026, 12, 10)
+        val categoryZ = writeCategory("Zulu category")
+        val categoryA = writeCategory("Alpha category")
+        val small = repository.insertTransaction(firstAccount, -30, categoryId = categoryZ, comment = "Zulu", date = day.atStartOfDay()).id
+        val large = repository.insertTransaction(secondAccount, 50, categoryId = categoryA, comment = "Alpha", date = day.plusDays(1).atStartOfDay()).id
+        val pageAccount = PageAccount(id = 0, currencyUnit = currencyContext.homeCurrencyUnit,
+            label = "Selected", grouping = Grouping.NONE, accountGrouping = AccountGrouping.NONE)
+        viewModel.setDashboardAccounts(listOf(firstAccount, secondAccount))
+        suspend fun ids(sort: MonthSort): List<Long> {
+            val source = viewModel.buildTransactionPagingSource(pageAccount.withDashboardSort(sort))
+            try {
+                val result = source.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))
+                assertThat(result).isInstanceOf(PagingSource.LoadResult.Page::class.java)
+                return (result as PagingSource.LoadResult.Page).data.map { it.id }
+            } finally { source.invalidate() }
+        }
+        for (sort in MonthSort.entries.filter { it.byDate }) {
+            val expected = if (sort.descending) listOf(large, small) else listOf(small, large)
+            assertThat(ids(sort)).containsExactlyElementsIn(expected).inOrder()
+        }
+        assertThat(ids(MonthSort.AmountLargest)).containsExactly(large, small).inOrder()
+        assertThat(ids(MonthSort.AmountSmallest)).containsExactly(small, large).inOrder()
+        assertThat(ids(MonthSort.NameAscending)).containsExactly(large, small).inOrder()
+        assertThat(ids(MonthSort.NameDescending)).containsExactly(small, large).inOrder()
+        assertThat(ids(MonthSort.AccountAscending)).containsExactly(small, large).inOrder()
+        assertThat(ids(MonthSort.AccountDescending)).containsExactly(large, small).inOrder()
+        assertThat(ids(MonthSort.CategoryAscending)).containsExactly(large, small).inOrder()
+        assertThat(ids(MonthSort.CategoryDescending)).containsExactly(small, large).inOrder()
+        val third = repository.insertTransaction(firstAccount, 200, comment = "Beta", date = day.atTime(6, 0)).id
+        val single = PageAccount(id = firstAccount, currencyUnit = currencyContext.homeCurrencyUnit, label = "Alpha")
+        val singleSource = viewModel.buildTransactionPagingSource(single.withDashboardSort(MonthSort.AmountSmallest))
+        val singlePage = singleSource.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))
+        assertThat(singlePage).isInstanceOf(PagingSource.LoadResult.Page::class.java)
+        assertThat((singlePage as PagingSource.LoadResult.Page).data.map { it.id }).containsExactly(small, third).inOrder()
+        singleSource.invalidate()
+        repository.insertTransfer(firstAccount, secondAccount, -100, date = day.atTime(12, 0))
+        for (sort in MonthSort.entries.filterNot { it.byDate }) {
+            val expected = ids(sort)
+            assertThat(expected).hasSize(4)
+            val paged = viewModel.buildTransactionPagingSource(pageAccount.withDashboardSort(sort))
+            try {
+                val firstPage = paged.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 2, placeholdersEnabled = false))
+                assertThat(firstPage).isInstanceOf(PagingSource.LoadResult.Page::class.java)
+                val firstResult = firstPage as PagingSource.LoadResult.Page
+                val all = firstResult.data.map { it.id }.toMutableList()
+                var nextKey = firstResult.nextKey
+                while (nextKey != null) {
+                    val nextPage = paged.load(PagingSource.LoadParams.Append(key = nextKey, loadSize = 2, placeholdersEnabled = false))
+                    assertThat(nextPage).isInstanceOf(PagingSource.LoadResult.Page::class.java)
+                    val result = nextPage as PagingSource.LoadResult.Page
+                    all.addAll(result.data.map { it.id })
+                    nextKey = result.nextKey
+                }
+                assertThat(all).containsExactlyElementsIn(expected).inOrder()
+            } finally { paged.invalidate() }
+        }
     }
 
 }

@@ -115,6 +115,9 @@ import com.maxaseel.mybudgetpro.viewmodel.data.getIndicatorPrefixForLabel
 
 val LocalDashboardTransactionStyle = staticCompositionLocalOf { false }
 val LocalDashboardDefaultDailyGrouping = staticCompositionLocalOf { true }
+val LocalDashboardDailyBalance = staticCompositionLocalOf { false }
+internal val LocalDashboardSort = staticCompositionLocalOf<com.maxaseel.mybudgetpro.compose.main.MonthSort?> { null }
+internal val LocalDashboardSortBalances = staticCompositionLocalOf<Map<java.time.LocalDate, Long>> { emptyMap() }
 
 val inlineIconSize = 13.sp
 const val ANNOTATION_TAG = "TAG_BG"

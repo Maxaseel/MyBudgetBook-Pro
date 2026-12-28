@@ -30,6 +30,15 @@
     <string name="dashboard_today">اليوم</string>
     <string name="dashboard_view_options">خيارات العرض</string>
     <string name="dashboard_hide_future">إخفاء المعاملات المستقبلية</string>
+    <string name="dashboard_daily_balance">الرصيد اليومي</string>
+    <string name="dashboard_daily_balance_description">يعرض رصيد كل يوم. تبقى المعاملات المستقبلية ظاهرة بالرمادي ولا تدخل في حساب الرصيد.</string>
+    <string name="dashboard_hide_future_description">يخفي المعاملات المستقبلية من القائمة ويستبعدها من حساب الرصيد.</string>
+    <string name="dashboard_include_budgets">اعتبار الميزانيات في الرصيد</string>
+    <string name="dashboard_include_budgets_description">يخصم المتبقي من ميزانيات الفترات القادمة من التدفق النقدي المتوقع.</string>
+    <string name="dashboard_exhaust_budgets">استنفاد الميزانيات بالكامل</string>
+    <string name="dashboard_exhaust_budgets_description">يحتسب المتبقي من كل ميزانية بالكامل، حتى إذا تجاوزت ميزانيات أخرى حدودها. ولا يخصم التجاوز من المبالغ المتبقية.</string>
+    <string name="dashboard_ignore_transfers">تجاهل التحويلات</string>
+    <string name="dashboard_ignore_transfers_description">يستبعد التحويلات من التدفق النقدي. ويظل الرصيد الحالي شاملًا للتحويلات ليعكس رصيد الحساب الفعلي.</string>
     <string name="dashboard_changelog">آخر التغييرات</string>
     <string name="dashboard_support">الدعم</string>
     <string name="dashboard_hide_amounts">إخفاء المبالغ</string>
@@ -97,6 +106,8 @@
     <string name="security_delay_one_minute">دقيقة واحدة</string>
     <string name="security_delay_seconds">%1$d ثانية</string>
     <string name="security_delay_minutes">%1$d دقائق</string>
+    <string name="security_auto_confirm_password">تأكيد كلمة المرور تلقائيًا عند الإدخال</string>
+    <string name="security_auto_confirm_password_summary">يؤكّد كلمة مرور التطبيق فور إدخالها بشكل صحيح.</string>
     <string name="security_biometric">المصادقة بالبصمة</string>
     <string name="security_biometric_summary">فتح التطبيق بالبصمة المسجلة بعد تعيين كلمة مرور للتطبيق.</string>
     <string name="security_use_biometric">استخدام البصمة</string>
@@ -108,4 +119,17 @@
     <string name="selection_count">%1$d معاملات</string>
     <string name="dashboard_deselect_all_accounts">إلغاء تحديد الكل</string>
     <string name="dashboard_invert_account_selection">عكس التحديد</string>
+    <string name="dashboard_view_options_help">تتحكم هذه الخيارات في عرض القائمة والتدفق النقدي المتوقع دون تعديل المعاملات أو الميزانيات.</string>
+    <string name="statistics_group_by">تجميع حسب</string>
+    <string name="statistics_sort_by">فرز حسب</string>
+    <string name="statistics_sort_name">الاسم</string>
+    <string name="statistics_accounts_cash_flow">الحسابات (التدفق النقدي)</string>
+    <string name="statistics_accounts_balance">الحسابات (الرصيد الحالي)</string>
+    <string name="statistics_daily_description">يضمّن المعاملات المستقبلية في الرصيد ويعرض مبالغها باللون الرمادي.</string>
+    <string name="statistics_hide_future_description">يخفي المعاملات المستقبلية من القائمة دون تغيير ما يُحتسب في الإجماليات.</string>
+    <string name="statistics_exhaust_description">يُبقي الميزانيات المتجاوزة ضمن حساب الرصيد المتوقع.</string>
+    <string name="statistics_budget_description">يأخذ المتبقي من ميزانيات الفترات القادمة في حساب الرصيد المتوقع.</string>
+    <string name="statistics_options_help">تؤثر خيارات العرض على إحصاءات الفترة المحددة. ويغيّر التجميع والفرز طريقة عرض صفوفها.</string>
+    <string name="security_biometric_future">استخدام القياسات الحيوية مستقبلاً</string>
+    <string name="security_no_recovery_question">لم يتم تعيين سؤال لاستعادة كلمة المرور.</string>
 </resources>

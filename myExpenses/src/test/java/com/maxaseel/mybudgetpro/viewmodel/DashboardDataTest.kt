@@ -36,6 +36,30 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(AndroidJUnit4::class)
 class DashboardDataTest : BaseTestWithRepository() {
     @Test
+    fun cashFlowKeepsPostedTransfersOnlyWhenRequested() {
+        val today = LocalDate.of(2026, 12, 20)
+        val payment = DashboardEntry(today, -50, null, null, false, false)
+        val rows = listOf(
+            payment,
+            payment.copy(amount = 35, isTransfer = true),
+            payment.copy(date = today.plusDays(1), amount = 100),
+            payment.copy(amount = -30, isPart = true),
+            payment.copy(amount = -75, status = com.maxaseel.mybudgetpro.provider.STATUS_ARCHIVE)
+        )
+        assertThat(rows.dashboardCashFlow(today, ignoreTransfers = false)).isEqualTo(-15L)
+        assertThat(rows.dashboardCashFlow(today, ignoreTransfers = true)).isEqualTo(-50L)
+        assertThat(rows.dashboardCashFlow(null, ignoreTransfers = false)).isEqualTo(85L)
+    }
+
+    @Test
+    fun exhaustingBudgetsReservesTheFullRemainderEvenWithOverspending() {
+        val remainders = listOf(100L, -70L, 25L)
+        assertThat(dashboardBudgetAdjustment(remainders, exhaust = true)).isEqualTo(125L)
+        assertThat(dashboardBudgetAdjustment(remainders, exhaust = false)).isEqualTo(55L)
+        assertThat(dashboardBudgetAdjustment(listOf(-10L), exhaust = false)).isEqualTo(0L)
+    }
+
+    @Test
     fun dayQueryRefreshesWhenATransactionIsAdded() = runBlocking {
         val day = LocalDate.of(2026, 12, 3)
         val account = insertAccount("Live day")

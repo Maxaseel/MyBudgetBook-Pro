@@ -83,6 +83,8 @@ import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
 import myiconpack.IcActionTemplateAdd
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.injector
+import com.maxaseel.mybudgetpro.util.convAmount
 import com.maxaseel.mybudgetpro.activity.BaseActivity
 import com.maxaseel.mybudgetpro.compose.DonutInABox
 import com.maxaseel.mybudgetpro.compose.ColoredAmountText
@@ -798,6 +800,7 @@ private fun DashboardDayHeader(date: ZonedDateTime, headerRow: HeaderRow, reserv
     val day = date.format(DateTimeFormatter.ofPattern("d", locale).withDecimalStyle(digits))
     val weekday = date.format(DateTimeFormatter.ofPattern("EEEE", locale))
     val month = date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale).withDecimalStyle(digits))
+    val future = LocalDashboardDailyBalance.current && date.toLocalDate() > LocalDate.now()
     Column {
         Row(Modifier.fillMaxWidth().padding(6.dp).padding(end = if (reservedEnd) 32.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -810,10 +813,26 @@ private fun DashboardDayHeader(date: ZonedDateTime, headerRow: HeaderRow, reserv
                 Text(weekday, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(month, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            ColoredAmountText(money = headerRow.delta, style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.clickable { onToggleDetails() })
+            val sort = LocalDashboardSort.current
+            if (!future && (sort == null || sort.showFlow)) {
+                val flow = if (sort == null) headerRow.delta else
+                    headerRow.delta.copy(amountMinor = headerRow.incomeSum.amountMinor + headerRow.expenseSum.amountMinor)
+                ColoredAmountText(money = flow, style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.clickable { onToggleDetails() })
+            }
         }
-        if (showSumDetails) SumDetails(headerRow.incomeSum, headerRow.expenseSum, headerRow.transferSum, true)
+        val sort = LocalDashboardSort.current
+        if (!future && sort?.showBalance == true) {
+            LocalDashboardSortBalances.current[date.toLocalDate()]?.let { balance ->
+                val context = LocalContext.current
+                Text(stringResource(R.string.dashboard_current_balance) + ": " +
+                    context.injector.currencyFormatter().convAmount(balance, headerRow.delta.currencyUnit),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+            }
+        }
+        if (showSumDetails && !future && (sort == null || sort.showFlow))
+            SumDetails(headerRow.incomeSum, headerRow.expenseSum, headerRow.transferSum, true)
     }
 }
 

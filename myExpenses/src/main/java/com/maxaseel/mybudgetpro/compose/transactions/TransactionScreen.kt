@@ -98,6 +98,7 @@ import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.compose.main.withDashboardSort
 import com.maxaseel.mybudgetpro.activity.StartScreen
 import com.maxaseel.mybudgetpro.compose.ColoredAmountText
 import com.maxaseel.mybudgetpro.compose.LocalCurrencyFormatter
@@ -615,8 +616,10 @@ private fun TransactionListPage(
     val context = LocalContext.current
     val dashboardStyle = LocalDashboardTransactionStyle.current
     val defaultDaily = LocalDashboardDefaultDailyGrouping.current
-    val pageAccount = remember(account, dashboardStyle, defaultDaily) {
-        dashboardListAccount(account.toPageAccount(context = context), dashboardStyle, defaultDaily)
+    val dashboardSort = LocalDashboardSort.current
+    val pageAccount = remember(account, dashboardStyle, defaultDaily, dashboardSort) {
+        val original = dashboardListAccount(account.toPageAccount(context = context), dashboardStyle, defaultDaily)
+        if (dashboardStyle && dashboardSort != null) original.withDashboardSort(dashboardSort) else original
     }
     pageContent(pageAccount, isCurrent)
 }

@@ -56,7 +56,7 @@ sealed interface OnboardingStep {
 }
 
 data class SafeguardsState(
-    val sqlEncrypt: Boolean = false,
+    val sqlEncrypt: Boolean = true,
     val trackingEnabled: Boolean = true,
     val crashReportsEnabled: Boolean = true,
     val autoBackupEnabled: Boolean = false

@@ -57,6 +57,15 @@ fun Iterable<DashboardEntry>.dashboardTotals() =
         if (entry.isPart || entry.status == STATUS_ARCHIVE) totals else totals.plus(entry.amount)
     }
 
+internal fun Iterable<DashboardEntry>.dashboardCashFlow(through: LocalDate?, ignoreTransfers: Boolean): Long =
+    asSequence().filter {
+        !it.isPart && it.status != STATUS_ARCHIVE && (through == null || it.date <= through) &&
+            (!ignoreTransfers || !it.isTransfer)
+    }.sumOf { it.amount }
+
+internal fun dashboardBudgetAdjustment(remainders: List<Long>, exhaust: Boolean): Long =
+    if (exhaust) remainders.sumOf { it.coerceAtLeast(0) } else remainders.sum().coerceAtLeast(0)
+
 data class DashboardCategoryAmount(val label: String?, val amount: Long, val path: String? = label)
 
 data class DashboardCategoryGroup(

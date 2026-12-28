@@ -66,6 +66,7 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
                     preferenceActivity.showDismissibleSnackBar(R.string.security_biometric_unavailable)
                     false
                 } else {
+                    if (!newValue) prefHandler.putBoolean(PrefKey.BIOMETRIC_UNLOCK_FIRST, false)
                     true
                 }
             }
@@ -128,8 +129,8 @@ class PreferencesProtectionFragment : BasePreferenceFragment() {
 
         setEnabled(PrefKey.SECURITY_QUESTION, isLegacy)
         setEnabled(PrefKey.BIOMETRIC_UNLOCK, isLegacy)
+        setEnabled(PrefKey.AUTO_CONFIRM_PASSWORD, isLegacy && !prefHandler.getBoolean(PrefKey.PROTECTION_DEVICE_LOCK_SCREEN, false))
         setEnabled(PrefKey.PROTECTION_DELAY_SECONDS, isProtected)
-        setEnabled(PrefKey.PROTECTION_ALLOW_SCREENSHOT, isProtected)
         setEnabled(PrefKey.PROTECTION_ENABLE_ACCOUNT_WIDGET, isProtected)
         setEnabled(PrefKey.PROTECTION_ENABLE_TEMPLATE_WIDGET, isProtected)
         setEnabled(PrefKey.PROTECTION_ENABLE_DATA_ENTRY_FROM_WIDGET, isProtected)

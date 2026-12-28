@@ -30,12 +30,15 @@ class SecuritySettingsBackTest : BaseTestWithRepository() {
         WorkManagerTestInitHelper.initializeTestWorkManager(application)
         prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, false)
         prefHandler.putBoolean(PrefKey.PROTECTION_DEVICE_LOCK_SCREEN, false)
+        prefHandler.remove(PrefKey.AUTO_CONFIRM_PASSWORD)
         prefHandler.putString(PrefKey.SET_PASSWORD, Utils.md5("1234"))
         prefHandler.putString(PrefKey.SECURITY_QUESTION, "")
         application.unlock()
     }
 
     @After fun tearDown() {
+        prefHandler.remove(PrefKey.AUTO_CONFIRM_PASSWORD)
+        prefHandler.remove(PrefKey.SECURITY_ANSWER)
         prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, false)
         prefHandler.putBoolean(PrefKey.PROTECTION_DEVICE_LOCK_SCREEN, false)
         prefHandler.putString(PrefKey.SECURITY_QUESTION, "")
@@ -72,6 +75,140 @@ class SecuritySettingsBackTest : BaseTestWithRepository() {
         )
         method.isAccessible = true
         method.invoke(activity, CONFIRM_DEVICE_CREDENTIALS_MANAGE_PROTECTION_SETTINGS_REQUEST, result, null)
+    }
+
+    @Test fun screenCaptureProtectionFollowsItsOwnSwitchOnTheActivityWindow() {
+        prefHandler.putBoolean(PrefKey.BLOCK_SCREENSHOTS, false)
+        try {
+            ActivityScenario.launch(PreferenceActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    fun isWindowSecure() = activity.window.attributes.flags and
+                        android.view.WindowManager.LayoutParams.FLAG_SECURE != 0
+
+                    prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, true)
+                    assertThat(isWindowSecure()).isFalse()
+                    prefHandler.putBoolean(PrefKey.BLOCK_SCREENSHOTS, true)
+                    assertThat(isWindowSecure()).isTrue()
+                    prefHandler.putBoolean(PrefKey.BLOCK_SCREENSHOTS, false)
+                    assertThat(isWindowSecure()).isFalse()
+                }
+            }
+        } finally {
+            prefHandler.remove(PrefKey.BLOCK_SCREENSHOTS)
+        }
+    }
+
+    @Test fun autoConfirmationUnlocksOnlyAfterTheCorrectAppPassword() {
+        ActivityScenario.launch(PreferenceActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, true)
+                prefHandler.putBoolean(PrefKey.AUTO_CONFIRM_PASSWORD, true)
+                requestAppUnlock(activity)
+                val dialog = passwordDialog()
+                val input = dialog.findViewById<EditText>(R.id.password)!!
+                input.setText("123")
+                shadowOf(Looper.getMainLooper()).idle()
+                assertThat(application.isLocked).isTrue()
+                assertThat(dialog.isShowing).isTrue()
+                input.setText("incorrect")
+                shadowOf(Looper.getMainLooper()).idle()
+                assertThat(input.text.toString()).isEqualTo("incorrect")
+                assertThat(application.isLocked).isTrue()
+                input.setText("1234")
+                shadowOf(Looper.getMainLooper()).idle()
+                assertThat(dialog.isShowing).isFalse()
+                assertThat(application.isLocked).isFalse()
+                assertThat(activity.findViewById<View>(android.R.id.content).visibility).isEqualTo(View.VISIBLE)
+            }
+        }
+    }
+
+    @Test fun automaticConfirmationIsOptInAndSettingsAuthenticationAlsoUsesIt() {
+        ActivityScenario.launch(PreferenceActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, true)
+                requestAppUnlock(activity)
+                val dialog = passwordDialog()
+                dialog.findViewById<EditText>(R.id.password)!!.setText("1234")
+                shadowOf(Looper.getMainLooper()).idle()
+                assertThat(dialog.isShowing).isTrue()
+                assertThat(application.isLocked).isTrue()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                assertThat(application.isLocked).isFalse()
+                prefHandler.putBoolean(PrefKey.AUTO_CONFIRM_PASSWORD, true)
+                openSecurity(activity)
+                val settingsDialog = passwordDialog()
+                settingsDialog.findViewById<EditText>(R.id.password)!!.setText("1234")
+                shadowOf(Looper.getMainLooper()).idle()
+                activity.twoPanePreference.childFragmentManager.executePendingTransactions()
+                assertThat(settingsDialog.isShowing).isFalse()
+                assertThat(activity.twoPanePreference.getDetailFragment<PreferencesProtectionFragment>()).isNotNull()
+            }
+        }
+    }
+
+    @Test fun autoConfirmationDoesNotSubmitSecurityAnswer() {
+        ActivityScenario.launch(PreferenceActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, true)
+                prefHandler.putBoolean(PrefKey.AUTO_CONFIRM_PASSWORD, true)
+                prefHandler.putString(PrefKey.SECURITY_QUESTION, "Question")
+                prefHandler.putString(PrefKey.SECURITY_ANSWER, Utils.md5("1234"))
+                requestAppUnlock(activity)
+                val dialog = passwordDialog()
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+                dialog.findViewById<EditText>(R.id.password)!!.setText("1234")
+                shadowOf(Looper.getMainLooper()).idle()
+                assertThat(dialog.isShowing).isTrue()
+                assertThat(application.isLocked).isTrue()
+                assertThat(prefHandler.getBoolean(PrefKey.PROTECTION_LEGACY, false)).isTrue()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                assertThat(dialog.isShowing).isFalse()
+                assertThat(application.isLocked).isFalse()
+                assertThat(prefHandler.getBoolean(PrefKey.PROTECTION_LEGACY, false)).isFalse()
+            }
+        }
+    }
+
+    @Test fun queuedAutoConfirmationDoesNotOpenSettingsAfterCancellation() {
+        ActivityScenario.launch(PreferenceActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, true)
+                prefHandler.putBoolean(PrefKey.AUTO_CONFIRM_PASSWORD, true)
+                openSecurity(activity)
+                val dialog = passwordDialog()
+                dialog.findViewById<EditText>(R.id.password)!!.setText("1234")
+                dialog.dismiss()
+                shadowOf(Looper.getMainLooper()).idle()
+                activity.twoPanePreference.childFragmentManager.executePendingTransactions()
+                assertThat(dialog.isShowing).isFalse()
+                assertThat(activity.twoPanePreference.getDetailFragment<PreferencesProtectionFragment>()).isNull()
+                assertThat(application.isLocked).isFalse()
+            }
+        }
+    }
+
+    @Test fun autoConfirmationPreferenceIsAvailableOnlyForAppPasswordLock() {
+        ActivityScenario.launch(PreferenceActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                openSecurity(activity)
+                activity.twoPanePreference.childFragmentManager.executePendingTransactions()
+                val fragment = activity.twoPanePreference.getDetailFragment<PreferencesProtectionFragment>()!!
+                val preference = fragment.findPreference<androidx.preference.CheckBoxPreference>(
+                    prefHandler.getKey(PrefKey.AUTO_CONFIRM_PASSWORD)
+                )!!
+                assertThat(preference.isChecked).isFalse()
+                assertThat(preference.isEnabled).isFalse()
+                prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, true)
+                shadowOf(Looper.getMainLooper()).idle()
+                assertThat(preference.isEnabled).isTrue()
+                preference.isChecked = true
+                assertThat(prefHandler.getBoolean(PrefKey.AUTO_CONFIRM_PASSWORD, false)).isTrue()
+                prefHandler.putBoolean(PrefKey.PROTECTION_LEGACY, false)
+                shadowOf(Looper.getMainLooper()).idle()
+                assertThat(preference.isEnabled).isFalse()
+            }
+        }
     }
 
     @Test fun backCancelsSettingsAuthenticationWithoutLeavingTheApp() {

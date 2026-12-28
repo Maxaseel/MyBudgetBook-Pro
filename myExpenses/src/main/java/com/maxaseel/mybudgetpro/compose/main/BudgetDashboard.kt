@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +60,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PieChart
@@ -114,6 +118,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import com.maxaseel.mybudgetpro.compose.transactions.LocalDashboardDailyBalance
+import com.maxaseel.mybudgetpro.compose.transactions.LocalDashboardSort
+import com.maxaseel.mybudgetpro.compose.transactions.LocalDashboardSortBalances
+import com.maxaseel.mybudgetpro.viewmodel.dashboardCashFlow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -146,7 +156,6 @@ import com.maxaseel.mybudgetpro.util.convAmount
 import com.maxaseel.mybudgetpro.provider.KEY_DATE
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.model.Grouping
-import com.maxaseel.mybudgetpro.model.sort.TransactionSort
 import com.maxaseel.mybudgetpro.preference.PreferenceState
 import com.maxaseel.mybudgetpro.viewmodel.BudgetListViewModel
 import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
@@ -242,10 +251,29 @@ fun BudgetDashboard(
     var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
     var showCardPicker by rememberSaveable { mutableStateOf(false) }
     var showViewOptions by rememberSaveable { mutableStateOf(false) }
-    var showSortOptions by rememberSaveable { mutableStateOf(false) }
-    var hideFuture by remember(sharedPreferences) {
-        mutableStateOf(sharedPreferences.getBoolean("dashboard_hide_future", false))
+    var showStatisticsGrouping by rememberSaveable { mutableStateOf(false) }
+    var showStatisticsSort by rememberSaveable { mutableStateOf(false) }
+    var statistics by remember(sharedPreferences) { mutableStateOf(StatisticsState.read(sharedPreferences)) }
+    fun updateStatistics(state: StatisticsState) {
+        statistics = state
+        state.save(sharedPreferences)
     }
+    var showSortOptions by rememberSaveable { mutableStateOf(false) }
+    var dashboardSortName by rememberSaveable(selectedAccountId) {
+        mutableStateOf(sharedPreferences.getString("dashboard_transaction_sort_$selectedAccountId", null))
+    }
+    val dashboardSort = MonthSort.entries.firstOrNull { it.name == dashboardSortName }
+
+    var displayOptions by remember(sharedPreferences) {
+        mutableStateOf(DashboardViewOption.entries.associateWith {
+            sharedPreferences.getBoolean(it.key, it.default)
+        })
+    }
+    val hideFuture = displayOptions.getValue(DashboardViewOption.HideFuture)
+    val dailyBalance = displayOptions.getValue(DashboardViewOption.DailyBalance)
+    val includeBudgets = displayOptions.getValue(DashboardViewOption.IncludeBudgets)
+    val exhaustBudgets = displayOptions.getValue(DashboardViewOption.ExhaustBudgets)
+    val ignoreTransfers = displayOptions.getValue(DashboardViewOption.IgnoreTransfers)
     var today by remember { mutableStateOf(LocalDate.now()) }
     var watchList by rememberSaveable { mutableStateOf(false) }
     val watching = preferences.watchEnabled && watchList && tab == DashboardTab.Transactions
@@ -303,11 +331,11 @@ fun BudgetDashboard(
         viewModel.setDashboardMonth(if (tab == DashboardTab.Transactions) month else null)
     }
     LaunchedEffect(tab, hideFuture) {
-        if (tab == DashboardTab.Transactions && hideFuture) {
+        if (tab == DashboardTab.Transactions || tab == DashboardTab.Statistics) {
             while (true) {
                 val now = ZonedDateTime.now()
                 today = now.toLocalDate()
-                viewModel.setDashboardFutureLimit(today)
+                viewModel.setDashboardFutureLimit(today.takeIf { tab == DashboardTab.Transactions && hideFuture })
                 delay(Duration.between(now, today.plusDays(1).atStartOfDay(now.zone)).toMillis().coerceAtLeast(1L))
             }
         } else viewModel.setDashboardFutureLimit(null)
@@ -348,7 +376,55 @@ fun BudgetDashboard(
             .take(5)
     }
     val totals = remember(inMonth) { inMonth.dashboardTotals() }
-    val categoryGroups = remember(entries, rangeStart, rangeEndExclusive) { entries.dashboardCategoryGroups(rangeStart, rangeEndExclusive) }
+    val transactionCashFlow = if (tab == DashboardTab.Transactions) {
+        val flow = remember(viewModel, account?.id, multipleAccountIds, rangeStart, rangeEndExclusive) {
+            viewModel.dashboardEntries(account?.id, rangeStart, rangeEndExclusive,
+                multipleAccountIds, includeTransfers = true)
+        }
+        val rows = key(flow) { flow.collectAsStateWithLifecycle(initialValue = emptyList()).value }
+        val cashFlow = remember(rows, today, dailyBalance, hideFuture, ignoreTransfers) {
+            rows.dashboardCashFlow(today.takeIf { dailyBalance || hideFuture }, ignoreTransfers)
+        }
+        val adjustment = if (includeBudgets && rangeEnd > today) {
+            key(rangeStart, rangeEnd, selectedAccountIds, currency.code, exhaustBudgets, today) {
+                DashboardBudgetAdjustment(rangeStart, rangeEnd, today,
+                    includedAccounts.map { it.id }.toSet(), selectedAccountIds == null,
+                    currency.code, exhaustBudgets, rows)
+            }
+        } else 0L
+        cashFlow - adjustment
+    } else totals.balance
+    val statisticsRows = if (tab == DashboardTab.Statistics) {
+        val end = maxOf(rangeEnd, today).plusDays(1)
+        val flow = remember(viewModel, account?.id, multipleAccountIds, rangeStart, end) {
+            viewModel.dashboardEntries(account?.id, rangeStart, end, multipleAccountIds, includeTransfers = true)
+        }
+        key(flow) { flow.collectAsStateWithLifecycle(initialValue = emptyList()).value }
+    } else emptyList()
+    val statisticsAmounts = remember(statisticsRows, rangeStart, rangeEnd, today, statistics) {
+        StatisticsAmounts(statisticsRows, rangeStart, rangeEnd, today, statistics)
+    }
+    val statisticsBudget = if (tab == DashboardTab.Statistics && rangeEnd > today &&
+        statistics[DashboardViewOption.IncludeBudgets]
+    ) {
+        val exhaust = statistics[DashboardViewOption.ExhaustBudgets]
+        key(rangeStart, rangeEnd, selectedAccountIds, currency.code, exhaust, today) {
+            DashboardBudgetAdjustment(rangeStart, rangeEnd, today,
+                includedAccounts.map { it.id }.toSet(), selectedAccountIds == null,
+                currency.code, exhaust, statisticsRows, retainOverspent = true)
+        }
+    } else 0L
+    val categoryGroups = remember(statisticsAmounts, rangeStart, rangeEndExclusive) {
+        val amounts = statisticsAmounts.countedCategories.dashboardCategoryGroups(rangeStart, rangeEndExclusive)
+            .associateBy { it.label }
+        statisticsAmounts.visibleCategories.dashboardCategoryGroups(rangeStart, rangeEndExclusive).map { group ->
+            val counted = amounts[group.label]
+            val amountsByPath = counted?.children.orEmpty().associateBy { it.path }
+            group.copy(amount = counted?.amount ?: 0L, children = group.children.map {
+                it.copy(amount = amountsByPath[it.path]?.amount ?: 0L)
+            })
+        }
+    }
     var collapsedCategories by remember(monthKey, selectedAccountIds) { mutableStateOf(emptySet<String>()) }
 
     val currentBalance = if (preferences.clearedBalanceOnly) {
@@ -437,11 +513,14 @@ fun BudgetDashboard(
     selectedCategory?.let { selection ->
         BackHandler { selectedCategory = null }
         DashboardCategoryTransactions(
-            selection, month, entries, accounts, accountTitle, locale, ::formatCalendar,
+            selection, month, statisticsAmounts.categoryEntries, accounts, accountTitle, locale, ::formatCalendar,
             onClose = { selectedCategory = null },
             onTransaction = { entry -> onAppEvent(AppEvent.ShowTransactionDetails(entry.detailTransactionId)) },
             rangeStart = rangeStart,
-            rangeEndExclusive = rangeEndExclusive
+            rangeEndExclusive = rangeEndExclusive,
+            futureAfter = today.takeIf { statistics[DashboardViewOption.DailyBalance] },
+            countThrough = today.takeUnless { statistics[DashboardViewOption.DailyBalance] },
+            visibleThrough = today.takeIf { statistics[DashboardViewOption.HideFuture] }
         )
         return
     }
@@ -605,52 +684,103 @@ fun BudgetDashboard(
                     } else TopAppBar(
                         scrollBehavior = toolbarScroll.takeIf { preferences.scrollToolbar },
                         expandedHeight = topBarHeight,
-                        title = { Text(if (watching) watchLabel else stringResource(tab.label), style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        title = {
+                            Column {
+                                Text(if (watching) watchLabel else stringResource(tab.label),
+                                    style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis)
+                                if (tab == DashboardTab.Statistics) {
+                                    Text(stringResource(statistics.group.label),
+                                        style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        },
                         navigationIcon = {
                             IconButton(onClick = { scope.launch { drawer.open() } }) {
                                 Icon(Icons.Default.Menu, stringResource(R.string.drawer_open), Modifier.size(20.dp))
                             }
                         },
                         actions = {
-                            IconButton(onClick = { showViewOptions = true }) {
-                                Icon(Icons.Default.Visibility, stringResource(R.string.dashboard_view_options), Modifier.size(20.dp))
-                            }
-                            if (tab == DashboardTab.Transactions && currentPageAccount != null && transactionMenu is PreferenceState.Loaded) {
-                                IconButton(onClick = { showSortOptions = true }) {
-                                    Icon(Icons.Default.Sort, stringResource(R.string.display_options_sort_list_by), Modifier.size(20.dp))
+                            if (tab == DashboardTab.Statistics) {
+                                val display: @Composable () -> Unit = {
+                                    IconButton(onClick = { showViewOptions = true }) {
+                                        Icon(Icons.Default.Visibility, stringResource(R.string.dashboard_view_options),
+                                            Modifier.size(20.dp), tint = if (showViewOptions ||
+                                                statistics.options.any { (option, value) -> option.default != value })
+                                                MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current)
+                                    }
                                 }
-                                ActionMenu(
-                                    currentAccount = currentPageAccount,
-                                    items = transactionMenu.value.filter { onPrepareMenuItem(it.id) },
-                                    onEvent = object : AppEventHandler {
-                                        override fun invoke(event: AppEvent) {
-                                            if (event is AppEvent.SetTransactionGrouping) {
-                                                groupingChosen = true
-                                            }
-                                            onAppEvent(event)
-                                        }
-                                    },
-                                    groupingOverride = if (!groupingChosen && currentPageAccount.grouping == Grouping.NONE &&
-                                        currentPageAccount.sortBy == KEY_DATE) Grouping.DAY else null,
-                                    isChecked = { item ->
-                                        when (item) {
-                                            MenuItem.Search -> viewModel.filterPersistence.getValue(selectedAccountId)
-                                                .whereFilter.collectAsState(null).value != null
-                                            MenuItem.ShowStatusHandle -> viewModel.showStatusHandle.flow.collectAsState(false).value
-                                            else -> false
-                                        }
-                                    },
-                                    extraItems = listOf(
-                                        MenuEntry(R.string.settings_label, "dashboard_settings") { command(MenuItem.Settings) },
-                                        MenuEntry(R.string.menu_help, "dashboard_help") { command(MenuItem.Help) },
-                                        MenuEntry(R.string.dashboard_changelog, "dashboard_changelog") { (activity as? BaseActivity)?.showVersionDialog(0) },
-                                        MenuEntry(R.string.dashboard_support, "dashboard_support") { onAppEvent(AppEvent.MenuItemClicked(R.id.FEEDBACK_COMMAND)) }
-                                    )
-                                )
+                                val group: @Composable () -> Unit = {
+                                    IconButton(onClick = { showStatisticsGrouping = true }) {
+                                        Icon(Icons.Default.Storage, stringResource(R.string.statistics_group_by),
+                                            Modifier.size(20.dp), tint = if (showStatisticsGrouping ||
+                                                statistics.group != StatisticsGroup.Categories)
+                                                MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current)
+                                    }
+                                }
+                                val sort: @Composable () -> Unit = {
+                                    IconButton(onClick = { showStatisticsSort = true }) {
+                                        Icon(Icons.Default.Sort, stringResource(R.string.statistics_sort_by),
+                                            Modifier.size(20.dp), tint = if (showStatisticsSort ||
+                                                statistics.sort != StatisticsSort.Amount)
+                                                MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current)
+                                    }
+                                }
+                                val overflow: @Composable () -> Unit = {
+                                    OverFlowMenu(menu = listOf(
+                                        MenuEntry(if (amountsVisible) R.string.dashboard_hide_amounts else R.string.dashboard_show_amounts, "statistics_amounts") { amountsVisible = !amountsVisible },
+                                        MenuEntry(R.string.menu_distribution, "statistics_distribution") { command(MenuItem.Distribution) },
+                                        MenuEntry(R.string.settings_label, "statistics_settings") { command(MenuItem.Settings) }
+                                    ))
+                                }
+                                val actions = listOf(display, group, sort, overflow)
+                                val visualOrder = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
+                                    actions.asReversed() else actions
+                                visualOrder.forEach { it() }
                             } else {
-                                IconButton(onClick = { showCardPicker = true }) {
-                                    Icon(Icons.Default.Settings, stringResource(R.string.dashboard_configure), Modifier.size(20.dp))
+                                IconButton(onClick = { showViewOptions = true }) {
+                                    Icon(Icons.Default.Visibility, stringResource(R.string.dashboard_view_options), Modifier.size(20.dp))
+                                }
+                                if (tab == DashboardTab.Transactions && currentPageAccount != null && transactionMenu is PreferenceState.Loaded) {
+                                    IconButton(onClick = { showSortOptions = true }) {
+                                        Icon(Icons.Default.Sort, stringResource(R.string.display_options_sort_list_by), Modifier.size(20.dp))
+                                    }
+                                    ActionMenu(
+                                        currentAccount = currentPageAccount,
+                                        items = transactionMenu.value.filter { onPrepareMenuItem(it.id) },
+                                        onEvent = object : AppEventHandler {
+                                            override fun invoke(event: AppEvent) {
+                                                if (event is AppEvent.SetTransactionGrouping || event is AppEvent.SetTransactionSort) {
+                                                    if (event is AppEvent.SetTransactionGrouping) groupingChosen = true
+                                                    dashboardSortName = null
+                                                    sharedPreferences.edit().remove("dashboard_transaction_sort_$selectedAccountId").apply()
+                                                }
+                                                onAppEvent(event)
+                                            }
+                                        },
+                                        groupingOverride = if (dailyBalance && !groupingChosen && currentPageAccount.grouping == Grouping.NONE &&
+                                            currentPageAccount.sortBy == KEY_DATE) Grouping.DAY else null,
+                                        isChecked = { item ->
+                                            when (item) {
+                                                MenuItem.Search -> viewModel.filterPersistence.getValue(selectedAccountId)
+                                                    .whereFilter.collectAsState(null).value != null
+                                                MenuItem.ShowStatusHandle -> viewModel.showStatusHandle.flow.collectAsState(false).value
+                                                else -> false
+                                            }
+                                        },
+                                        extraItems = listOf(
+                                            MenuEntry(if (amountsVisible) R.string.dashboard_hide_amounts else R.string.dashboard_show_amounts, "dashboard_amounts") { amountsVisible = !amountsVisible },
+                                            MenuEntry(R.string.settings_label, "dashboard_settings") { command(MenuItem.Settings) },
+                                            MenuEntry(R.string.menu_help, "dashboard_help") { command(MenuItem.Help) },
+                                            MenuEntry(R.string.dashboard_changelog, "dashboard_changelog") { (activity as? BaseActivity)?.showVersionDialog(0) },
+                                            MenuEntry(R.string.dashboard_support, "dashboard_support") { onAppEvent(AppEvent.MenuItemClicked(R.id.FEEDBACK_COMMAND)) }
+                                        )
+                                    )
+                                } else {
+                                    IconButton(onClick = { showCardPicker = true }) {
+                                        Icon(Icons.Default.Settings, stringResource(R.string.dashboard_configure), Modifier.size(20.dp))
+                                    }
                                 }
                             }
                         }
@@ -715,7 +845,9 @@ fun BudgetDashboard(
                 }
             },
             bottomBar = {
-                Surface(modifier = Modifier.navigationBarsPadding(), tonalElevation = 3.dp) {
+                val transactionAddVisible = (tab == DashboardTab.Transactions || tab == DashboardTab.Statistics) &&
+                    (account ?: visibleAccounts.singleOrNull())?.isPortfolio != true
+                val footerContent: @Composable () -> Unit = {
                     Column(
                         Modifier.fillMaxWidth()
                             .then(if (tab != DashboardTab.Budgets && tab != DashboardTab.Savings) {
@@ -734,8 +866,13 @@ fun BudgetDashboard(
                                 account?.currentBalance ?: includedAccounts
                                     .filter { multipleAccountIds != null || it.parentId == null }
                                     .sumOf { it.equivalentCurrentBalance }
+                            } else if (tab == DashboardTab.Statistics) {
+                                val base = account?.effectiveBalance
+                                    ?: includedAccounts.dashboardCombinedBalance(avoidDoubleCountingChildren = true)
+                                base + statisticsAmounts.balanceDelta() - statisticsBudget
                             } else currentBalance
-                            val footerDirection = if (tab == DashboardTab.Savings) LocalLayoutDirection.current
+                            val footerCashFlow = if (tab == DashboardTab.Statistics) statisticsAmounts.cashFlow else transactionCashFlow
+                            val footerDirection = if (tab == DashboardTab.Savings || tab == DashboardTab.Statistics) LocalLayoutDirection.current
                                 else LayoutDirection.Ltr
                             CompositionLocalProvider(LocalLayoutDirection provides footerDirection) {
                                 Row(
@@ -747,11 +884,11 @@ fun BudgetDashboard(
                                             if (comparableGoals) format(goals.sumOf { it.effectiveBalance }) else "—",
                                             R.string.dashboard_current_balance)
                                     } else {
-                                        DashboardFooterValue(Modifier.weight(1f), preferences.left, totals.balance, balance, ::format)
+                                        DashboardFooterValue(Modifier.weight(1f), preferences.left, footerCashFlow, balance, ::format)
                                     }
-                                    if (tab != DashboardTab.Diagram && tab != DashboardTab.Calendar &&
-                                        !(tab == DashboardTab.Transactions && (account ?: visibleAccounts.singleOrNull())?.isPortfolio == true)
-                                    ) {
+                                    if (transactionAddVisible) {
+                                        Spacer(Modifier.width(DashboardAddButtonDiameter + 8.dp))
+                                    } else if (tab != DashboardTab.Transactions && tab != DashboardTab.Diagram && tab != DashboardTab.Calendar) {
                                         FilledTonalIconButton(enabled = tab == DashboardTab.Savings || (account ?: visibleAccounts.singleOrNull())?.sealed != true, onClick = {
                                             if (tab == DashboardTab.Savings) {
                                                 onAppEvent(AppEvent.CreateAccount)
@@ -768,7 +905,7 @@ fun BudgetDashboard(
                                             if (comparableGoals) format(goals.sumOf { it.criterion ?: 0L }) else "—",
                                             R.string.dashboard_savings)
                                     } else {
-                                        DashboardFooterValue(Modifier.weight(1f), preferences.right, totals.balance, balance, ::format)
+                                        DashboardFooterValue(Modifier.weight(1f), preferences.right, footerCashFlow, balance, ::format)
                                     }
                                 }
                             }
@@ -780,14 +917,57 @@ fun BudgetDashboard(
                         }
                     }
                 }
+                Box(Modifier.navigationBarsPadding()) {
+                    if (transactionAddVisible) {
+                        DashboardTransactionFooter(
+                            enabled = (account ?: visibleAccounts.singleOrNull())?.sealed != true,
+                            onAdd = {
+                                viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
+                                onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1))
+                            },
+                            content = footerContent
+                        )
+                    } else {
+                        Surface(tonalElevation = 3.dp, content = footerContent)
+                    }
+                }
             }
         ) { padding ->
-            HorizontalPager(state = pagerState, modifier = Modifier.padding(padding).fillMaxSize()) { page ->
+            val hasOverlappingAdd = (tab == DashboardTab.Transactions || tab == DashboardTab.Statistics) &&
+                (account ?: visibleAccounts.singleOrNull())?.isPortfolio != true
+            val direction = LocalLayoutDirection.current
+            val contentPadding = if (hasOverlappingAdd) PaddingValues(
+                start = padding.calculateStartPadding(direction),
+                top = padding.calculateTopPadding(),
+                end = padding.calculateEndPadding(direction),
+                bottom = (padding.calculateBottomPadding() - DashboardAddButtonOverlap).coerceAtLeast(0.dp)
+            ) else padding
+            HorizontalPager(state = pagerState, modifier = Modifier.padding(contentPadding).fillMaxSize()) { page ->
                 val pageTab = tabs[page]
                 if (pageTab == DashboardTab.Transactions) {
+                    val sortBalancesFlow = remember(viewModel, account?.id, multipleAccountIds) {
+                        viewModel.dashboardCalendarGroups(account?.id, multipleAccountIds)
+                    }
+                    val sortBalanceResult = key(sortBalancesFlow) {
+                        sortBalancesFlow.collectAsStateWithLifecycle(initialValue = null).value
+                    }
+                    val opening = account?.openingBalance ?: includedAccounts
+                        .filter { multipleAccountIds != null || it.parentId == null }
+                        .sumOf { it.equivalentOpeningBalance }
+                    val sortBalances = remember(sortBalanceResult, opening) {
+                        val groups = sortBalanceResult?.getOrNull().orEmpty().groupBy { it.date }.toSortedMap()
+                        var running = opening
+                        groups.mapValues { (_, days) ->
+                            running += days.sumOf { it.income + it.expenses + it.transfers }
+                            running
+                        }
+                    }
                     CompositionLocalProvider(
+                        LocalDashboardSort provides dashboardSort,
+                        LocalDashboardSortBalances provides sortBalances,
                         LocalDashboardTransactionStyle provides true,
-                        LocalDashboardDefaultDailyGrouping provides !groupingChosen
+                        LocalDashboardDefaultDailyGrouping provides (dailyBalance && !groupingChosen),
+                        LocalDashboardDailyBalance provides dailyBalance
                     ) { transactionContent() }
                 } else if (pageTab == DashboardTab.Calendar || pageTab == DashboardTab.Overview) {
                     var calendarRetry by remember(selectedAccountIds) { mutableStateOf(0) }
@@ -913,53 +1093,74 @@ fun BudgetDashboard(
                     DashboardTab.Statistics -> {
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(horizontal = 12.dp)) {
-                                StatisticsLine(stringResource(R.string.income), totals.income, ::format, heading = true)
+                                StatisticsLine(stringResource(R.string.income), statisticsAmounts.totals.income, ::format, heading = true)
                                 HorizontalDivider()
-                                StatisticsLine(stringResource(R.string.expense), totals.expenses, ::format, heading = true)
+                                StatisticsLine(stringResource(R.string.expense), statisticsAmounts.totals.expenses, ::format, heading = true)
                             }
                         }
-                        if (categoryGroups.isEmpty()) {
-                            DashboardPanel(R.string.dashboard_category_breakdown) {
-                                Text(stringResource(R.string.dashboard_empty))
+                        if (statistics.group != StatisticsGroup.Categories) {
+                            val flowMode = statistics.group == StatisticsGroup.CashFlow
+                            val rows = includedAccounts.filter { !flowMode || statisticsAmounts.accountFlowVisible(it.id) }
+                            fun amount(item: FullAccount) = if (flowMode) statisticsAmounts.accountFlow(item.id)
+                                else (if (account != null) item.effectiveBalance else item.equivalentEffectiveBalance) +
+                                    statisticsAmounts.balanceDelta(item.id)
+                            DashboardPanel(statistics.group.label) {
+                                if (rows.isEmpty()) Text(stringResource(R.string.dashboard_empty))
+                                statistics.sort.order(rows, locale, { it.label }, ::amount).forEach { item ->
+                                    StatisticsLine(item.label, amount(item), ::format,
+                                        muted = flowMode && statisticsAmounts.accountFlowFuture(item.id))
+                                }
                             }
-                        }
-                        categoryGroups.forEach { group ->
-                            val categoryKey = group.label?.let { "category:$it" } ?: "unassigned"
-                            val rootTitle = group.label ?: stringResource(R.string.unmapped)
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(horizontal = 12.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        StatisticsLine(rootTitle, group.amount, ::format,
-                                            Modifier.weight(1f).clickable {
-                                                selectedCategory = DashboardCategorySelection(group.label, rootTitle, true)
-                                            }, heading = true)
-                                        IconButton(onClick = {
-                                            collapsedCategories = if (categoryKey in collapsedCategories) {
-                                                collapsedCategories - categoryKey
-                                            } else collapsedCategories + categoryKey
-                                        }) {
-                                            Icon(
-                                                if (categoryKey in collapsedCategories) Icons.Default.KeyboardArrowDown
-                                                else Icons.Default.KeyboardArrowUp,
-                                                stringResource(if (categoryKey in collapsedCategories)
-                                                    R.string.dashboard_expand_category else R.string.dashboard_collapse_category)
-                                            )
+                        } else {
+                            if (categoryGroups.isEmpty()) {
+                                DashboardPanel(R.string.dashboard_category_breakdown) {
+                                    Text(stringResource(R.string.dashboard_empty))
+                                }
+                            }
+                            val unassigned = stringResource(R.string.unmapped)
+                            val separator = com.maxaseel.mybudgetpro.db2.DEFAULT_CATEGORY_PATH_SEPARATOR
+                            val visibleByRoot = statisticsAmounts.visibleCategories.groupBy { it.category?.substringBefore(separator) }
+                            val visibleByPath = statisticsAmounts.visibleCategories.groupBy { it.category }
+                            statistics.sort.order(categoryGroups, locale, { it.label ?: unassigned }, { it.amount }).forEach { group ->
+                                val categoryKey = group.label?.let { "category:$it" } ?: "unassigned"
+                                val rootTitle = group.label ?: stringResource(R.string.unmapped)
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(horizontal = 12.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            StatisticsLine(rootTitle, group.amount, ::format,
+                                                Modifier.weight(1f).clickable {
+                                                    selectedCategory = DashboardCategorySelection(group.label, rootTitle, true)
+                                                }, heading = true,
+                                                muted = statisticsAmounts.futureOnly(visibleByRoot[group.label].orEmpty()))
+                                            IconButton(onClick = {
+                                                collapsedCategories = if (categoryKey in collapsedCategories) {
+                                                    collapsedCategories - categoryKey
+                                                } else collapsedCategories + categoryKey
+                                            }) {
+                                                Icon(
+                                                    if (categoryKey in collapsedCategories) Icons.Default.KeyboardArrowDown
+                                                    else Icons.Default.KeyboardArrowUp,
+                                                    stringResource(if (categoryKey in collapsedCategories)
+                                                        R.string.dashboard_expand_category else R.string.dashboard_collapse_category)
+                                                )
+                                            }
                                         }
-                                    }
-                                    if (categoryKey !in collapsedCategories) {
-                                        HorizontalDivider()
-                                        group.children.forEach { child ->
-                                            val childTitle = child.label ?: stringResource(R.string.unmapped)
-                                            StatisticsLine(
-                                                childTitle,
-                                                child.amount,
-                                                ::format,
-                                                Modifier.clickable {
-                                                    val title = if (child.path != group.label && group.label != null)
-                                                        "$childTitle (${group.label})" else childTitle
-                                                    selectedCategory = DashboardCategorySelection(child.path, title, false)
-                                                }
-                                            )
+                                        if (categoryKey !in collapsedCategories) {
+                                            HorizontalDivider()
+                                            statistics.sort.order(group.children, locale, { it.label ?: unassigned }, { it.amount }).forEach { child ->
+                                                val childTitle = child.label ?: stringResource(R.string.unmapped)
+                                                StatisticsLine(
+                                                    childTitle,
+                                                    child.amount,
+                                                    ::format,
+                                                    Modifier.clickable {
+                                                        val title = if (child.path != group.label && group.label != null)
+                                                            "$childTitle (${group.label})" else childTitle
+                                                        selectedCategory = DashboardCategorySelection(child.path, title, false)
+                                                    },
+                                                    muted = statisticsAmounts.futureOnly(visibleByPath[child.path].orEmpty())
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1095,25 +1296,69 @@ fun BudgetDashboard(
         )
     }
     if (showViewOptions) {
+        var showOptionsHelp by rememberSaveable { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showViewOptions = false },
-            title = { Text(stringResource(R.string.dashboard_view_options)) },
-            text = {
-                Column {
-                    if (tab == DashboardTab.Transactions) Row(Modifier.fillMaxWidth().clickable {
-                        hideFuture = !hideFuture
-                        sharedPreferences.edit().putBoolean("dashboard_hide_future", hideFuture).apply()
-                    }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = hideFuture, onCheckedChange = {
-                            hideFuture = it
-                            sharedPreferences.edit().putBoolean("dashboard_hide_future", it).apply()
-                        })
-                        Text(stringResource(R.string.dashboard_hide_future))
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.dashboard_view_options), Modifier.weight(1f))
+                    if ((tab == DashboardTab.Transactions || tab == DashboardTab.Statistics)) {
+                        IconButton(onClick = { showOptionsHelp = !showOptionsHelp }) {
+                            Icon(Icons.Default.HelpOutline, stringResource(R.string.menu_help))
+                        }
                     }
-                    Row(Modifier.fillMaxWidth().clickable { amountsVisible = !amountsVisible },
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = amountsVisible, onCheckedChange = { amountsVisible = it })
-                        Text(stringResource(R.string.dashboard_show_amounts))
+                }
+            },
+            text = {
+                if ((tab == DashboardTab.Transactions || tab == DashboardTab.Statistics)) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        if (showOptionsHelp) {
+                            Text(stringResource(if (tab == DashboardTab.Statistics) R.string.statistics_options_help
+                                else R.string.dashboard_view_options_help),
+                                modifier = Modifier.padding(bottom = 8.dp))
+                        }
+                        DashboardViewOption.entries.forEach { option ->
+                            val checked = if (tab == DashboardTab.Statistics) statistics[option] else displayOptions.getValue(option)
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .toggleable(checked, role = Role.Checkbox, onValueChange = { enabled ->
+                                        if (tab == DashboardTab.Statistics) {
+                                            updateStatistics(statistics.copy(options = statistics.options + (option to enabled)))
+                                        } else {
+                                            displayOptions = displayOptions + (option to enabled)
+                                            sharedPreferences.edit().putBoolean(option.key, enabled).apply()
+                                        }
+                                    })
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = null)
+                                Column(Modifier.padding(start = 14.dp)) {
+                                    Text(stringResource(option.title), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        stringResource(if (tab == DashboardTab.Statistics) when (option) {
+                                            DashboardViewOption.DailyBalance -> R.string.statistics_daily_description
+                                            DashboardViewOption.HideFuture -> R.string.statistics_hide_future_description
+                                            DashboardViewOption.ExhaustBudgets -> R.string.statistics_exhaust_description
+                                            DashboardViewOption.IncludeBudgets -> R.string.statistics_budget_description
+                                            else -> option.description
+                                        } else option.description),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(amountsVisible, role = Role.Checkbox) {
+                            amountsVisible = it
+                        },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = amountsVisible, onCheckedChange = null)
+                        Text(stringResource(R.string.dashboard_show_amounts), Modifier.padding(start = 14.dp))
                     }
                 }
             },
@@ -1122,20 +1367,41 @@ fun BudgetDashboard(
             }
         )
     }
+
+    if (tab == DashboardTab.Statistics && showStatisticsGrouping) {
+        StatisticsChoiceSheet(R.string.statistics_group_by, StatisticsGroup.entries, statistics.group,
+            { it.label }, { showStatisticsGrouping = false }) {
+            updateStatistics(statistics.copy(group = it))
+            showStatisticsGrouping = false
+        }
+    }
+    if (tab == DashboardTab.Statistics && showStatisticsSort) {
+        StatisticsChoiceSheet(R.string.statistics_sort_by, StatisticsSort.entries, statistics.sort,
+            { it.label }, { showStatisticsSort = false }) {
+            updateStatistics(statistics.copy(sort = it))
+            showStatisticsSort = false
+        }
+    }
     if (showSortOptions && currentPageAccount != null) {
         AlertDialog(
             onDismissRequest = { showSortOptions = false },
             title = { Text(stringResource(R.string.display_options_sort_list_by)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TransactionSort.entries.forEach { sort ->
-                        val selected = currentPageAccount.sortBy == sort.column && currentPageAccount.sortDirection == sort.sortDirection
+                    MonthSort.entries.forEach { sort ->
+                        val selected = (dashboardSort ?: when {
+                            currentPageAccount.sortBy == KEY_DATE && currentPageAccount.sortDirection == com.maxaseel.mybudgetpro.model.sort.SortDirection.ASC -> MonthSort.DateOldest
+                            currentPageAccount.sortBy == KEY_DATE -> MonthSort.DateNewest
+                            currentPageAccount.sortDirection == com.maxaseel.mybudgetpro.model.sort.SortDirection.ASC -> MonthSort.AmountSmallest
+                            else -> MonthSort.AmountLargest
+                        }) == sort
                         Row(Modifier.fillMaxWidth().clickable {
-                            onAppEvent(AppEvent.SetTransactionSort(sort))
+                            dashboardSortName = sort.name
+                            sharedPreferences.edit().putString("dashboard_transaction_sort_$selectedAccountId", sort.name).apply()
                             showSortOptions = false
                         }, verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = selected, onClick = null)
-                            Text("${stringResource(sort.label)} / ${stringResource(sort.sortDirection.label)}")
+                            Text(stringResource(sort.title), Modifier.padding(start = 8.dp))
                         }
                     }
                 }
@@ -1348,17 +1614,20 @@ private fun StatisticsLine(
     amount: Long,
     format: (Long) -> String,
     modifier: Modifier = Modifier,
-    heading: Boolean = false
+    heading: Boolean = false,
+    muted: Boolean = false
 ) {
     Row(
         modifier.fillMaxWidth().padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(title, Modifier.weight(1f), fontWeight = if (heading) FontWeight.Bold else FontWeight.Normal)
+        Text(title, Modifier.weight(1f), fontWeight = if (heading) FontWeight.Bold else FontWeight.Normal,
+            color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.material3.LocalContentColor.current)
         Text(
             format(amount),
             fontWeight = if (heading) FontWeight.Bold else FontWeight.Normal,
-            color = if (amount < 0) LocalColors.current.expense else LocalColors.current.income
+            color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant
+                else if (amount < 0) LocalColors.current.expense else LocalColors.current.income
         )
     }
 }

@@ -76,15 +76,19 @@ internal fun DashboardCategoryTransactions(
     onClose: () -> Unit,
     onTransaction: (DashboardEntry) -> Unit,
     rangeStart: LocalDate = month,
-    rangeEndExclusive: LocalDate = month.plusMonths(1)
+    rangeEndExclusive: LocalDate = month.plusMonths(1),
+    futureAfter: LocalDate? = null,
+    countThrough: LocalDate? = null,
+    visibleThrough: LocalDate? = null
 ) {
     var kind by rememberSaveable(selection) { mutableIntStateOf(0) }
     var newestFirst by rememberSaveable(selection) { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
-    val visible = remember(entries, selection, rangeStart, rangeEndExclusive, kind) {
+    val matching = remember(entries, selection, rangeStart, rangeEndExclusive, kind) {
         entries.dashboardCategoryEntries(rangeStart, selection.path, selection.includeDescendants, rangeEndExclusive)
             .filter { kind == 0 || (kind == 1 && it.amount < 0) || (kind == 2 && it.amount > 0) }
     }
+    val visible = remember(matching, visibleThrough) { matching.filter { visibleThrough == null || it.date <= visibleThrough } }
     val groups = remember(visible, accounts, newestFirst) {
         val order = accounts.mapIndexed { index, account -> account.id to index }.toMap()
         visible.groupBy { it.accountId }.entries.sortedBy { order[it.key] ?: Int.MAX_VALUE }
@@ -101,7 +105,9 @@ internal fun DashboardCategoryTransactions(
         month.format(DateTimeFormatter.ofPattern("LLLL uuuu", locale).withDecimalStyle(DecimalStyle.of(locale)))
     }
     val colors = LocalColors.current
-    val total = visible.sumOf { it.amount }
+    val counted = remember(matching, countThrough) { matching.filter { countThrough == null || it.date <= countThrough } }
+    val total = counted.sumOf { it.amount }
+    val totalsByAccount = remember(counted) { counted.groupBy { it.accountId }.mapValues { (_, rows) -> rows.sumOf { it.amount } } }
     val surface = MaterialTheme.colorScheme.surfaceContainer
     val unassigned = stringResource(R.string.unmapped)
 
@@ -168,7 +174,7 @@ internal fun DashboardCategoryTransactions(
                                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                                    val amount = rows.sumOf { it.amount }
+                                    val amount = totalsByAccount[accountId] ?: 0L
                                     Text(format(amount), color = if (amount < 0) colors.expense else colors.income,
                                         fontWeight = FontWeight.Bold)
                                 }
@@ -193,7 +199,9 @@ internal fun DashboardCategoryTransactions(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(entry.date.format(dateFormat), textAlign = TextAlign.End,
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(format(entry.amount), color = if (entry.amount < 0) colors.expense else colors.income,
+                                    Text(format(entry.amount), color = if (futureAfter != null && entry.date > futureAfter)
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        else if (entry.amount < 0) colors.expense else colors.income,
                                         fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }

@@ -34,14 +34,14 @@ class LegacyPasswordPreferenceDialogFragmentCompat :
 
     override fun onDialogClosed(positiveResult: Boolean) {
         if (positiveResult) {
+            val preferences = (requireContext().applicationContext as MyApplication).appComponent.prefHandler()
             if (boolProtect && strPass1 != null && strPass1 == strPass2) {
-                val hash = Utils.md5(strPass1)
-                (requireContext().applicationContext as MyApplication).appComponent.prefHandler()
-                    .putString(PrefKey.SET_PASSWORD, hash)
+                preferences.putString(PrefKey.SET_PASSWORD, Utils.md5(strPass1))
+                preferences.putBoolean(PrefKey.BIOMETRIC_UNLOCK_FIRST, false)
             }
             if (!boolProtect) {
-                (requireContext().applicationContext as MyApplication).appComponent.prefHandler()
-                    .putBoolean(PrefKey.BIOMETRIC_UNLOCK, false)
+                preferences.putBoolean(PrefKey.BIOMETRIC_UNLOCK, false)
+                preferences.putBoolean(PrefKey.BIOMETRIC_UNLOCK_FIRST, false)
             }
             (getPreference() as LegacyPasswordPreference).setValue(boolProtect)
         }

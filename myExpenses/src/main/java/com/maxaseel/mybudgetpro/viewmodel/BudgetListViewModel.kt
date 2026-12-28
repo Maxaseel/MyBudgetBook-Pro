@@ -38,6 +38,14 @@ import com.maxaseel.mybudgetpro.viewmodel.BudgetViewModel2.Companion.aggregateNe
 import com.maxaseel.mybudgetpro.viewmodel.data.Budget
 import com.maxaseel.mybudgetpro.viewmodel.data.getLabelForBudgetType
 import timber.log.Timber
+import com.maxaseel.mybudgetpro.db2.loadBudgetProgress
+import com.maxaseel.mybudgetpro.model.Grouping as BudgetGrouping
+import com.maxaseel.mybudgetpro.provider.DatabaseConstants
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class BudgetListViewModel(application: Application) : BudgetViewModel(application) {
     private val groupingSortKey = stringPreferencesKey("budgetListGrouping")
@@ -159,6 +167,55 @@ class BudgetListViewModel(application: Application) : BudgetViewModel(applicatio
                     spent to allocated
                 }
             }
+
+    internal suspend fun projectedBudgetRemainders(
+        budgets: List<Budget>,
+        start: LocalDate,
+        end: LocalDate,
+        today: LocalDate
+    ): List<Long> = withContext(Dispatchers.IO) {
+        val first = maxOf(start, today.plusDays(1))
+        if (first > end) return@withContext emptyList()
+        val periods = mutableMapOf<BudgetGrouping, Set<Pair<Int, Int>>>()
+        budgets.flatMap { budget ->
+            if (budget.grouping == BudgetGrouping.NONE) {
+                if (budget.start == null || budget.end == null ||
+                    budget.start > end || budget.end < first
+                ) emptyList()
+                else listOfNotNull(repository.loadBudgetProgress(budget.id, null)?.remainingBudget)
+            } else {
+                periods.getOrPut(budget.grouping) { budgetPeriods(budget.grouping, first, end) }
+                    .mapNotNull { period ->
+                        repository.loadBudgetProgress(budget.id, period)
+                            ?.takeIf { it.groupInfo.duration.end >= first && it.allocated > 0 }
+                            ?.remainingBudget
+                    }
+            }
+        }
+    }
+
+    private fun budgetPeriods(
+        grouping: BudgetGrouping,
+        first: LocalDate,
+        end: LocalDate
+    ): Set<Pair<Int, Int>> = buildSet {
+        var day = first
+        while (day <= end) {
+            val epoch = day.atStartOfDay(ZoneId.systemDefault()).toEpochSecond().toString()
+            val (year, second) = with(DatabaseConstants) {
+                when (grouping) {
+                    BudgetGrouping.DAY -> yearForColumn(epoch) to dayForColumn(epoch)
+                    BudgetGrouping.WEEK -> yearOfWeekStartForColumn(epoch) to weekForColumn(epoch)
+                    BudgetGrouping.MONTH -> yearOfMonthStartForColumn(epoch) to monthForColumn(epoch)
+                    BudgetGrouping.YEAR -> yearOfYearStartForColumn(epoch) to "0"
+                    BudgetGrouping.NONE -> error("Fixed budgets have no recurring period")
+                }
+            }
+            contentResolver.query(TransactionProvider.DUAL_URI, arrayOf(year, second),
+                null, null, null)?.use { if (it.moveToFirst()) add(it.getInt(0) to it.getInt(1)) }
+            day = day.plusDays(1)
+        }
+    }
 
     val allBudgets
         get() = dataGrouped.value.second.flatMap { it.second }

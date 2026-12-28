@@ -30,6 +30,15 @@
     <string name="dashboard_today">Today</string>
     <string name="dashboard_view_options">View options</string>
     <string name="dashboard_hide_future">Hide future transactions</string>
+    <string name="dashboard_daily_balance">Daily balance</string>
+    <string name="dashboard_daily_balance_description">Show daily balances. Future transactions stay visible in gray and are excluded from the balance.</string>
+    <string name="dashboard_hide_future_description">Hide future transactions from the list and exclude them from the balance.</string>
+    <string name="dashboard_include_budgets">Include budgets in balance</string>
+    <string name="dashboard_include_budgets_description">Deduct the unspent budgets for upcoming periods from the projected cash flow.</string>
+    <string name="dashboard_exhaust_budgets">Spend budgets in full</string>
+    <string name="dashboard_exhaust_budgets_description">Reserve the full unspent amount of each budget, even if other budgets are overspent. Overspent budgets do not reduce this reserve.</string>
+    <string name="dashboard_ignore_transfers">Ignore transfers</string>
+    <string name="dashboard_ignore_transfers_description">Exclude transfers from cash flow. The current balance always includes transfers so it reflects the account balance.</string>
     <string name="dashboard_changelog">Recent changes</string>
     <string name="dashboard_support">Support</string>
     <string name="dashboard_hide_amounts">Hide amounts</string>
@@ -93,6 +102,8 @@
     <string name="security_delay_one_minute">1 minute</string>
     <string name="security_delay_seconds">%1$d seconds</string>
     <string name="security_delay_minutes">%1$d minutes</string>
+    <string name="security_auto_confirm_password">Automatically confirm password</string>
+    <string name="security_auto_confirm_password_summary">Confirm the app password as soon as it is entered correctly.</string>
     <string name="security_biometric">Biometric authentication</string>
     <string name="security_biometric_summary">Unlock with an enrolled biometric after setting an app password.</string>
     <string name="security_use_biometric">Use biometric</string>
@@ -104,4 +115,17 @@
     <string name="selection_count">%1$d transactions</string>
     <string name="dashboard_deselect_all_accounts">Deselect all</string>
     <string name="dashboard_invert_account_selection">Invert selection</string>
+    <string name="dashboard_view_options_help">These options control the list and projected cash flow. They do not edit transactions or budgets.</string>
+    <string name="statistics_group_by">Group by</string>
+    <string name="statistics_sort_by">Sort by</string>
+    <string name="statistics_sort_name">Name</string>
+    <string name="statistics_accounts_cash_flow">Accounts (cash flow)</string>
+    <string name="statistics_accounts_balance">Accounts (current balance)</string>
+    <string name="statistics_daily_description">Include future transactions in the balance and show their amounts in gray.</string>
+    <string name="statistics_hide_future_description">Hide future transactions from the list without changing what is included in the totals.</string>
+    <string name="statistics_exhaust_description">Keep overspent budgets in the projected balance calculation.</string>
+    <string name="statistics_budget_description">Apply budget remainders for upcoming periods to the projected balance.</string>
+    <string name="statistics_options_help">Display options affect statistics for the selected period. Grouping and sorting change how its rows are shown.</string>
+    <string name="security_biometric_future">Use biometrics in the future</string>
+    <string name="security_no_recovery_question">No recovery question has been set.</string>
 </resources>

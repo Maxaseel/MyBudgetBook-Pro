@@ -43,14 +43,16 @@ class ScreenshotProtectionTest {
     }
 
     @Test
-    fun existingProtectionAndScreenshotPreferenceArePreserved() {
-        preferences.putBoolean(PrefKey.PROTECTION_LEGACY, true)
-        assertThat(preferences.shouldSecureWindow).isTrue()
-        preferences.putBoolean(PrefKey.PROTECTION_ALLOW_SCREENSHOT, true)
-        assertThat(preferences.shouldSecureWindow).isFalse()
-        preferences.putBoolean(PrefKey.BLOCK_SCREENSHOTS, true)
-        assertThat(preferences.shouldSecureWindow).isTrue()
-        preferences.putBoolean(PrefKey.BLOCK_SCREENSHOTS, false)
-        assertThat(preferences.shouldSecureWindow).isFalse()
+    fun appLockDoesNotImplicitlyBlockScreenshots() {
+        for (lock in listOf(PrefKey.PROTECTION_LEGACY, PrefKey.PROTECTION_DEVICE_LOCK_SCREEN)) {
+            preferences.putBoolean(lock, true)
+            assertThat(preferences.isProtected).isTrue()
+            assertThat(preferences.shouldSecureWindow).isFalse()
+            preferences.putBoolean(PrefKey.BLOCK_SCREENSHOTS, true)
+            assertThat(preferences.shouldSecureWindow).isTrue()
+            preferences.putBoolean(lock, false)
+            assertThat(preferences.shouldSecureWindow).isTrue()
+            preferences.putBoolean(PrefKey.BLOCK_SCREENSHOTS, false)
+        }
     }
 }

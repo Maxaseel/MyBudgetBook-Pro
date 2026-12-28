@@ -41,7 +41,7 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.view.ContextThemeWrapper
@@ -64,6 +64,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import com.evernote.android.state.State
 import com.evernote.android.state.StateSaver
 import com.google.android.material.color.DynamicColors
@@ -176,8 +177,9 @@ abstract class BaseActivity :
     OnSharedPreferenceChangeListener,
     OcrHost {
     private var snackBar: Snackbar? = null
-    private var pwDialog: AlertDialog? = null
-    private var biometricInProgress = false
+    private var pwDialog: AppCompatDialog? = null
+    private var biometricCallback: BiometricPrompt.AuthenticationCallback? = null
+    private var biometricFallbackPending = false
 
     private var focusAfterRestoreInstanceState: Pair<Int, Int>? = null
 
@@ -668,7 +670,7 @@ abstract class BaseActivity :
                 }
                 confirmCredentialResult = null
             } ?: run {
-                if (!biometricInProgress && requireApplication().shouldLock(this)) {
+                if (!biometricFallbackPending && biometricCallback == null && requireApplication().shouldLock(this)) {
                     confirmCredentials(CONFIRM_DEVICE_CREDENTIALS_UNLOCK_REQUEST)
                 }
             }
@@ -740,64 +742,104 @@ abstract class BaseActivity :
             }
         } else if (prefHandler.getBoolean(PrefKey.PROTECTION_LEGACY, true)) {
             if (shouldHideWindow) hideWindow()
-            // A settings confirmation may be canceled; the app unlock prompt must still lock the task.
-            // Recreate the dialog so that neither its cancel behavior nor its input leaks between uses.
-            pwDialog?.dismiss()
-            pwDialog = DialogUtils.passwordDialog(this, managingProtection && !shouldLock && !shouldHideWindow)
-            DialogUtils.showPasswordDialog(this, pwDialog, legacyUnlockCallback)
-            if (shouldLock) {
-                requireApplication().lock()
-            }
+            if (shouldLock) requireApplication().lock()
             val canUseBiometric = requestCode == CONFIRM_DEVICE_CREDENTIALS_UNLOCK_REQUEST &&
-                legacyUnlockCallback == null &&
-                prefHandler.isBiometricUnlockEnabled &&
-                BiometricManager.from(this).canAuthenticate(
-                    BiometricManager.Authenticators.BIOMETRIC_STRONG
-                ) == BiometricManager.BIOMETRIC_SUCCESS
-            pwDialog?.findViewById<View>(R.id.biometric_unlock)?.apply {
-                visibility = if (canUseBiometric) View.VISIBLE else View.GONE
+                legacyUnlockCallback == null && canUseBiometricUnlock()
+            if (canUseBiometric && prefHandler.getBoolean(PrefKey.BIOMETRIC_UNLOCK_FIRST, false)) {
+                authenticateWithBiometric()
+            } else {
+                showLegacyPassword(
+                    canCancel = managingProtection && !shouldLock && !shouldHideWindow,
+                    offerBiometric = canUseBiometric,
+                    callback = legacyUnlockCallback
+                )
+            }
+        }
+    }
+
+    protected open fun canUseBiometricUnlock() =
+        prefHandler.isBiometricUnlockEnabled &&
+            BiometricManager.from(this).canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG
+            ) == BiometricManager.BIOMETRIC_SUCCESS
+
+    private fun showLegacyPassword(
+        canCancel: Boolean = false,
+        offerBiometric: Boolean,
+        retryBiometric: Boolean = false,
+        callback: PasswordDialogUnlockedCallback? = null
+    ) {
+        // Recreate to keep settings confirmation and app unlock input/cancellation separate.
+        pwDialog?.dismiss()
+        val dialog = DialogUtils.passwordDialog(this, canCancel, offerBiometric)
+        pwDialog = dialog
+        DialogUtils.showPasswordDialog(this, dialog, callback, offerBiometric)
+        if (retryBiometric) {
+            dialog.findViewById<View>(R.id.biometric_unlock)?.apply {
+                visibility = View.VISIBLE
                 setOnClickListener { authenticateWithBiometric() }
             }
         }
     }
 
+    private fun showBiometricFallback() {
+        biometricFallbackPending = false
+        if (requireApplication().isLocked) {
+            val available = canUseBiometricUnlock()
+            showLegacyPassword(offerBiometric = available, retryBiometric = available)
+        }
+    }
+
     private fun authenticateWithBiometric() {
-        if (biometricInProgress || !requireApplication().isLocked) return
+        if (biometricCallback != null || !requireApplication().isLocked) return
+        pwDialog?.dismiss()
+        pwDialog = null
         val callback = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                biometricInProgress = false
+                if (biometricCallback !== this) return
+                biometricCallback = null
                 if (!isFinishing && !isDestroyed && !isChangingConfigurations &&
                     lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-                    requireApplication().isLocked
+                    requireApplication().isLocked && prefHandler.isBiometricUnlockEnabled
                 ) {
-                    pwDialog?.dismiss()
                     requireApplication().unlock()
                     showWindow()
+                } else {
+                    fallBackFromBiometric()
                 }
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                biometricInProgress = false
-                if (!isFinishing && !isDestroyed && !isChangingConfigurations &&
-                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-                    requireApplication().isLocked && pwDialog?.isShowing != true
-                ) {
-                    confirmCredentials(CONFIRM_DEVICE_CREDENTIALS_UNLOCK_REQUEST)
-                }
+                if (biometricCallback !== this) return
+                biometricCallback = null
+                fallBackFromBiometric()
             }
         }
+        biometricCallback = callback
+        try {
+            startBiometricAuthentication(callback)
+        } catch (_: IllegalStateException) {
+            biometricCallback = null
+            fallBackFromBiometric()
+        }
+    }
+
+    private fun fallBackFromBiometric() {
+        if (isFinishing || isDestroyed || isChangingConfigurations || !requireApplication().isLocked) return
+        biometricFallbackPending = true
+        lifecycleScope.launch {
+            lifecycle.withResumed { showBiometricFallback() }
+        }
+    }
+
+    protected open fun startBiometricAuthentication(callback: BiometricPrompt.AuthenticationCallback) {
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), callback)
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.security_biometric))
             .setNegativeButtonText(getString(R.string.security_use_password))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
-        biometricInProgress = true
-        try {
-            prompt.authenticate(promptInfo)
-        } catch (_: IllegalStateException) {
-            biometricInProgress = false
-        }
+        prompt.authenticate(promptInfo)
     }
 
     open fun showDeviceLockScreenWarning() {
@@ -819,14 +861,7 @@ abstract class BaseActivity :
         sharedPreferences: SharedPreferences,
         key: String?
     ) {
-        if (key != null && prefHandler.matches(
-                key,
-                PrefKey.BLOCK_SCREENSHOTS,
-                PrefKey.PROTECTION_ALLOW_SCREENSHOT,
-                PrefKey.PROTECTION_DEVICE_LOCK_SCREEN,
-                PrefKey.PROTECTION_LEGACY
-            )
-        ) {
+        if (key != null && prefHandler.matches(key, PrefKey.BLOCK_SCREENSHOTS)) {
             if (prefHandler.shouldSecureWindow) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             } else {
@@ -843,8 +878,6 @@ abstract class BaseActivity :
                 PrefKey.GROUP_WEEK_STARTS,
                 PrefKey.GROUP_YEAR_STARTS,
                 PrefKey.HOME_CURRENCY,
-                PrefKey.PROTECTION_ALLOW_SCREENSHOT,
-                PrefKey.BLOCK_SCREENSHOTS,
                 PrefKey.PROTECTION_DEVICE_LOCK_SCREEN,
                 PrefKey.PROTECTION_LEGACY,
                 PrefKey.UI_FONT_SIZE,

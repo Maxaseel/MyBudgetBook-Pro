@@ -15,15 +15,14 @@
             android:key="@string/pref_biometric_unlock_key"
             android:title="@string/security_biometric"
             android:summary="@string/security_biometric_summary" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="@string/pref_auto_confirm_password_key"
+            android:title="@string/security_auto_confirm_password"
+            android:summary="@string/security_auto_confirm_password_summary" />
         <Preference
             android:key="@string/pref_protection_delay_seconds_key"
             android:title="@string/pref_protection_delay_seconds_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="@string/pref_protection_allow_screenshot_key"
-            android:summaryOff="@string/disabled"
-            android:summaryOn="@string/enabled"
-            android:title="@string/screenshot" />
         <com.maxaseel.mybudgetpro.preference.LegacyPasswordPreference
             android:key="@string/pref_protection_password_key"
             android:title="@string/pref_protection_password_title" />

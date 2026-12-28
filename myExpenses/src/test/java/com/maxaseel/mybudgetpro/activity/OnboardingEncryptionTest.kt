@@ -129,6 +129,18 @@ class OnboardingEncryptionTest {
                 .performClick()
             composeTestRule.waitForIdle()
 
+            scenario.onActivity { activity ->
+                val vm = ViewModelProvider(activity)[OnboardingViewModel::class.java]
+                assertThat(vm.uiState.value.safeguards.sqlEncrypt).isTrue()
+            }
+            composeTestRule.onNodeWithText(targetContext.getString(R.string.encrypt_database))
+                .performClick()
+            composeTestRule.waitForIdle()
+
+            scenario.onActivity { activity ->
+                val vm = ViewModelProvider(activity)[OnboardingViewModel::class.java]
+                assertThat(vm.uiState.value.safeguards.sqlEncrypt).isFalse()
+            }
             composeTestRule.onNodeWithText(targetContext.getString(R.string.encrypt_database))
                 .performClick()
             composeTestRule.waitForIdle()
@@ -250,7 +262,7 @@ class OnboardingEncryptionTest {
                 val vm = ViewModelProvider(activity)[OnboardingViewModel::class.java]
                 assertThat(vm.uiState.value.currentStep).isEqualTo(OnboardingStep.RestoreBackup)
                 assertThat(vm.uiState.value.restore.encryptDatabase).isTrue()
-                assertThat(vm.uiState.value.safeguards.sqlEncrypt).isFalse()
+                assertThat(vm.uiState.value.safeguards.sqlEncrypt).isTrue()
                 assertThat(activity.prefHandler.encryptDatabase).isFalse()
                 activity.setupFromBackup("test-sync-account", "backup.zip", null)
             }
@@ -302,9 +314,6 @@ class OnboardingEncryptionTest {
             ).performClick()
             composeTestRule.waitForIdle()
 
-            composeTestRule.onNodeWithText(targetContext.getString(R.string.encrypt_database))
-                .performClick()
-            composeTestRule.waitForIdle()
 
             composeTestRule.onNodeWithTag(TestTags.Onboarding.SAFEGUARDS_NEXT)
                 .performScrollTo()
@@ -569,6 +578,7 @@ class OnboardingEncryptionTest {
         ).use { scenario ->
             scenario.onActivity { activity ->
                 ViewModelProvider(activity)[OnboardingViewModel::class.java]
+                    .apply { setSqlEncrypt(false) }
                     .saveAccountAndComplete(
                         Account(
                             label = "Retried Gold",
@@ -717,6 +727,7 @@ class OnboardingEncryptionTest {
         ).use { scenario ->
             scenario.onActivity { activity ->
                 ViewModelProvider(activity)[OnboardingViewModel::class.java]
+                    .apply { setSqlEncrypt(false) }
                     .selectPath(OnboardingPath.BANKING)
             }
             composeTestRule.waitForIdle()
