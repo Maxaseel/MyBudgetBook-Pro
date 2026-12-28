@@ -137,6 +137,14 @@
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/exportXlsxColumns"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/export_xlsx_columns"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/exportPdfColumns"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"

@@ -29,6 +29,8 @@ import com.maxaseel.mybudgetpro.export.PdfExporter
 import com.maxaseel.mybudgetpro.export.PdfHeaderStyle
 import com.maxaseel.mybudgetpro.export.PdfColumn
 import com.maxaseel.mybudgetpro.export.XlsxExporter
+import com.maxaseel.mybudgetpro.export.XlsxColumn
+import com.maxaseel.mybudgetpro.export.xlsxHasAllColumns
 import com.maxaseel.mybudgetpro.export.JSONExporter
 import com.maxaseel.mybudgetpro.export.QifExporter
 import com.maxaseel.mybudgetpro.export.createFileFailure
@@ -74,6 +76,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
         const val KEY_EXPORT_FILTER = "export_extra_filter"
         const val KEY_EXPORT_NEWEST_FIRST = "export_newest_first"
         const val KEY_PDF_COLUMNS = "export_pdf_columns"
+        const val KEY_XLSX_COLUMNS = "export_xlsx_columns"
         const val KEY_PDF_HEADER_COLOR = "export_pdf_header_color"
         const val KEY_PDF_HEADER_SIZE = "export_pdf_header_size"
 
@@ -97,10 +100,14 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
             _result.update {
                 format to buildList {
                     val application = getApplication<MyApplication>()
+                    val xlsxColumns = args.getStringArray(KEY_XLSX_COLUMNS)
+                        ?.map { XlsxColumn.valueOf(it) }?.distinct() ?: XlsxColumn.entries
+                    val partialXlsx = format == ExportFormat.XLSX && !xlsxHasAllColumns(xlsxColumns)
                     val deleteP = args.getBoolean(KEY_DELETE_P) && canResetAfterExport(
                         format,
                         BundleCompat.getParcelable(args, KEY_EXPORT_PERIOD, Criterion::class.java) != null,
-                        BundleCompat.getParcelable(args, KEY_EXPORT_FILTER, Criterion::class.java) != null
+                        BundleCompat.getParcelable(args, KEY_EXPORT_FILTER, Criterion::class.java) != null ||
+                            partialXlsx
                     )
                     val notYetExportedP = args.getBoolean(KEY_NOT_YET_EXPORTED_P)
                     val mergeP = args.getBoolean(KEY_MERGE_P)
@@ -289,7 +296,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
 
                                             ExportFormat.XLSX -> XlsxExporter(
                                                 account, currencyContext, filter, notYetExportedP,
-                                                dateFormat, decimalSeparator
+                                                dateFormat, decimalSeparator, xlsxColumns
                                             )
 
                                             ExportFormat.PDF, ExportFormat.PDF_SUMMARY -> PdfExporter(
@@ -364,7 +371,9 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                                 ?.let { Result.success(it) }
                                                 ?: Result.failure(createFileFailure(localizedContext, destDir, fileName))
                                         }
-                                    (if (mergeXlsx) XlsxExporter.writeWorkbook(localizedContext, destination, xlsxRows)
+                                    (if (mergeXlsx) XlsxExporter.writeWorkbook(
+                                        localizedContext, destination, xlsxRows, xlsxColumns
+                                    )
                                     else PdfExporter.writePdf(localizedContext, destination, xlsxRows, format == ExportFormat.PDF_SUMMARY, pdfColumns, decimalSeparator, pdfHeaderStyle)).onSuccess {
                                         add(it)
                                         publishProgress("..." + localizedContext.getString(R.string.export_sdcard_success, it.displayName))
@@ -407,7 +416,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                                         } else {
                                             reset(a, filter, handleDelete, fileName)
                                         }
-                                    } else if (shouldMarkExported(format)) {
+                                    } else if (shouldMarkExported(format) && !partialXlsx) {
                                         repository.markAsExported(a.id, filter)
                                     }
                                 } catch (e: Exception) {

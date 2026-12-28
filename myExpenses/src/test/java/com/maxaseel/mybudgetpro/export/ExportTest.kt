@@ -1136,6 +1136,57 @@ class ExportTest : BaseTestWithRepository() {
     }
 
     @Test
+    fun excelSelectedColumnsMatchHeadersAndMergedRows() {
+        val first = buildAccount1()
+        val second = buildAccount2()
+        repository.insertTransaction(first.id, expense1, date = base, comment = "First selected note")
+        repository.insertTransaction(second.id, income1, date = base, comment = "Second selected note")
+        val columns = listOf(XlsxColumn.NOTES, XlsxColumn.AMOUNT)
+        val rows = listOf(first, second).map { account ->
+            val file = File.createTempFile("xlsx-columns-", ".xml", context.cacheDir)
+            val exporter = XlsxExporter(account, currencyContext, null, false, "dd/MM/yyyy", '.', columns)
+            expect.that(exporter.exportRows(context, file).isSuccess).isTrue()
+            file
+        }
+        try {
+            expect.that(XlsxExporter.writeWorkbook(context, lazyFile, rows, columns).isSuccess).isTrue()
+            val sheet = workbookSheet()
+            val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(sheet.byteInputStream())
+            val rowElements = document.getElementsByTagName("row")
+            expect.that(rowElements.length).isEqualTo(3)
+            val header = rowElements.item(0) as org.w3c.dom.Element
+            val headerCells = header.getElementsByTagName("c")
+            expect.that(headerCells.length).isEqualTo(2)
+            expect.that(headerCells.item(0).textContent).isEqualTo(context.getString(R.string.notes))
+            expect.that(headerCells.item(1).textContent).isEqualTo(context.getString(R.string.amount))
+            for (index in 1 until rowElements.length) {
+                val cells = (rowElements.item(index) as org.w3c.dom.Element).getElementsByTagName("c")
+                expect.that(cells.length).isEqualTo(2)
+                expect.that((cells.item(1) as org.w3c.dom.Element).getAttribute("t")).isEqualTo("n")
+            }
+            expect.that(sheet).contains("First selected note")
+            expect.that(sheet).contains("Second selected note")
+            expect.that(sheet).doesNotContain("Account 1")
+        } finally {
+            rows.forEach { it.delete() }
+        }
+    }
+
+    @Test
+    fun excelRequiresColumnsBeforeOpeningDestination() {
+        var opened = false
+        val destination = lazy {
+            opened = true
+            Result.success(DocumentFile.fromFile(outFile))
+        }
+        expect.that(XlsxExporter.writeWorkbook(context, destination, emptyList(), emptyList()).isFailure).isTrue()
+        expect.that(opened).isFalse()
+        expect.that(xlsxHasAllColumns(XlsxColumn.entries)).isTrue()
+        expect.that(xlsxHasAllColumns(listOf(XlsxColumn.NOTES, XlsxColumn.AMOUNT))).isFalse()
+    }
+
+    @Test
     fun pdfRowsRespectDateFilterAndPreserveArabicNotesAndReferences() {
         val account = buildAccount1()
         val date = base.toLocalDate()

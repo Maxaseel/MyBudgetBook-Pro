@@ -60,6 +60,7 @@ import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.util.AmountDisplay
 import com.maxaseel.mybudgetpro.util.InputMediaFolder
+import com.maxaseel.mybudgetpro.util.ExportFolder
 import com.maxaseel.mybudgetpro.activity.BaseMyExpenses
 import com.maxaseel.mybudgetpro.activity.PickCategoryContract
 import com.maxaseel.mybudgetpro.databinding.ExportDialogBinding
@@ -68,6 +69,8 @@ import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8_BOM
 import com.maxaseel.mybudgetpro.export.PdfHeaderStyle
 import com.maxaseel.mybudgetpro.export.PdfColumn
+import com.maxaseel.mybudgetpro.export.XlsxColumn
+import com.maxaseel.mybudgetpro.export.xlsxHasAllColumns
 import com.maxaseel.mybudgetpro.export.defaultPdfColumns
 import com.maxaseel.mybudgetpro.export.pdfExportIsReady
 import com.maxaseel.mybudgetpro.model.AccountGrouping
@@ -98,6 +101,7 @@ import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_A
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_FILTER
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_EXPORT_NEWEST_FIRST
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_PDF_COLUMNS
+import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_XLSX_COLUMNS
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_PDF_HEADER_COLOR
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_PDF_HEADER_SIZE
 import com.maxaseel.mybudgetpro.util.Utils
@@ -134,6 +138,7 @@ class ExportDialogFragment :
     private var selectedAccountLabels: String? = null
     private var newestFirst = false
     private var pdfColumns: List<PdfColumn> = defaultPdfColumns
+    private var xlsxColumns: List<XlsxColumn> = XlsxColumn.entries
     private var pdfColumnsConfirmed = false
     private var pdfHeaderColor = PdfHeaderStyle.DEFAULT_COLOR
     private var pdfHeaderSize = PdfHeaderStyle.DEFAULT_FONT_SIZE
@@ -150,8 +155,12 @@ class ExportDialogFragment :
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         if (uri != null) {
-            exportFolder = uri
-            updateFolderDisplay()
+            runCatching { ExportFolder.remember(requireContext(), uri) }
+                .onSuccess {
+                    exportFolder = uri
+                    updateFolderDisplay()
+                }
+                .onFailure { showSnackBar(R.string.export_folder_access_error) }
         }
     }
 
@@ -166,6 +175,7 @@ class ExportDialogFragment :
         outState.putString(STATE_ACCOUNT_LABELS, selectedAccountLabels)
         outState.putBoolean(KEY_EXPORT_NEWEST_FIRST, newestFirst)
         outState.putStringArray(KEY_PDF_COLUMNS, pdfColumns.map { it.name }.toTypedArray())
+        outState.putStringArray(KEY_XLSX_COLUMNS, xlsxColumns.map { it.name }.toTypedArray())
         outState.putBoolean(STATE_PDF_COLUMNS_CONFIRMED, pdfColumnsConfirmed)
         outState.putInt(KEY_PDF_HEADER_COLOR, pdfHeaderColor)
         outState.putInt(KEY_PDF_HEADER_SIZE, pdfHeaderSize)
@@ -253,7 +263,7 @@ class ExportDialogFragment :
         untilDate = savedInstanceState?.getString(STATE_UNTIL)?.let(LocalDate::parse)
         exportFolder = savedInstanceState?.let {
             BundleCompat.getParcelable(it, KEY_EXPORT_DIRECTORY, Uri::class.java)
-        }
+        } ?: ExportFolder.uri(requireContext())
         category = savedInstanceState?.let { BundleCompat.getParcelable(it, STATE_CATEGORY, CategoryCriterion::class.java) }
         selectedAccounts = savedInstanceState?.getLongArray(STATE_ACCOUNTS)
         selectedAccountLabels = savedInstanceState?.getString(STATE_ACCOUNT_LABELS)
@@ -261,6 +271,9 @@ class ExportDialogFragment :
         pdfColumns = savedInstanceState?.getStringArray(KEY_PDF_COLUMNS)?.mapNotNull { name ->
             PdfColumn.entries.firstOrNull { it.name == name }
         } ?: defaultPdfColumns
+        xlsxColumns = savedInstanceState?.getStringArray(KEY_XLSX_COLUMNS)?.mapNotNull { name ->
+            XlsxColumn.entries.firstOrNull { it.name == name }
+        } ?: XlsxColumn.entries
         pdfColumnsConfirmed = savedInstanceState?.getBoolean(STATE_PDF_COLUMNS_CONFIRMED) ?: false
         pdfHeaderColor = savedInstanceState?.getInt(KEY_PDF_HEADER_COLOR, PdfHeaderStyle.DEFAULT_COLOR) ?: PdfHeaderStyle.DEFAULT_COLOR
         pdfHeaderSize = savedInstanceState?.getInt(KEY_PDF_HEADER_SIZE, PdfHeaderStyle.DEFAULT_FONT_SIZE) ?: PdfHeaderStyle.DEFAULT_FONT_SIZE
@@ -279,12 +292,14 @@ class ExportDialogFragment :
                     picker.dismiss()
                     if ((selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY) && !pdfColumnsConfirmed) {
                         binding.exportPdfColumns.post { if (isAdded) showPdfColumns() }
+                    } else if (selectedFormat == ExportFormat.XLSX) {
+                        binding.exportXlsxColumns.post { if (isAdded) showXlsxColumns() }
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
-        binding.exportFolder.setOnClickListener { selectExportFolder.launch(null) }
+        binding.exportFolder.setOnClickListener { selectExportFolder.launch(exportFolder) }
         binding.exportSort.text = getString(if (newestFirst) R.string.export_date_newest else R.string.export_date_oldest)
         binding.exportSort.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
@@ -305,6 +320,7 @@ class ExportDialogFragment :
         }
         binding.exportAccounts.setOnClickListener { chooseAccounts() }
         binding.exportPdfColumns.setOnClickListener { showPdfColumns() }
+        binding.exportXlsxColumns.setOnClickListener { showXlsxColumns() }
         val filterWatcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateResetAvailability()
@@ -602,6 +618,7 @@ class ExportDialogFragment :
         val format = selectedFormat
         if (!isPeriodValid()) return
         if (!pdfExportIsReady(format, pdfColumns, pdfColumnsConfirmed)) return
+        if (format == ExportFormat.XLSX && xlsxColumns.isEmpty()) return
         val dateFormat = binding.dateFormat.text.toString()
         val timeFormat = binding.timeFormat.text.toString()
         val decimalSeparator = if (binding.separator.checkedButtonId == R.id.dot) '.' else ','
@@ -703,10 +720,17 @@ class ExportDialogFragment :
                     putInt(KEY_PDF_HEADER_COLOR, pdfHeaderColor)
                     putInt(KEY_PDF_HEADER_SIZE, pdfHeaderSize)
                 }
+                if (format == ExportFormat.XLSX) {
+                    putStringArray(KEY_XLSX_COLUMNS, xlsxColumns.map { it.name }.toTypedArray())
+                }
                 putSerializable(KEY_FORMAT, format)
                 putParcelable(KEY_EXPORT_DIRECTORY, chosenExportFolder())
                 putParcelable(KEY_EXPORT_PERIOD, exportPeriodCriterion(fromDate, untilDate))
-                putBoolean(KEY_DELETE_P, canResetAfterExport(format, hasPeriod(), hasExtraFilters()) && binding.exportDelete.isChecked)
+                putBoolean(
+                    KEY_DELETE_P,
+                    canResetAfterExport(format, hasPeriod(), hasExtraFilters() || hasPartialXlsx()) &&
+                        binding.exportDelete.isChecked
+                )
                 putBoolean(KEY_NOT_YET_EXPORTED_P, binding.exportNotYetExported.isChecked)
                 putString(KEY_DATE_FORMAT, dateFormat)
                 if (splitDateTimeActive) {
@@ -744,6 +768,7 @@ class ExportDialogFragment :
         binding.exportDecimalSeparatorRow.isVisible = selectedFormat != ExportFormat.XLSX &&
             (!(isPdf || selectedFormat == ExportFormat.HTML) || AmountDisplay.read(prefHandler) == null)
         binding.exportPdfColumns.isVisible = isPdf
+        binding.exportXlsxColumns.isVisible = selectedFormat == ExportFormat.XLSX
         binding.exportPdfHeaderColor.isVisible = isPdf
         binding.exportPdfHeaderSize.isVisible = isPdf
         binding.utf8Bom.isVisible = csv
@@ -796,11 +821,17 @@ class ExportDialogFragment :
     private fun hasExtraFilters(): Boolean = category != null ||
         !binding.exportName.text.isNullOrBlank() || !binding.exportReference.text.isNullOrBlank()
 
+    private fun hasPartialXlsx() = selectedFormat == ExportFormat.XLSX && !xlsxHasAllColumns(xlsxColumns)
+
     private fun updateResetAvailability() {
-        val allowed = canResetAfterExport(selectedFormat, hasPeriod(), hasExtraFilters()) &&
-            getAccountInfo().cannotResetConditions.isEmpty()
+        val reasons = getAccountInfo().cannotResetConditions.map { getString(it) } +
+            if (hasPartialXlsx()) listOf(getString(R.string.export_xlsx_partial_no_reset)) else emptyList()
+        val allowed = canResetAfterExport(selectedFormat, hasPeriod(), hasExtraFilters() || hasPartialXlsx()) &&
+            reasons.isEmpty()
         if (!allowed) binding.exportDelete.isChecked = false
         binding.exportDelete.isEnabled = allowed
+        binding.exportDeleteDisabledText.isVisible = reasons.isNotEmpty()
+        binding.exportDeleteDisabledText.text = reasons.joinToString()
     }
 
     private fun updatePdfHeaderStyle() {
@@ -889,6 +920,22 @@ class ExportDialogFragment :
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 pdfColumns = choices.filterIndexed { index, _ -> checked[index] }
                 pdfColumnsConfirmed = true
+                configureButton()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun showXlsxColumns() {
+        val choices = XlsxColumn.entries
+        val checked = BooleanArray(choices.size) { choices[it] in xlsxColumns }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.export_xlsx_columns)
+            .setMultiChoiceItems(choices.map { getString(it.label) }.toTypedArray(), checked) { _, index, value ->
+                checked[index] = value
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                xlsxColumns = choices.filterIndexed { index, _ -> checked[index] }
+                updateResetAvailability()
                 configureButton()
             }
             .setNegativeButton(android.R.string.cancel, null).show()
@@ -983,9 +1030,13 @@ class ExportDialogFragment :
     }
 
     private fun configureButton() {
-        val columnsValid = pdfExportIsReady(selectedFormat, pdfColumns, pdfColumnsConfirmed)
+        val columnsValid = pdfExportIsReady(selectedFormat, pdfColumns, pdfColumnsConfirmed) &&
+            (selectedFormat != ExportFormat.XLSX || xlsxColumns.isNotEmpty())
         binding.error.isVisible = !columnsValid
-        if (!columnsValid) binding.error.setText(R.string.export_pdf_columns_error)
+        if (!columnsValid) binding.error.setText(
+            if (selectedFormat == ExportFormat.XLSX) R.string.export_xlsx_columns_error
+            else R.string.export_pdf_columns_error
+        )
         (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled =
             binding.dateFormat.error == null && binding.timeFormat.error == null &&
             binding.fileName.error == null && isPeriodValid() && columnsValid

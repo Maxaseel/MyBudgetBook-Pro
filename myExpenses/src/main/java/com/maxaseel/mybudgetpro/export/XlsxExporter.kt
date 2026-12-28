@@ -2,6 +2,7 @@ package com.maxaseel.mybudgetpro.export
 
 import android.content.Context
 import android.view.View
+import androidx.annotation.StringRes
 import androidx.documentfile.provider.DocumentFile
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.model.CurrencyContext
@@ -16,6 +17,17 @@ import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+enum class XlsxColumn(@param:StringRes val label: Int) {
+    SPLIT(R.string.split_transaction), DATE(R.string.date), NAME(R.string.payer_or_payee),
+    CATEGORY(R.string.category), ACCOUNT(R.string.account), AMOUNT(R.string.amount),
+    CURRENCY(R.string.currency), NOTES(R.string.notes), NOTES_2(R.string.notes_2),
+    NOTES_3(R.string.notes_3), METHOD(R.string.method), STATUS(R.string.status),
+    REFERENCE(R.string.reference_number), ATTACHMENTS(R.string.attachments), TAGS(R.string.tags)
+}
+
+internal fun xlsxHasAllColumns(columns: Collection<XlsxColumn>): Boolean =
+    columns.toSet() == XlsxColumn.entries.toSet()
+
 /** Streams transaction rows into an Office Open XML workbook. */
 class XlsxExporter(
     account: Account,
@@ -23,8 +35,12 @@ class XlsxExporter(
     filter: Criterion?,
     notYetExportedP: Boolean,
     dateFormat: String,
-    decimalSeparator: Char
+    decimalSeparator: Char,
+    private val columns: List<XlsxColumn> = XlsxColumn.entries
 ) : AbstractExporter(account, currencyContext, filter, notYetExportedP, dateFormat, decimalSeparator, ENCODING_UTF_8) {
+    init {
+        require(columns.isNotEmpty() && columns.distinct().size == columns.size)
+    }
     override val format = ExportFormat.XLSX
     override val useCategoryOfFirstPartForParent = false
     private var styledAmount = false
@@ -38,23 +54,32 @@ class XlsxExporter(
         buildString {
             fun appendRow(dto: TransactionDTO, splitPart: Boolean) {
                 append("<row>")
-                listOf(
-                    if (splitPart) "-" else if (dto.splits != null) "*" else "",
-                    dateFormatter.format(dto.date),
-                    dto.payee.orEmpty(),
-                    dto.transferAccount?.let { "[$it]" }
-                        ?: dto.catId?.let { categoryPaths[it]?.joinToString(" > ") }.orEmpty(),
-                    account.label
-                ).forEach { append(textCell(it)) }
-                append("<c t=\"n\"")
-                if (styledAmount) append(" s=\"1\"")
-                append("><v>").append(dto.amount.toPlainString()).append("</v></c>")
-                listOf(
-                    dto.currency, dto.comment.orEmpty(), dto.comment2.orEmpty(), dto.comment3.orEmpty(), dto.methodLabel.orEmpty(),
-                    dto.status?.name.orEmpty(), dto.referenceNumber.orEmpty(),
-                    dto.attachmentFileNames?.joinToString(", ").orEmpty(),
-                    dto.tagList?.joinToString(", ").orEmpty()
-                ).forEach { append(textCell(it)) }
+                val values = mapOf(
+                    XlsxColumn.SPLIT to if (splitPart) "-" else if (dto.splits != null) "*" else "",
+                    XlsxColumn.DATE to dateFormatter.format(dto.date),
+                    XlsxColumn.NAME to dto.payee.orEmpty(),
+                    XlsxColumn.CATEGORY to (dto.transferAccount?.let { "[$it]" }
+                        ?: dto.catId?.let { categoryPaths[it]?.joinToString(" > ") }.orEmpty()),
+                    XlsxColumn.ACCOUNT to account.label,
+                    XlsxColumn.CURRENCY to dto.currency,
+                    XlsxColumn.NOTES to dto.comment.orEmpty(),
+                    XlsxColumn.NOTES_2 to dto.comment2.orEmpty(),
+                    XlsxColumn.NOTES_3 to dto.comment3.orEmpty(),
+                    XlsxColumn.METHOD to dto.methodLabel.orEmpty(),
+                    XlsxColumn.STATUS to dto.status?.name.orEmpty(),
+                    XlsxColumn.REFERENCE to dto.referenceNumber.orEmpty(),
+                    XlsxColumn.ATTACHMENTS to dto.attachmentFileNames?.joinToString(", ").orEmpty(),
+                    XlsxColumn.TAGS to dto.tagList?.joinToString(", ").orEmpty()
+                )
+                columns.forEach { column ->
+                    if (column == XlsxColumn.AMOUNT) {
+                        append("<c t=\"n\"")
+                        if (styledAmount) append(" s=\"1\"")
+                        append("><v>").append(dto.amount.toPlainString()).append("</v></c>")
+                    } else {
+                        append(textCell(values.getValue(column)))
+                    }
+                }
                 append("</row>")
                 dto.splits?.forEach { appendRow(it, true) }
             }
@@ -73,7 +98,7 @@ class XlsxExporter(
         val rows = File.createTempFile("xlsx-rows-", ".xml", context.cacheDir)
         return try {
             exportRows(context, rows).fold(
-                onSuccess = { writeWorkbook(context, outputStream, listOf(rows)) },
+                onSuccess = { writeWorkbook(context, outputStream, listOf(rows), columns) },
                 onFailure = { Result.failure(it) }
             )
         } finally {
@@ -115,8 +140,10 @@ class XlsxExporter(
         fun writeWorkbook(
             context: Context,
             output: Lazy<Result<DocumentFile>>,
-            rows: List<File>
+            rows: List<File>,
+            columns: List<XlsxColumn> = XlsxColumn.entries
         ): Result<DocumentFile> = runCatching {
+            require(columns.isNotEmpty() && columns.distinct().size == columns.size)
             val custom = context.amountDisplay()?.takeIf { it.mode == "custom" }
             val file = output.value.getOrThrow()
             val stream = context.contentResolver.openOutputStream(file.uri, "w")
@@ -179,12 +206,7 @@ class XlsxExporter(
                     write("<sheetViews><sheetView workbookViewId=\"0\" rightToLeft=\"1\"/></sheetViews>")
                 }
                 write("<sheetData><row>")
-                listOf(
-                    R.string.split_transaction, R.string.date, R.string.payer_or_payee,
-                    R.string.category, R.string.account, R.string.amount, R.string.currency,
-                    R.string.notes, R.string.notes_2, R.string.notes_3, R.string.method, R.string.status, R.string.reference_number,
-                    R.string.attachments, R.string.tags
-                ).forEach { write(textCell(context.getString(it))) }
+                columns.forEach { write(textCell(context.getString(it.label))) }
                 write("</row>")
                 rows.forEach { it.inputStream().use { input -> input.copyTo(zip) } }
                 write("</sheetData></worksheet>")

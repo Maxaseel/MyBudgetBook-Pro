@@ -1279,6 +1279,10 @@
     <string name="export_accounts_error">Could not load accounts</string>
     <string name="pdf_main_category">Main category</string>
     <string name="export_pdf_columns">PDF columns</string>
+    <string name="export_xlsx_columns">Excel columns</string>
+    <string name="export_xlsx_columns_error">Select at least one Excel column.</string>
+    <string name="export_xlsx_partial_no_reset">Deleting transactions requires all Excel columns.</string>
+    <string name="export_folder_access_error">Cannot save access to this folder. Choose a writable folder.</string>
     <string name="export_pdf_columns_error">Select at least one column. The category summary also requires an amount and a category column.</string>
     <string name="export_pdf_page_total">Page total</string>
     <string name="export_pdf_period_summary">Period summary</string>
