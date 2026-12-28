@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,16 +40,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +82,7 @@ class DesignActivity : BaseActivity() {
             Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val design = AppDesign.read(prefHandler)
         setContent {
-            DesignEditor(design, mode, systemDark, onClose = ::finish) { updated, selectedMode ->
+            DesignEditor(design, mode, systemDark, intent.getStringExtra(SEARCH_TARGET), onClose = ::finish) { updated, selectedMode ->
                 prefHandler.putString(PrefKey.APP_DESIGN, updated.encode())
                 prefHandler.putString(PrefKey.UI_THEME, selectedMode)
                 setNightMode(prefHandler, this)
@@ -108,6 +115,7 @@ class DesignActivity : BaseActivity() {
         initial: AppDesign,
         mode: String,
         systemDark: Boolean,
+        searchTarget: String?,
         onClose: () -> Unit,
         onSave: (AppDesign, String) -> Unit
     ) {
@@ -146,6 +154,19 @@ class DesignActivity : BaseActivity() {
             }
         }
         MaterialTheme(colorScheme = baseScheme.withDesign(palette), typography = design.font.typography()) {
+            val searchRequester = remember { BringIntoViewRequester() }
+            val searchColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            val searchOutline = MaterialTheme.colorScheme.primary
+            fun Modifier.searchTarget(key: String): Modifier = if (searchTarget == key) {
+                bringIntoViewRequester(searchRequester).testTag("settings_search_design_target_$key").background(searchColor)
+                    .border(2.dp, searchOutline, RoundedCornerShape(4.dp))
+            } else this
+            LaunchedEffect(searchTarget) {
+                if (searchTarget != null && searchTarget != "design") {
+                    withFrameNanos { }
+                    searchRequester.bringIntoView()
+                }
+            }
             Scaffold(
                 topBar = {
                     TopAppBar(
@@ -173,7 +194,7 @@ class DesignActivity : BaseActivity() {
                     Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(stringResource(R.string.design_font_label), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.design_font_label), Modifier.searchTarget("font"), style = MaterialTheme.typography.labelLarge)
                     Box {
                         OutlinedButton(onClick = { fontsOpen = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(fontTitle(design.font)))
@@ -187,7 +208,7 @@ class DesignActivity : BaseActivity() {
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().searchTarget("automatic"), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(automatic, onCheckedChange = { automatic = it; if (it) dark = systemDark })
                         Text(stringResource(R.string.design_automatic_mode),
                             Modifier.weight(1f).clickable { automatic = !automatic; if (automatic) dark = systemDark })
@@ -195,9 +216,9 @@ class DesignActivity : BaseActivity() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(false to R.string.pref_ui_theme_light, true to R.string.pref_ui_theme_dark).forEach { (value, label) ->
                             if (value == dark) {
-                                Button(onClick = { dark = value }, modifier = Modifier.weight(1f)) { Text(stringResource(label)) }
+                                Button(onClick = { dark = value }, modifier = Modifier.weight(1f).searchTarget(if (value) "dark" else "light")) { Text(stringResource(label)) }
                             } else {
-                                OutlinedButton(onClick = { dark = value }, modifier = Modifier.weight(1f)) { Text(stringResource(label)) }
+                                OutlinedButton(onClick = { dark = value }, modifier = Modifier.weight(1f).searchTarget(if (value) "dark" else "light")) { Text(stringResource(label)) }
                             }
                         }
                     }
@@ -208,7 +229,7 @@ class DesignActivity : BaseActivity() {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     slots.forEach { slot ->
                                         OutlinedButton(
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).searchTarget(slot.name.lowercase(Locale.ROOT)),
                                             onClick = {
                                                 hex = String.format(Locale.ROOT, "#%06X", color(slot) and 0xffffff)
                                                 selectedSlot = slot.name
@@ -265,5 +286,10 @@ class DesignActivity : BaseActivity() {
                 )
             }
         }
+    }
+
+    companion object {
+        const val SEARCH_TARGET = "settingsSearchDesignTarget"
+        const val SEARCH_QUERY = "settingsSearchQuery"
     }
 }

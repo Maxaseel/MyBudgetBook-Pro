@@ -39,7 +39,7 @@
         android:icon="@drawable/account_balance"
         android:title="@string/settings_default_account" android:defaultValue=""
         app:useSimpleSummaryProvider="true" />
-    <Preference android:title="@string/pref_manage_methods_title"
+    <Preference android:key="settings_search_manage_methods" android:persistent="false" android:title="@string/pref_manage_methods_title"
         android:summary="@string/pref_manage_methods_summary">
         <intent android:targetClass="com.maxaseel.mybudgetpro.activity.ManageMethods"
             android:targetPackage="@string/application_id" />
@@ -52,7 +52,7 @@
         android:icon="@drawable/ic_account_circle"
         android:title="@string/settings_default_person" android:defaultValue=""
         app:useSimpleSummaryProvider="true" />
-    <PreferenceCategory android:title="@string/general_reset_settings">
+    <PreferenceCategory android:key="settings_search_general_reset_category" android:title="@string/general_reset_settings">
         <Preference android:key="general_reset_settings"
             android:icon="@drawable/ic_menu_close_clear_cancel"
             android:title="@string/general_reset_action" />

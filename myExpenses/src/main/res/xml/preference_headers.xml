@@ -18,6 +18,11 @@
     xmlns:my="http://schemas.android.com/apk/res-auto">
 
     <Preference
+        android:key="settings_search"
+        android:layout="@layout/settings_search_preference"
+        android:selectable="false" />
+
+    <Preference
         android:fragment="com.maxaseel.mybudgetpro.fragment.preferences.GeneralPreferenceFragment"
         android:key="general"
         android:icon="@drawable/tune"

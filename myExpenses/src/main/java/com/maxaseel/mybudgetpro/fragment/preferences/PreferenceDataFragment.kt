@@ -107,6 +107,7 @@ class PreferenceDataFragment : BasePreferenceFragment() {
                         removeAll()
                         pairs.forEach { (commodity, base) ->
                             Preference(requireContext()).apply {
+                                key = priceHistoryPreferenceKey(commodity.code, base.code)
                                 // Show "BTC (USD)" or similar if not home currency
                                 title =
                                     if (base.code ==

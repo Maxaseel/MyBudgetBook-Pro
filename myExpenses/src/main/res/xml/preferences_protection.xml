@@ -38,7 +38,7 @@
             android:summary="@string/pref_security_question_summary"
             android:title="@string/pref_security_question_title" />
     </PreferenceCategory>
-    <PreferenceCategory android:title="@string/security_other">
+    <PreferenceCategory android:key="settings_search_security_other_category" android:title="@string/security_other">
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="@string/pref_block_screenshots_key"

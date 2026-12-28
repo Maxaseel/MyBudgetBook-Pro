@@ -1274,6 +1274,10 @@
     <string name="selection_update_failed">تعذّر تحديث جميع المعاملات المحددة.</string>
     <string name="external_help_unavailable">المساعدة الخارجية غير متاحة.</string>
     <string name="external_service_unavailable">هذه الخدمة غير متاحة.</string>
+    <string name="settings_search_hint">البحث في الإعدادات</string>
+    <string name="settings_search_results">نتائج البحث</string>
+    <string name="settings_search_no_results">لا توجد إعدادات مطابقة</string>
+    <string name="settings_search_unavailable">هذا الخيار غير متاح حاليًا</string>
     <string name="notes_2">ملاحظات 2</string>
     <string name="notes_3">ملاحظات 3</string>
     <string name="show_additional_notes">إظهار الملاحظات الإضافية</string>

@@ -17,6 +17,27 @@ import com.maxaseel.mybudgetpro.preference.PrefKey
 
 class TwoPanePreference : PreferenceHeaderFragmentCompat() {
 
+    private data class SearchTarget(val fragment: String, val key: String, val query: String)
+    private var pendingSearchTarget: SearchTarget? = null
+    private var openingSearchResult = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pendingSearchTarget = savedInstanceState?.getString(SEARCH_FRAGMENT)?.let { fragment ->
+            val key = savedInstanceState.getString(SEARCH_KEY) ?: return@let null
+            SearchTarget(fragment, key, savedInstanceState.getString(SEARCH_QUERY).orEmpty())
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingSearchTarget?.let {
+            outState.putString(SEARCH_FRAGMENT, it.fragment)
+            outState.putString(SEARCH_KEY, it.key)
+            outState.putString(SEARCH_QUERY, it.query)
+        }
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onCreatePreferenceHeader() = MainPreferenceFragment()
 
     private val initialScreen: String?
@@ -29,7 +50,8 @@ class TwoPanePreference : PreferenceHeaderFragmentCompat() {
             (
                 initialScreen?.let {
                     headerFragment.preferenceScreen.findPreference(it)
-                } ?: super.selectInitialDetailPreference(headerFragment)
+                } ?: headerFragment.preferenceScreen.findPreference<Preference>("general")
+                ?: super.selectInitialDetailPreference(headerFragment)
                 )
                 ?.also { (headerFragment as MainPreferenceFragment).highlightedKey = it.key }
         }
@@ -39,6 +61,7 @@ class TwoPanePreference : PreferenceHeaderFragmentCompat() {
         caller: PreferenceFragmentCompat,
         pref: Preference
     ): Boolean {
+        if (caller is MainPreferenceFragment && !openingSearchResult) pendingSearchTarget = null
         val started = if (headerFragment.isSlideable) {
             startFragment(caller, pref).also {
                 if (it) {
@@ -55,6 +78,36 @@ class TwoPanePreference : PreferenceHeaderFragmentCompat() {
             caller.onLoadPreference(pref.key)
         }
         return true
+    }
+
+    internal fun openSearchResult(preference: Preference, key: String?, query: String) {
+        val fragment = preference.fragment ?: return
+        val detail = getDetailFragment<BasePreferenceFragment>()
+        if (headerFragment.highlightedKey == preference.key && detail?.javaClass?.name == fragment &&
+            (!headerFragment.isSlideable || preference.key != headerFragment.prefHandler.getKey(PrefKey.CATEGORY_SECURITY))
+        ) {
+            if (headerFragment.isSlideable) {
+                requireActivity().title = preference.title
+                setHeaderFocusable(false)
+                slidingPaneLayout.openPane()
+            }
+            if (key != null) detail.highlightAndScrollToPreference(key, query)
+            return
+        }
+        pendingSearchTarget = key?.let { SearchTarget(fragment, it, query) }
+        openingSearchResult = true
+        try {
+            onPreferenceStartFragment(headerFragment, preference)
+        } finally {
+            openingSearchResult = false
+        }
+    }
+
+    internal fun consumeSearchTarget(fragment: BasePreferenceFragment) {
+        val target = pendingSearchTarget ?: return
+        if (fragment.javaClass.name != target.fragment) return
+        pendingSearchTarget = null
+        fragment.highlightAndScrollToPreference(target.key, target.query)
     }
 
     private fun setHeaderFocusable(focusable: Boolean) {
@@ -136,6 +189,9 @@ class TwoPanePreference : PreferenceHeaderFragmentCompat() {
 
     companion object {
         const val KEY_INITIAL_SCREEN = "initialScreen"
+        private const val SEARCH_FRAGMENT = "settingsSearchFragment"
+        private const val SEARCH_KEY = "settingsSearchTarget"
+        private const val SEARCH_QUERY = "settingsSearchQuery"
         fun newInstance(initialScreen: String?) = TwoPanePreference().apply {
             initialScreen?.let {
                 arguments = Bundle().apply {

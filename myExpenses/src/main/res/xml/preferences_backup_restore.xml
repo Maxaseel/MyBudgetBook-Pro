@@ -61,7 +61,7 @@
         android:summary="@string/warning_unencrypted_backup"
         my:isPreferenceVisible="false" />
 
-    <PreferenceCategory android:title="@string/pref_auto_backup_title">
+    <PreferenceCategory android:key="settings_search_auto_backup_category" android:title="@string/pref_auto_backup_title">
         <SwitchPreferenceCompat
             android:key="@string/pref_auto_backup_key"
             android:summary="@string/pref_auto_backup_summary" />

@@ -3,7 +3,10 @@ package com.maxaseel.mybudgetpro.fragment.preferences
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.text.Spanned
+import android.text.style.BackgroundColorSpan
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.annotation.XmlRes
@@ -13,17 +16,22 @@ import androidx.core.view.updatePadding
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreferenceDialogFragment2
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceGroup
 import androidx.recyclerview.widget.RecyclerView
 import javax.inject.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.Help
 import com.maxaseel.mybudgetpro.activity.PreferenceActivity
 import com.maxaseel.mybudgetpro.dialog.HelpDialogFragment
 import com.maxaseel.mybudgetpro.feature.FeatureManager
+import com.maxaseel.mybudgetpro.fragment.TwoPanePreference
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.preference.CalendarListPreferenceDialogFragmentCompat
@@ -32,6 +40,7 @@ import com.maxaseel.mybudgetpro.preference.FontSizeDialogPreference
 import com.maxaseel.mybudgetpro.preference.HeaderPreference
 import com.maxaseel.mybudgetpro.preference.LegacyPasswordPreferenceDialogFragmentCompat
 import com.maxaseel.mybudgetpro.preference.PrefHandler
+import com.maxaseel.mybudgetpro.preference.PrefHandler.Companion.AUTOMATIC_EXCHANGE_RATE_DOWNLOAD_PREF_KEY_PREFIX
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.preference.PreferenceDataStore
 import com.maxaseel.mybudgetpro.preference.SecurityQuestionDialogFragmentCompat
@@ -96,6 +105,62 @@ abstract class BasePreferenceFragment :
             )
             insets
         }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        (parentFragment as? TwoPanePreference)?.consumeSearchTarget(this)
+    }
+
+    internal fun highlightAndScrollToPreference(key: String, query: String) {
+        val preference = findPreference<Preference>(key)
+        if (preference == null && (key.startsWith(PRICE_HISTORY_SEARCH_PREFIX) ||
+                key.startsWith(AUTOMATIC_EXCHANGE_RATE_DOWNLOAD_PREF_KEY_PREFIX))) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                repeat(30) {
+                    delay(100)
+                    if (findPreference<Preference>(key) != null) {
+                        highlightAndScrollToPreference(key, query)
+                        return@launch
+                    }
+                }
+                preferenceActivity.showSnackBar(R.string.settings_search_unavailable)
+            }
+            return
+        }
+        if (preference == null || !preference.isVisible) {
+            preferenceActivity.showSnackBar(R.string.settings_search_unavailable)
+            return
+        }
+        var parent: PreferenceGroup? = preference.parent
+        while (parent != null) {
+            if (!parent.isVisible) {
+                preferenceActivity.showSnackBar(R.string.settings_search_unavailable)
+                return
+            }
+            if (parent.initialExpandedChildrenCount != Int.MAX_VALUE) {
+                parent.initialExpandedChildrenCount = Int.MAX_VALUE
+            }
+            parent = parent.parent
+        }
+        fun highlighted(text: CharSequence): CharSequence? {
+            val result = SettingsSearchIndex.highlight(requireContext(), text, query)
+            return result.takeIf {
+                it is Spanned && it.getSpans(0, it.length, BackgroundColorSpan::class.java).isNotEmpty()
+            }
+        }
+        preference.title?.let(::highlighted)?.let {
+            // Preference compares text without spans, so replace the value to refresh the row.
+            preference.title = null
+            preference.title = it
+        }
+        if (preference.summaryProvider == null) {
+            preference.summary?.let(::highlighted)?.let {
+                preference.summary = null
+                preference.summary = it
+            }
+        }
+        scrollToPreference(preference)
     }
 
     override fun onViewStateRestored(savedInstanceState: Bundle?) {

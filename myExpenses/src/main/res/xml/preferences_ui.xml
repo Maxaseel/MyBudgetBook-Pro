@@ -213,6 +213,8 @@
             android:title="@string/menu_create_split" />
 
         <Preference
+            android:key="settings_search_template_shortcut"
+            android:persistent="false"
             android:summary="@string/select_template"
             android:title="@string/template">
             <intent

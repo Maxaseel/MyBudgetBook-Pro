@@ -4,6 +4,8 @@
     android:title="@string/menu_print">
     <com.maxaseel.mybudgetpro.preference.HeaderPreference />
     <Preference
+        android:key="settings_search_print_layout"
+        android:persistent="false"
         android:title="@string/layout"
         android:summary="@string/pref_print_layout_summary"
         >
@@ -12,7 +14,7 @@
             android:targetPackage="@string/application_id" />
     </Preference>
 
-    <PreferenceCategory android:title="@string/header_footer">
+    <PreferenceCategory android:key="settings_search_print_header_footer" android:title="@string/header_footer">
         <EditTextPreference
             android:key="@string/pref_print_header_left_key"
             android:title="@string/top_left"
@@ -61,7 +63,7 @@
         android:title="@string/title_font_size"
         my:minValue="5.0"
         my:maxValue="20.0" />
-    <PreferenceCategory android:title="@string/margins">
+    <PreferenceCategory android:key="settings_search_print_margins" android:title="@string/margins">
         <com.maxaseel.mybudgetpro.preference.FloatSeekBarPreference
             android:defaultValue="0.04"
             android:key="@string/pref_print_margin_top_key"

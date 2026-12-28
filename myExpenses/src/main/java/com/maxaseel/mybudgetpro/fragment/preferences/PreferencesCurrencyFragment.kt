@@ -27,6 +27,25 @@ import java.text.Collator
 import java.util.Currency
 import java.util.Locale
 
+internal fun currencyDisplayChoices(context: android.content.Context): List<Pair<String, String>> {
+    val appLocale = context.resources.configuration.locales[0]
+    val systemLocale = Resources.getSystem().configuration.locales[0]
+    val collator = Collator.getInstance(appLocale)
+    val countries = Locale.getAvailableLocales().asSequence()
+        .filter { it.country.length == 2 && it.variant.isEmpty() && it.extensionKeys.isEmpty() }
+        .filter { runCatching { Currency.getInstance(it)?.defaultFractionDigits ?: -1 }.getOrDefault(-1) >= 0 }
+        .sortedWith(compareBy<Locale> { it.language != appLocale.language }.thenBy { it.toLanguageTag() })
+        .distinctBy { it.country }
+        .sortedWith { left, right -> collator.compare(left.getDisplayCountry(appLocale), right.getDisplayCountry(appLocale)) }
+        .map { it.toLanguageTag() to it.getDisplayCountry(appLocale) }
+        .toList()
+    return listOf(
+        "system" to context.getString(R.string.currency_system_format, systemLocale.getDisplayName(appLocale)),
+        "app" to context.getString(R.string.currency_app_format, appLocale.getDisplayName(appLocale)),
+        "custom" to context.getString(R.string.currency_custom_format)
+    ) + countries
+}
+
 @Keep
 class PreferencesCurrencyFragment : BasePreferenceFragment() {
     override val preferencesResId = R.xml.preferences_currency
@@ -67,11 +86,13 @@ class PreferencesCurrencyFragment : BasePreferenceFragment() {
             }
             (category ?: preferenceScreen).addPreference(choice)
         }
-        add(getString(R.string.currency_system_format, systemLocale.getDisplayName(appLocale)), AmountDisplay("system"))
-        add(getString(R.string.currency_app_format, appLocale.getDisplayName(appLocale)), AmountDisplay())
-        add(getString(R.string.currency_custom_format), saved?.takeIf { it.mode == "custom" }
+        val choices = currencyDisplayChoices(context)
+        add(choices[0].second, AmountDisplay("system"))
+        add(choices[1].second, AmountDisplay())
+        add(choices[2].second, saved?.takeIf { it.mode == "custom" }
             ?: AmountDisplay(mode = "custom", digits = homeUnit.fractionDigits.coerceIn(0, 6), symbol = homeUnit.symbol))
         preferenceScreen.addPreference(Preference(context).apply {
+            key = "currency_preview_legacy"
             title = getString(R.string.currency_use_legacy)
             summary = getString(R.string.currency_use_legacy_summary)
             setOnPreferenceClickListener {
@@ -82,14 +103,7 @@ class PreferencesCurrencyFragment : BasePreferenceFragment() {
         })
         val countries = PreferenceCategory(context).apply { setTitle(R.string.currency_countries) }
         preferenceScreen.addPreference(countries)
-        val collator = Collator.getInstance(appLocale)
-        Locale.getAvailableLocales().asSequence()
-            .filter { it.country.length == 2 && it.variant.isEmpty() && it.extensionKeys.isEmpty() }
-            .filter { runCatching { Currency.getInstance(it)?.defaultFractionDigits ?: -1 }.getOrDefault(-1) >= 0 }
-            .sortedWith(compareBy<Locale> { it.language != appLocale.language }.thenBy { it.toLanguageTag() })
-            .distinctBy { it.country }
-            .sortedWith { left, right -> collator.compare(left.getDisplayCountry(appLocale), right.getDisplayCountry(appLocale)) }
-            .forEach { add(it.getDisplayCountry(appLocale), AmountDisplay(it.toLanguageTag()), countries) }
+        choices.drop(3).forEach { (mode, title) -> add(title, AmountDisplay(mode), countries) }
     }
 
     private fun refresh() {

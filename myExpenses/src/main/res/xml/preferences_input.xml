@@ -94,7 +94,7 @@
         android:defaultValue="false" android:title="@string/input_cleared_balance_title"
         android:summary="@string/input_cleared_balance_summary" />
     <Preference android:key="input_media_folder" android:icon="@drawable/ic_folder" android:title="@string/input_media_folder_title" />
-    <PreferenceCategory android:title="@string/input_reset_title">
+    <PreferenceCategory android:key="settings_search_input_reset_category" android:title="@string/input_reset_title">
         <Preference android:key="input_reset" android:icon="@drawable/ic_menu_close_clear_cancel" android:title="@string/general_reset_action" />
     </PreferenceCategory>
 </PreferenceScreen>

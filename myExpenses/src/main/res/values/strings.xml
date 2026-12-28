@@ -1323,6 +1323,10 @@
     <string name="selection_update_failed">Could not update all selected transactions.</string>
     <string name="external_help_unavailable">External help is unavailable.</string>
     <string name="external_service_unavailable">This service is unavailable.</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_results">Search results</string>
+    <string name="settings_search_no_results">No matching settings</string>
+    <string name="settings_search_unavailable">This setting is not available right now</string>
     <string name="notes_2">Notes 2</string>
     <string name="notes_3">Notes 3</string>
     <string name="show_additional_notes">Show additional notes</string>
