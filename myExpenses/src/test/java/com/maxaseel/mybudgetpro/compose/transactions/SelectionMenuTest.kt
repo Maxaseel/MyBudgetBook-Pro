@@ -278,6 +278,33 @@ class SelectionMenuTest {
             .doesNotContain(SelectionAction.LinkTransfer.testTag)
     }
     @Test
+    fun categorySelectionMenuMatchesSingleAndMixedSelections() {
+        fun menu(vararg selection: SelectionInfo) = dashboardSelectionMenu(
+            selection.toList(),
+            bankAccount,
+            2,
+            { false },
+            {},
+            includeAdvanced = false,
+            allowMixedAmounts = true
+        ).map(IMenuEntry::command)
+        val common = listOf(
+            SelectionAction.RemapDate.testTag,
+            SelectionAction.RemapAmount.testTag,
+            SelectionAction.RemapCategory.testTag,
+            SelectionAction.RemapAccount.testTag,
+            SelectionAction.Delete.testTag,
+            SelectionAction.SelectAll.testTag
+        )
+        assertThat(menu(selectionInfo(1L))).containsExactlyElementsIn(
+            listOf(SelectionAction.RemapPayee.testTag, SelectionAction.EditComment.testTag) + common
+        ).inOrder()
+        assertThat(
+            menu(selectionInfo(1L, amountMinor = -100), selectionInfo(2L, amountMinor = 100))
+        ).containsExactlyElementsIn(common).inOrder()
+    }
+
+    @Test
     fun dashboardSelectionActionsMatchSingleAndMultipleSelection() {
         fun dashboard(selection: List<SelectionInfo>) = dashboardSelectionMenu(
             selection, bankAccount, 2, { false }, {}

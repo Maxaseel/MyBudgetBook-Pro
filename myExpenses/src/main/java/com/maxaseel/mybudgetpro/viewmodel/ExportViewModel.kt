@@ -30,6 +30,7 @@ import com.maxaseel.mybudgetpro.export.PdfHeaderStyle
 import com.maxaseel.mybudgetpro.export.PdfColumn
 import com.maxaseel.mybudgetpro.export.XlsxExporter
 import com.maxaseel.mybudgetpro.export.XlsxColumn
+import com.maxaseel.mybudgetpro.export.defaultXlsxColumns
 import com.maxaseel.mybudgetpro.export.xlsxHasAllColumns
 import com.maxaseel.mybudgetpro.export.JSONExporter
 import com.maxaseel.mybudgetpro.export.QifExporter
@@ -101,7 +102,7 @@ class ExportViewModel(application: Application) : ContentResolvingAndroidViewMod
                 format to buildList {
                     val application = getApplication<MyApplication>()
                     val xlsxColumns = args.getStringArray(KEY_XLSX_COLUMNS)
-                        ?.map { XlsxColumn.valueOf(it) }?.distinct() ?: XlsxColumn.entries
+                        ?.map { XlsxColumn.valueOf(it) }?.distinct() ?: defaultXlsxColumns
                     val partialXlsx = format == ExportFormat.XLSX && !xlsxHasAllColumns(xlsxColumns)
                     val deleteP = args.getBoolean(KEY_DELETE_P) && canResetAfterExport(
                         format,

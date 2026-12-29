@@ -134,6 +134,7 @@ import com.maxaseel.mybudgetpro.provider.KEY_YEAR
 import com.maxaseel.mybudgetpro.provider.TABLE_ACCOUNTS
 import com.maxaseel.mybudgetpro.provider.TransactionProvider
 import com.maxaseel.mybudgetpro.provider.TransactionProvider.DUAL_URI
+import com.maxaseel.mybudgetpro.provider.TransactionProvider.KEY_PRESERVE_AMOUNT_SIGNS
 import com.maxaseel.mybudgetpro.provider.TransactionProvider.KEY_REPLACE
 import com.maxaseel.mybudgetpro.provider.TransactionProvider.KEY_RESULT
 import com.maxaseel.mybudgetpro.provider.TransactionProvider.KEY_TRANSACTION_IDS
@@ -359,6 +360,38 @@ open class MyExpensesViewModel(
 
     fun clearSelection() {
         selectionState.value = emptyList()
+    }
+
+    internal suspend fun loadCategorySelection(
+        entries: List<DashboardEntry>,
+        accounts: Map<Long, PageAccount>
+    ): List<SelectionInfo> = withContext(coroutineDispatcher) {
+        entries.groupBy { it.accountId }.flatMap { (accountId, rows) ->
+            val account = checkNotNull(accounts[accountId])
+            val uri = account.uriBuilderForTransactionList(extended = true).build()
+            val projection = Transaction2.projection(
+                isAggregate = true,
+                grouping = account.grouping,
+                prefHandler = prefHandler
+            )
+            rows.map { it.detailTransactionId }.distinct().chunked(PAGE_SIZE).flatMap { ids ->
+                val predicate = "$KEY_ROWID IN (${ids.joinToString()})"
+                checkNotNull(
+                    contentResolver.query(uri, projection, predicate, null, null)
+                ).use { cursor ->
+                    cursor.asSequence.map {
+                        Transaction2.fromCursor(
+                            currencyContext = currencyContext,
+                            cursor = it,
+                            grouping = account.grouping,
+                            tags = emptyMap(),
+                            accountCurrency = account.currencyUnit,
+                            accountLabel = account.label
+                        )
+                    }.filter(selectionHandler::isSelectable).map(::SelectionInfo).toList()
+                }
+            }
+        }
     }
 
     val selectionHandler = object : SelectionHandler {
@@ -928,7 +961,8 @@ open class MyExpensesViewModel(
         transactionIds: List<Long>,
         column: String,
         value: Long,
-        updateValueDate: Boolean = false
+        updateValueDate: Boolean = false,
+        preserveAmountSigns: Boolean = false
     ) {
         viewModelScope.launch(coroutineDispatcher) {
             var successCount = 0
@@ -936,7 +970,13 @@ open class MyExpensesViewModel(
             for (id in transactionIds) {
                 val transaction = repository.loadTransaction(id).clone()
                 val clone = repository.createTransaction(transaction)
-                val update = remapDo(listOf(clone.id), column, value, updateValueDate)
+                val update = remapDo(
+                    listOf(clone.id),
+                    column,
+                    value,
+                    updateValueDate,
+                    preserveAmountSigns
+                )
 
                 if (update > 0) {
                     repository.saveTagsForTransaction(
@@ -972,12 +1012,13 @@ open class MyExpensesViewModel(
         transactionIds: List<Long>,
         column: String,
         value: Long,
-        updateValueDate: Boolean = false
+        updateValueDate: Boolean = false,
+        preserveAmountSigns: Boolean = false
     ): LiveData<Int> =
         liveData(context = coroutineDispatcher) {
             emit(
                 run {
-                    remapDo(transactionIds, column, value, updateValueDate)
+                    remapDo(transactionIds, column, value, updateValueDate, preserveAmountSigns)
                 }
             )
         }
@@ -986,11 +1027,12 @@ open class MyExpensesViewModel(
         transactionIds: List<Long>,
         column: String,
         value: Long,
-        updateValueDate: Boolean = false
+        updateValueDate: Boolean = false,
+        preserveAmountSigns: Boolean = false
     ): Int {
         if (transactionIds.isEmpty()) return 0
         return when (column) {
-            KEY_AMOUNT -> remapAmount(transactionIds, value)
+            KEY_AMOUNT -> remapAmount(transactionIds, value, preserveAmountSigns)
 
             KEY_DATE if !updateValueDate -> remapDateWithoutValueDate(
                 buildRemapSelection(transactionIds, column),
@@ -1017,14 +1059,15 @@ open class MyExpensesViewModel(
         return selection
     }
 
-    private fun remapAmount(transactionIds: List<Long>, value: Long): Int =
+    private fun remapAmount(transactionIds: List<Long>, value: Long, preserveSigns: Boolean): Int =
         contentResolver.call(
             DUAL_URI,
             METHOD_REMAP_AMOUNT,
             null,
-            Bundle(2).apply {
+            Bundle().apply {
                 putLongArray(KEY_TRANSACTION_IDS, transactionIds.toLongArray())
                 putLong(KEY_AMOUNT, value)
+                putBoolean(KEY_PRESERVE_AMOUNT_SIGNS, preserveSigns)
             }
         )!!.getInt(KEY_RESULT)
 

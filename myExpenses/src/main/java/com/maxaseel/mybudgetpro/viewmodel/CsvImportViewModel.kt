@@ -7,6 +7,18 @@ import androidx.core.os.bundleOf
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.liveData
+import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.db2.extractTagIds
+import com.maxaseel.mybudgetpro.db2.loadAccount
+import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
+import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
+import com.maxaseel.mybudgetpro.io.BankStatementCsv
+import com.maxaseel.mybudgetpro.io.CSVParser
+import com.maxaseel.mybudgetpro.model.AccountType
+import com.maxaseel.mybudgetpro.model2.Account
+import com.maxaseel.mybudgetpro.preference.PrefKey
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import com.maxaseel.mybudgetpro.util.ResultUnit
 import java.io.InputStreamReader
 import java.io.PushbackInputStream
 import kotlinx.coroutines.Dispatchers
@@ -14,18 +26,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.apache.commons.csv.CSVFormat
 import org.apache.commons.csv.CSVRecord
-import com.maxaseel.mybudgetpro.R
-import com.maxaseel.mybudgetpro.db2.extractTagIds
-import com.maxaseel.mybudgetpro.db2.loadAccount
-import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
-import com.maxaseel.mybudgetpro.io.CSVParser
-import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
-import com.maxaseel.mybudgetpro.io.BankStatementCsv
-import com.maxaseel.mybudgetpro.model.AccountType
-import com.maxaseel.mybudgetpro.model2.Account
-import com.maxaseel.mybudgetpro.preference.PrefKey
-import com.maxaseel.mybudgetpro.provider.TransactionProvider
-import com.maxaseel.mybudgetpro.util.ResultUnit
 
 data class AccountConfiguration(val id: Long, val currency: String, val type: AccountType)
 
@@ -33,6 +33,8 @@ private fun BooleanArray.saveSelection() = bundleOf("selection" to this)
 
 private fun Bundle.restoreSelection() = getBooleanArray("selection")
 
+// Keep saved-state and import lifecycle methods on their owning ViewModel.
+@Suppress("TooManyFunctions")
 class CsvImportViewModel(application: Application, val savedStateHandle: SavedStateHandle) :
     ImportDataViewModel(application) {
 
@@ -98,11 +100,15 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
 
     var arabicStatement: Boolean
         get() = savedStateHandle.get<Boolean>("ARABIC_STATEMENT") == true
-        private set(value) { savedStateHandle.set("ARABIC_STATEMENT", value) }
+        private set(value) {
+            savedStateHandle.set("ARABIC_STATEMENT", value)
+        }
 
     var bankStatement: Boolean
         get() = savedStateHandle.get<Boolean>("BANK_STATEMENT") == true
-        private set(value) { savedStateHandle.set("BANK_STATEMENT", value) }
+        private set(value) {
+            savedStateHandle.set("BANK_STATEMENT", value)
+        }
 
     val bankSourceChanged: Boolean
         get() = savedStateHandle.get<Boolean>("BANK_SOURCE_CHANGED") == true
@@ -111,7 +117,10 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         get() = savedStateHandle.get<Boolean>("BANK_SOURCE_UNAVAILABLE") == true
 
     fun editStatementCell(row: Int, column: Int, value: String) {
-        require(bankStatement && row > 0 && row < _dataFlow.value.size && column in 0..8 && column != 5)
+        require(
+            bankStatement && row in 1 until _dataFlow.value.size &&
+                BankStatementCsv.isEditableColumn(column)
+        )
         val rows = _dataFlow.value.toMutableList()
         rows[row] = BankStatementCsv.replaceCell(rows[row], column, value)
         val edits = Bundle(savedStateHandle.get<Bundle>(KEY_STATEMENT_EDITS) ?: Bundle())
@@ -195,59 +204,110 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         delimiter: Char,
         encoding: String,
         fromProcessDeath: Boolean = false
-    ): Unit? {
-        return contentResolver.openInputStream(uri)?.use {
-            val input = PushbackInputStream(it, ArabicStatementCsv.MAX_HEADER_BYTES)
-            val bankLayout = BankStatementCsv.detectAndRewind(input, encoding)
-            val wasBankStatement = bankStatement
-            bankStatement = bankLayout != null
-            arabicStatement = bankStatement || ArabicStatementCsv.detectAndRewind(input)
-            val reader = InputStreamReader(input, if (arabicStatement && !bankStatement) "UTF-8" else encoding).buffered()
-            if (arabicStatement) {
-                reader.mark(1)
-                if (reader.read() != 0xFEFF) reader.reset()
+    ): Unit? = contentResolver.openInputStream(uri)?.use {
+        val input = PushbackInputStream(it, ArabicStatementCsv.MAX_HEADER_BYTES)
+        val bankLayout = BankStatementCsv.detectAndRewind(input, encoding)
+        val wasBankStatement = bankStatement
+        bankStatement = bankLayout != null
+        arabicStatement = bankStatement || ArabicStatementCsv.detectAndRewind(input)
+        val reader = InputStreamReader(
+            input,
+            if (arabicStatement &&
+                !bankStatement
+            ) {
+                "UTF-8"
+            } else {
+                encoding
             }
-            val parsed = CSVFormat.DEFAULT.withDelimiter(bankLayout?.delimiter ?: if (arabicStatement) ';' else delimiter)
-                .parse(reader).records
-            if (fromProcessDeath && wasBankStatement && bankLayout == null) {
-                savedStateHandle[KEY_STATEMENT_EDITS] = Bundle()
-                savedStateHandle[KEY_SELECTED_ROWS] = BooleanArray(parsed.size) { false }.saveSelection()
-                savedStateHandle[KEY_HEADER_LINE_POSITION] = -1
-                savedStateHandle.remove<IntArray>(KEY_MAPPING)
-                savedStateHandle["BANK_SOURCE_CHANGED"] = true
+        ).buffered()
+        if (arabicStatement) {
+            reader.mark(1)
+            if (reader.read() != '\uFEFF'.code) reader.reset()
+        }
+        val parsed = CSVFormat.DEFAULT.withDelimiter(
+            bankLayout?.delimiter ?: if (arabicStatement) ';' else delimiter
+        )
+            .parse(reader).records
+        if (fromProcessDeath && wasBankStatement && bankLayout == null) {
+            clearStatementReview(parsed.size, header = -1)
+        }
+        val data = if (bankLayout ==
+            null
+        ) {
+            parsed
+        } else {
+            prepareStatement(parsed, bankLayout, fromProcessDeath)
+        }
+        setDataInternal(data, fromProcessDeath)
+    }
+
+    private fun clearStatementReview(rowCount: Int, header: Int) {
+        savedStateHandle[KEY_STATEMENT_EDITS] = Bundle()
+        savedStateHandle[KEY_SELECTED_ROWS] = BooleanArray(rowCount).saveSelection()
+        savedStateHandle[KEY_HEADER_LINE_POSITION] = header
+        savedStateHandle.remove<IntArray>(KEY_MAPPING)
+        savedStateHandle["BANK_SOURCE_CHANGED"] = true
+    }
+
+    private fun prepareStatement(
+        rows: List<CSVRecord>,
+        layout: BankStatementCsv.Layout,
+        restoring: Boolean
+    ): List<CSVRecord> {
+        require((savedStateHandle.get<Long>("BANK_ACCOUNT_ID") ?: 0L) > 0L) {
+            getApplication<Application>().getString(R.string.bank_statement_select_account)
+        }
+        val transformed = BankStatementCsv.transform(
+            rows,
+            layout,
+            savedStateHandle.get<String>("BANK_CATEGORY").orEmpty(),
+            savedStateHandle.get<String>("BANK_ACCOUNT").orEmpty(),
+            savedStateHandle.get<Boolean>("BANK_KEEP_NOTES") == true
+        ).toMutableList()
+        val sourceHash = BankStatementCsv.fingerprint(rows)
+        if (restoring && savedStateHandle.get<String>(KEY_STATEMENT_SOURCE) != sourceHash) {
+            clearStatementReview(transformed.size, header = 0)
+        }
+        savedStateHandle[KEY_STATEMENT_SOURCE] = sourceHash
+        if (restoring) restoreStatementEdits(transformed)
+        return transformed
+    }
+
+    private fun restoreStatementEdits(rows: MutableList<CSVRecord>) {
+        val edits = savedStateHandle.get<Bundle>(KEY_STATEMENT_EDITS) ?: return
+        for (key in edits.keySet()) {
+            val indices = key.split(':').mapNotNull(String::toIntOrNull)
+            if (indices.size != 2) continue
+            val (row, column) = indices
+            if (row in 1 until rows.size && BankStatementCsv.isEditableColumn(column)) {
+                rows[row] =
+                    BankStatementCsv.replaceCell(rows[row], column, edits.getString(key).orEmpty())
             }
-            val data = if (bankLayout != null) {
-                require((savedStateHandle.get<Long>("BANK_ACCOUNT_ID") ?: 0L) > 0L) {
-                    getApplication<Application>().getString(R.string.bank_statement_select_account)
-                }
-                val transformed = BankStatementCsv.transform(parsed, bankLayout,
-                    savedStateHandle.get<String>("BANK_CATEGORY").orEmpty(),
-                    savedStateHandle.get<String>("BANK_ACCOUNT").orEmpty(),
-                    savedStateHandle.get<Boolean>("BANK_KEEP_NOTES") == true).toMutableList()
-                val sourceHash = BankStatementCsv.fingerprint(parsed)
-                val changed = fromProcessDeath && savedStateHandle.get<String>(KEY_STATEMENT_SOURCE) != sourceHash
-                if (changed) {
-                    savedStateHandle[KEY_STATEMENT_EDITS] = Bundle()
-                    savedStateHandle[KEY_SELECTED_ROWS] = BooleanArray(transformed.size) { false }.saveSelection()
-                    savedStateHandle[KEY_HEADER_LINE_POSITION] = 0
-                    savedStateHandle.remove<IntArray>(KEY_MAPPING)
-                    savedStateHandle["BANK_SOURCE_CHANGED"] = true
-                }
-                savedStateHandle[KEY_STATEMENT_SOURCE] = sourceHash
-                if (fromProcessDeath) savedStateHandle.get<Bundle>(KEY_STATEMENT_EDITS)?.let { edits ->
-                    edits.keySet().forEach { key ->
-                        val indices = key.split(':').mapNotNull(String::toIntOrNull)
-                        if (indices.size == 2 && indices[0] in 1 until transformed.size && indices[1] in 0..8 && indices[1] != 5) {
-                            transformed[indices[0]] = BankStatementCsv.replaceCell(transformed[indices[0]], indices[1], edits.getString(key).orEmpty())
-                        }
-                    }
-                }
-                transformed
-            } else parsed
-            setDataInternal(data, fromProcessDeath)
         }
     }
 
+    private fun validateStatementImport(accountId: Long, mapping: IntArray, rows: List<CSVRecord>) {
+        require(accountId > 0L && accountId == savedStateHandle.get<Long>("BANK_ACCOUNT_ID")) {
+            getApplication<Application>().getString(R.string.bank_statement_account_changed)
+        }
+        val expected = listOf(
+            R.string.payer_or_payee, R.string.reference_number, R.string.category,
+            R.string.subcategory, R.string.discard, R.string.amount, R.string.notes,
+            R.string.notes_2, R.string.discard
+        )
+        val dateField = mapping.firstOrNull()
+        val validMapping =
+            dateField in listOf(R.string.date, R.string.booking_date) && mapping.drop(1) == expected
+        require(
+            validMapping && rows.isNotEmpty() &&
+                rows.none { BankStatementCsv.invalidColumn(it) != null }
+        ) {
+            getApplication<Application>().getString(R.string.bank_statement_review_required)
+        }
+    }
+
+    // Keep the database import and its bulk-operation cleanup together.
+    @Suppress("LongMethod")
     fun importData(
         data: List<CSVRecord>,
         columnToFieldMap: IntArray,
@@ -260,16 +320,11 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         emit(
             runCatching {
                 if (bankStatement) {
-                    require(accountConfiguration.id > 0L && accountConfiguration.id == savedStateHandle.get<Long>("BANK_ACCOUNT_ID")) {
-                        getApplication<Application>().getString(R.string.bank_statement_account_changed)
-                    }
-                    val expected = listOf(R.string.payer_or_payee, R.string.reference_number, R.string.category,
-                        R.string.subcategory, R.string.discard, R.string.amount, R.string.notes, R.string.notes_2,
-                        R.string.discard)
-                    require(columnToFieldMap.size == 10 && columnToFieldMap[0] in listOf(R.string.date, R.string.booking_date) &&
-                        columnToFieldMap.drop(1) == expected && data.isNotEmpty() && data.all { BankStatementCsv.invalidColumn(it) == null }) {
-                        getApplication<Application>().getString(R.string.bank_statement_review_required)
-                    }
+                    validateStatementImport(
+                        accountConfiguration.id,
+                        columnToFieldMap,
+                        data
+                    )
                 }
                 val currencyUnit = currencyContext[accountConfiguration.currency]
                 val categorySeparator = prefHandler.requireString(
@@ -318,7 +373,9 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                     insertCategories(parser.categories, false, categorySeparator)
 
                     insertTransactions(
-                        accounts, currencyUnit, autoFill,
+                        accounts,
+                        currencyUnit,
+                        autoFill,
                         skipExisting = !ignoreExistingTransactions,
                         mappedFields = columnToFieldMap.toSet()
                     )

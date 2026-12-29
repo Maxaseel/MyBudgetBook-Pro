@@ -37,13 +37,8 @@ class ExportDialogExcelTest : BaseTestWithRepository() {
                     formatPicker.listView.performItemClick(null, 1, 1)
                     shadowOf(Looper.getMainLooper()).idle()
                     val columnPicker = ShadowDialog.getLatestDialog() as AlertDialog
-                    assertThat(columnPicker.listView.count).isEqualTo(XlsxColumn.entries.size)
-                    for (index in 1 until XlsxColumn.entries.size) {
-                        columnPicker.listView.setItemChecked(index, false)
-                        columnPicker.listView.onItemClickListener!!.onItemClick(
-                            columnPicker.listView, null, index, index.toLong()
-                        )
-                    }
+                    assertDefaultExcelColumns(columnPicker)
+                    selectOnlySplit(columnPicker)
                     columnPicker.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
                     shadowOf(Looper.getMainLooper()).idle()
                     val saved = android.os.Bundle()
@@ -57,6 +52,44 @@ class ExportDialogExcelTest : BaseTestWithRepository() {
             }
         } finally {
             prefHandler.putString(PrefKey.EXPORT_FORMAT, previous)
+        }
+    }
+
+    private fun assertDefaultExcelColumns(picker: AlertDialog) {
+        val list = picker.listView
+        assertThat(list.count).isEqualTo(XlsxColumn.entries.size)
+        // Material's adapter checks each item as it is bound, including offscreen items.
+        XlsxColumn.entries.indices.forEach { list.adapter.getView(it, null, list) }
+        val selected = XlsxColumn.entries.filterIndexed { index, _ -> list.isItemChecked(index) }
+        assertThat(selected).containsExactly(
+            XlsxColumn.ROW_NUMBER,
+            XlsxColumn.DATE,
+            XlsxColumn.NAME,
+            XlsxColumn.CATEGORY,
+            XlsxColumn.SUBCATEGORY,
+            XlsxColumn.ACCOUNT,
+            XlsxColumn.AMOUNT,
+            XlsxColumn.NOTES,
+            XlsxColumn.REFERENCE
+        ).inOrder()
+        val numberIndex = XlsxColumn.entries.indexOf(XlsxColumn.ROW_NUMBER)
+        list.setItemChecked(numberIndex, false)
+        list.onItemClickListener!!.onItemClick(list, null, numberIndex, numberIndex.toLong())
+        assertThat(list.isItemChecked(numberIndex)).isFalse()
+        list.setItemChecked(numberIndex, true)
+        list.onItemClickListener!!.onItemClick(list, null, numberIndex, numberIndex.toLong())
+        assertThat(list.isItemChecked(numberIndex)).isTrue()
+    }
+
+    private fun selectOnlySplit(picker: AlertDialog) {
+        val list = picker.listView
+        val splitIndex = XlsxColumn.entries.indexOf(XlsxColumn.SPLIT)
+        for (index in XlsxColumn.entries.indices) {
+            val shouldSelect = index == splitIndex
+            if (list.isItemChecked(index) != shouldSelect) {
+                list.setItemChecked(index, shouldSelect)
+                list.onItemClickListener!!.onItemClick(list, null, index, index.toLong())
+            }
         }
     }
 }

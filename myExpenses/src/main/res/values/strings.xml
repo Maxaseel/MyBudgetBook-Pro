@@ -1008,6 +1008,7 @@
     <string name="warning_transform_to_transfer">The selected transaction will be replaced by a transfer from %1$s to %2$s.</string>
     <string name="remap_date">On all selected transactions, date will be set to %s.</string>
     <string name="remap_amount">On all selected transactions, amount will be set to %s.</string>
+    <string name="remap_amount_preserve_signs">Set each selected amount to %s, keeping income positive and expenses negative.</string>
     <string name="dialog_title_remap_amount">Set new amount</string>
     <string name="remap_update_value_date">Also update value date</string>
     <!-- %d will be replaced with year -->
@@ -1280,6 +1281,7 @@
     <string name="pdf_main_category">Main category</string>
     <string name="export_pdf_columns">PDF columns</string>
     <string name="export_xlsx_columns">Excel columns</string>
+    <string name="export_xlsx_total">Total amounts</string>
     <string name="export_xlsx_columns_error">Select at least one Excel column.</string>
     <string name="export_xlsx_partial_no_reset">Deleting transactions requires all Excel columns.</string>
     <string name="export_folder_access_error">Cannot save access to this folder. Choose a writable folder.</string>

@@ -1164,6 +1164,21 @@ class ExportTest : BaseTestWithRepository() {
         zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).bufferedReader().use { it.readText() }
     }
 
+    private fun assertExcelTotal(
+        row: org.w3c.dom.Node,
+        amountIndex: Int,
+        expected: String,
+        labelIndex: Int? = 0
+    ) {
+        val cells = (row as org.w3c.dom.Element).getElementsByTagName("c")
+        labelIndex?.let { index ->
+            expect.that(cells.item(index).textContent)
+                .isEqualTo(context.getString(R.string.export_xlsx_total))
+        }
+        expect.that(BigDecimal(cells.item(amountIndex).textContent).compareTo(BigDecimal(expected)))
+            .isEqualTo(0)
+    }
+
     @Test
     fun excelExportIncludesTransactionsAndSplitRows() {
         val result = exportAll(insertData1(), ExportFormat.XLSX)
@@ -1173,6 +1188,21 @@ class ExportTest : BaseTestWithRepository() {
         expect.that(sheet).contains("Main")
         expect.that(sheet).contains("<c t=\"n\"><v>")
         expect.that(sheet).doesNotContain("<f>")
+        expect.that(sheet).doesNotContain("XLSX_TOTALS")
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(sheet.byteInputStream())
+        val rows = document.getElementsByTagName("row")
+        expect.that(rows.length).isGreaterThan(3)
+        val splitIndicators = mutableListOf<String>()
+        for (index in 1 until rows.length - 1) {
+            val cells = (rows.item(index) as org.w3c.dom.Element).getElementsByTagName("c")
+            expect.that((cells.item(0) as org.w3c.dom.Element).getAttribute("t")).isEqualTo("n")
+            expect.that(cells.item(0).textContent).isEqualTo(index.toString())
+            splitIndicators.add(cells.item(1).textContent)
+        }
+        expect.that(splitIndicators).containsAtLeast("*", "-")
+        val amountIndex = XlsxColumn.entries.indexOf(XlsxColumn.AMOUNT)
+        assertExcelTotal(rows.item(rows.length - 1), amountIndex, "1.00")
     }
 
     @Test
@@ -1182,6 +1212,13 @@ class ExportTest : BaseTestWithRepository() {
         val day = base.toLocalDate()
         repository.insertTransaction(first.id, expense1, date = base, comment = "=مرحبا & <العالم>")
         repository.insertTransaction(second.id, income1, date = base, comment = "Second account")
+        repository.insertTransaction(
+            second.id,
+            9999,
+            date = base,
+            comment = "Void",
+            crStatus = CrStatus.VOID
+        )
         repository.insertTransaction(second.id, income2, date = base.plusDays(1), comment = "Excluded")
         val filter = exportPeriodCriterion(day, day)
         val rows = listOf(first, second).map { account ->
@@ -1200,6 +1237,16 @@ class ExportTest : BaseTestWithRepository() {
             expect.that(sheet).contains("Account 2")
             expect.that(sheet).doesNotContain("Excluded")
             expect.that(sheet).doesNotContain("<f>")
+            val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(sheet.byteInputStream())
+            val sheetRows = document.getElementsByTagName("row")
+            expect.that(sheetRows.length).isEqualTo(5)
+            for (index in 1 until sheetRows.length - 1) {
+                val cells = (sheetRows.item(index) as org.w3c.dom.Element).getElementsByTagName("c")
+                expect.that(cells.item(0).textContent).isEqualTo(index.toString())
+            }
+            val amountIndex = XlsxColumn.entries.indexOf(XlsxColumn.AMOUNT)
+            assertExcelTotal(sheetRows.item(4), amountIndex, "0.20")
             System.getenv("BUDGET_XLSX_VERIFY_PATH")?.let { outFile.copyTo(File(it), overwrite = true) }
         } finally {
             rows.forEach { it.delete() }
@@ -1212,7 +1259,7 @@ class ExportTest : BaseTestWithRepository() {
         val second = buildAccount2()
         repository.insertTransaction(first.id, expense1, date = base, comment = "First selected note")
         repository.insertTransaction(second.id, income1, date = base, comment = "Second selected note")
-        val columns = listOf(XlsxColumn.NOTES, XlsxColumn.AMOUNT)
+        val columns = listOf(XlsxColumn.NOTES, XlsxColumn.ROW_NUMBER, XlsxColumn.AMOUNT)
         val rows = listOf(first, second).map { account ->
             val file = File.createTempFile("xlsx-columns-", ".xml", context.cacheDir)
             val exporter = XlsxExporter(account, currencyContext, null, false, "dd/MM/yyyy", '.', columns)
@@ -1225,17 +1272,23 @@ class ExportTest : BaseTestWithRepository() {
             val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
                 .parse(sheet.byteInputStream())
             val rowElements = document.getElementsByTagName("row")
-            expect.that(rowElements.length).isEqualTo(3)
+            expect.that(rowElements.length).isEqualTo(4)
             val header = rowElements.item(0) as org.w3c.dom.Element
             val headerCells = header.getElementsByTagName("c")
-            expect.that(headerCells.length).isEqualTo(2)
+            expect.that(headerCells.length).isEqualTo(3)
             expect.that(headerCells.item(0).textContent).isEqualTo(context.getString(R.string.notes))
-            expect.that(headerCells.item(1).textContent).isEqualTo(context.getString(R.string.amount))
-            for (index in 1 until rowElements.length) {
+            val numberLabel = context.getString(R.string.export_pdf_row_number)
+            expect.that(headerCells.item(1).textContent).isEqualTo(numberLabel)
+            expect.that(headerCells.item(2).textContent)
+                .isEqualTo(context.getString(R.string.amount))
+            for (index in 1 until rowElements.length - 1) {
                 val cells = (rowElements.item(index) as org.w3c.dom.Element).getElementsByTagName("c")
-                expect.that(cells.length).isEqualTo(2)
+                expect.that(cells.length).isEqualTo(3)
                 expect.that((cells.item(1) as org.w3c.dom.Element).getAttribute("t")).isEqualTo("n")
+                expect.that(cells.item(1).textContent).isEqualTo(index.toString())
+                expect.that((cells.item(2) as org.w3c.dom.Element).getAttribute("t")).isEqualTo("n")
             }
+            assertExcelTotal(rowElements.item(3), 2, "0.20")
             expect.that(sheet).contains("First selected note")
             expect.that(sheet).contains("Second selected note")
             expect.that(sheet).doesNotContain("Account 1")
@@ -1254,7 +1307,80 @@ class ExportTest : BaseTestWithRepository() {
         expect.that(XlsxExporter.writeWorkbook(context, destination, emptyList(), emptyList()).isFailure).isTrue()
         expect.that(opened).isFalse()
         expect.that(xlsxHasAllColumns(XlsxColumn.entries)).isTrue()
+        expect.that(xlsxHasAllColumns(XlsxColumn.entries - XlsxColumn.ROW_NUMBER)).isTrue()
         expect.that(xlsxHasAllColumns(listOf(XlsxColumn.NOTES, XlsxColumn.AMOUNT))).isFalse()
+    }
+
+    @Test
+    fun excelTotalFollowsAmountColumnSelection() {
+        val account = buildAccount1()
+        repository.insertTransaction(account.id, expense1, date = base, comment = "Selected")
+        val rows = File.createTempFile("xlsx-total-selection-", ".xml", context.cacheDir)
+        try {
+            val columns = listOf(XlsxColumn.AMOUNT)
+            val exporter = XlsxExporter(
+                account,
+                currencyContext,
+                null,
+                false,
+                "dd/MM/yyyy",
+                '.',
+                columns
+            )
+            expect.that(exporter.exportRows(context, rows).isSuccess).isTrue()
+            val result = XlsxExporter.writeWorkbook(context, lazyFile, listOf(rows), columns)
+            expect.that(result.isSuccess).isTrue()
+            val sheet = workbookSheet()
+            val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(sheet.byteInputStream())
+            val sheetRows = document.getElementsByTagName("row")
+            expect.that(sheetRows.length).isEqualTo(3)
+            val cells = (sheetRows.item(2) as org.w3c.dom.Element).getElementsByTagName("c")
+            expect.that(cells.length).isEqualTo(1)
+            expect.that((cells.item(0) as org.w3c.dom.Element).getAttribute("t")).isEqualTo("n")
+            assertExcelTotal(sheetRows.item(2), 0, "-0.10", labelIndex = null)
+            val noAmount = listOf(XlsxColumn.NOTES)
+            val other = XlsxExporter(
+                account,
+                currencyContext,
+                null,
+                false,
+                "dd/MM/yyyy",
+                '.',
+                noAmount
+            )
+            expect.that(other.exportRows(context, rows).isSuccess).isTrue()
+            val otherResult = XlsxExporter.writeWorkbook(context, lazyFile, listOf(rows), noAmount)
+            expect.that(otherResult.isSuccess).isTrue()
+            val noAmountSheet = workbookSheet()
+            expect.that(noAmountSheet).doesNotContain(context.getString(R.string.export_xlsx_total))
+            expect.that(noAmountSheet).doesNotContain("-0.10")
+        } finally {
+            rows.delete()
+        }
+    }
+
+    @Test
+    fun excelRejectsMissingTotalsBeforeOpeningDestination() {
+        val rows = File.createTempFile("xlsx-incomplete-", ".xml", context.cacheDir)
+        var opened = false
+        try {
+            rows.writeText("<row/>")
+            val destination = lazy {
+                opened = true
+                Result.success(DocumentFile.fromFile(outFile))
+            }
+            val result = XlsxExporter.writeWorkbook(
+                context,
+                destination,
+                listOf(rows),
+                listOf(XlsxColumn.AMOUNT)
+            )
+            expect.that(result.isFailure).isTrue()
+            expect.that(opened).isFalse()
+        } finally {
+            rows.delete()
+        }
     }
 
     @Test

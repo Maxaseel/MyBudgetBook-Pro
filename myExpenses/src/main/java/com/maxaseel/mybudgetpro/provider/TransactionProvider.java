@@ -416,6 +416,7 @@ public class TransactionProvider extends BaseTransactionProvider {
   public static final String METHOD_RECALCULATE_EQUIVALENT_AMOUNTS_FOR_DATE = "recalculateEquivalentAmountsForDate";
   public static final String METHOD_REMAP_AMOUNT = "remapAmount";
   public static final String KEY_TRANSACTION_IDS = "transactionIds";
+  public static final String KEY_PRESERVE_AMOUNT_SIGNS = "preserveAmountSigns";
 
   public static final String METHOD_CLEANUP_UNUSED_PAYEES = "cleanupUnusedPayees";
 

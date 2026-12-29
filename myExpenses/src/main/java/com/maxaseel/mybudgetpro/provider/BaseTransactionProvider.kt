@@ -2801,36 +2801,23 @@ abstract class BaseTransactionProvider : ContentProvider() {
         val list = transactionIds.joinToString()
         val primaryWhere = "$KEY_ROWID IN ($list)"
         val peerWhere = "$KEY_TRANSFER_PEER IN ($list) AND $KEY_ROWID NOT IN ($list)"
+        val preserveSigns = extras.getBoolean(TransactionProvider.KEY_PRESERVE_AMOUNT_SIGNS)
 
         beginTransaction()
         return try {
             val dynamicRows = loadRemapAmountDynamicRows(list)
-            val primaryUpdate = update(
-                TABLE_TRANSACTIONS,
-                ContentValues(1).apply {
-                    put(KEY_AMOUNT, amount)
-                },
-                primaryWhere,
-                null
-            )
-            val peerUpdate = update(
-                TABLE_TRANSACTIONS,
-                ContentValues(1).apply {
-                    put(KEY_AMOUNT, -amount)
-                },
-                peerWhere,
-                null
-            )
-            val updated = primaryUpdate + peerUpdate
+            val updated = if (preserveSigns) {
+                setRemappedMagnitude(primaryWhere, amount)
+            } else {
+                setRemappedAmount(primaryWhere, amount) + setRemappedAmount(peerWhere, -amount)
+            }
             if (updated > 0) {
-                val primaryIdSet = transactionIds.toHashSet()
-                for (row in dynamicRows) {
-                    val newAmount = if (row.id in primaryIdSet) amount else -amount
-                    val newEquivalent = row.calculateEquivalent(newAmount)
-                    if (newEquivalent != null || row.oldEquivalent != null) {
-                        insertOrReplaceEquivalentAmount(row.id, newEquivalent)
-                    }
-                }
+                updateRemappedEquivalents(
+                    dynamicRows,
+                    transactionIds.toHashSet(),
+                    amount,
+                    preserveSigns
+                )
             }
             setTransactionSuccessful()
             updated
@@ -2838,6 +2825,48 @@ abstract class BaseTransactionProvider : ContentProvider() {
             endTransaction()
         }
     }
+
+    private fun SupportSQLiteDatabase.setRemappedMagnitude(where: String, magnitude: Long): Int {
+        // A transfer's two sides are handled together by the regular remap path.
+        val hasTransfer = query(
+            "SELECT 1 FROM $TABLE_TRANSACTIONS WHERE $where " +
+                "AND $KEY_TRANSFER_PEER IS NOT NULL LIMIT 1"
+        ).use { it.moveToFirst() }
+        return if (hasTransfer || magnitude < 0L) {
+            0
+        } else {
+            compileStatement(
+                "UPDATE $TABLE_TRANSACTIONS SET $KEY_AMOUNT = " +
+                    "CASE WHEN $KEY_AMOUNT < 0 THEN ? ELSE ? END WHERE $where"
+            ).use {
+                it.bindLong(1, -magnitude)
+                it.bindLong(2, magnitude)
+                it.executeUpdateDelete()
+            }
+        }
+    }
+
+    private fun SupportSQLiteDatabase.updateRemappedEquivalents(
+        rows: List<RemapAmountDynamicRow>,
+        primaryIds: Set<Long>,
+        amount: Long,
+        preserveSigns: Boolean
+    ) {
+        for (row in rows) {
+            val negative = if (preserveSigns) row.oldAmount < 0 else row.id !in primaryIds
+            val newEquivalent = row.calculateEquivalent(if (negative) -amount else amount)
+            if (newEquivalent != null || row.oldEquivalent != null) {
+                insertOrReplaceEquivalentAmount(row.id, newEquivalent)
+            }
+        }
+    }
+
+    private fun SupportSQLiteDatabase.setRemappedAmount(where: String, amount: Long): Int = update(
+        TABLE_TRANSACTIONS,
+        ContentValues(1).apply { put(KEY_AMOUNT, amount) },
+        where,
+        null
+    )
 
     fun SupportSQLiteDatabase.setFlagSort(extras: Bundle): Bundle {
         val sortedIds = extras.getLongArray(KEY_SORTED_IDS)!!

@@ -1,3 +1,6 @@
+// CSV fixtures use escaped tabs and newlines to make the separators explicit.
+@file:Suppress("StringShouldBeRawString")
+
 package com.maxaseel.mybudgetpro.io
 
 import android.content.Intent
@@ -29,20 +32,35 @@ import org.robolectric.shadows.ShadowDialog
 @RunWith(AndroidJUnit4::class)
 class BankStatementPreviewTest : BaseTestWithRepository() {
     @Test
+    // Keep the complete interactive preview scenario together.
+    @Suppress("LongMethod")
     fun previewMapsFieldsAndAllowsCorrectingUnrecognizedName() {
         val account = insertAccount("Preview account")
         val file = File.createTempFile("statement-preview-", ".csv", application.cacheDir)
-        file.writeText("المدين\tالدائن\tالرصيد\tحالته\tالمستند\tالرقم\tالتاريخ\tملاحظات\n" +
-            "165,000\t0\t0\t \tقبض\t2522575\t2026-12-23\tنص غير معروف /الاكسبرس 123")
+        file.writeText(
+            "المدين\tالدائن\tالرصيد\tحالته\tالمستند\tالرقم\tالتاريخ\tملاحظات\n" +
+                "165,000\t0\t0\t \tقبض\t2522575\t2026-12-23\tنص غير معروف /الاكسبرس 123"
+        )
         try {
-            ActivityScenario.launch<CsvImportActivity>(Intent(application, CsvImportActivity::class.java)).use { scenario ->
+            ActivityScenario.launch<CsvImportActivity>(
+                Intent(application, CsvImportActivity::class.java)
+            ).use { scenario ->
                 var parsed = false
                 scenario.onActivity { activity ->
                     val model = ViewModelProvider(activity)[CsvImportViewModel::class.java]
-                    model.parseFile(Uri.fromFile(file), ';', "UTF-8", "النقل", "Preview account", account)
+                    model.parseFile(
+                        Uri.fromFile(file),
+                        ';',
+                        "UTF-8",
+                        "النقل",
+                        "Preview account",
+                        account
+                    )
                         .observe(activity) { result ->
                             assertThat(result.isSuccess).isTrue()
-                            activity.findViewById<ViewPager2>(R.id.viewPager).setCurrentItem(1, false)
+                            activity.findViewById<ViewPager2>(
+                                R.id.viewPager
+                            ).setCurrentItem(1, false)
                             parsed = true
                         }
                 }
@@ -56,9 +74,13 @@ class BankStatementPreviewTest : BaseTestWithRepository() {
                 scenario.onActivity { activity ->
                     val model = ViewModelProvider(activity)[CsvImportViewModel::class.java]
                     val header = activity.findViewById<LinearLayout>(R.id.header_line)
-                    val expected = listOf(R.string.date, R.string.payer_or_payee, R.string.reference_number,
-                        R.string.category, R.string.subcategory, R.string.discard, R.string.amount,
-                        R.string.notes, R.string.notes_2, R.string.discard)
+                    val expected =
+                        listOf(
+                            R.string.date, R.string.payer_or_payee, R.string.reference_number,
+                            R.string.category, R.string.subcategory, R.string.discard,
+                            R.string.amount,
+                            R.string.notes, R.string.notes_2, R.string.discard
+                        )
                     val selectedLabels = expected.indices.map { i ->
                         val spinner = header.getChildAt(i + 1) as Spinner
                         assertThat(spinner.isEnabled).isFalse()
@@ -68,6 +90,7 @@ class BankStatementPreviewTest : BaseTestWithRepository() {
                     assertThat(selectedLabels).containsExactlyElementsIn(expected).inOrder()
                     assertThat(model.isSelected(0)).isFalse()
                     val recycler = activity.findViewById<RecyclerView>(R.id.my_recycler_view)
+
                     @Suppress("UNCHECKED_CAST")
                     val adapter = recycler.adapter as RecyclerView.Adapter<RecyclerView.ViewHolder>
                     val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(1))
@@ -78,7 +101,11 @@ class BankStatementPreviewTest : BaseTestWithRepository() {
                     val dialog = ShadowDialog.getLatestDialog() as AlertDialog
                     fun findInput(view: View): EditText? = when (view) {
                         is EditText -> view
-                        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findInput(view.getChildAt(it)) }
+
+                        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull {
+                            findInput(view.getChildAt(it))
+                        }
+
                         else -> null
                     }
                     val input = checkNotNull(findInput(dialog.window!!.decorView))

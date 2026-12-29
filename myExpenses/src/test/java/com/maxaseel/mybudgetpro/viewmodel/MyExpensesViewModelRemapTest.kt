@@ -6,12 +6,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
-import java.time.LocalDate
-import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Shadows
 import com.maxaseel.mybudgetpro.db2.findAccountType
 import com.maxaseel.mybudgetpro.db2.insertTransaction
 import com.maxaseel.mybudgetpro.db2.insertTransfer
@@ -24,6 +18,13 @@ import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.provider.KEY_AMOUNT
 import com.maxaseel.mybudgetpro.retrofit.ExchangeRateSource
+import com.maxaseel.mybudgetpro.viewmodel.data.PageAccount
+import java.time.LocalDate
+import kotlinx.coroutines.test.runTest
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows
 
 @RunWith(AndroidJUnit4::class)
 class MyExpensesViewModelRemapTest : BaseViewModelTest() {
@@ -57,6 +58,51 @@ class MyExpensesViewModelRemapTest : BaseViewModelTest() {
             value = value,
             updateEquivalentAmount = false
         )
+    }
+
+    @Test
+    fun categorySelectionLoadsOnlyRequestedTransactions() = runTest {
+        val account = createCashAccount("Category account")
+        val page = PageAccount(
+            id = account.id,
+            label = account.label,
+            currencyUnit = CurrencyUnit.DebugInstance
+        )
+        val expense = repository.insertTransaction(accountId = account.id, amount = -120L)
+        repository.insertTransaction(accountId = account.id, amount = -150L)
+        val row = DashboardEntry(
+            LocalDate.of(2026, 12, 23),
+            -120,
+            "Transport",
+            null,
+            false,
+            false,
+            transactionId = expense.id,
+            accountId = account.id
+        )
+        val selected = viewModel.loadCategorySelection(listOf(row, row), mapOf(account.id to page))
+
+        assertThat(selected.map { it.id }).containsExactly(expense.id)
+        assertThat(selected.single().amount.amountMinor).isEqualTo(-120L)
+    }
+
+    @Test
+    fun mixedAmountRemapPreservesEachSignAndUpdatesZeroOnce() {
+        val account = createCashAccount("Mixed transactions")
+        val expense = repository.insertTransaction(accountId = account.id, amount = -120L)
+        val income = repository.insertTransaction(accountId = account.id, amount = 200L)
+        val other = repository.insertTransaction(accountId = account.id, amount = 300L)
+        val ids = listOf(expense.id, income.id)
+
+        assertThat(
+            viewModel.remap(ids, KEY_AMOUNT, 90, preserveAmountSigns = true).getOrAwaitValue()
+        ).isEqualTo(2)
+        assertThat(repository.loadTransaction(expense.id).data.amount).isEqualTo(-90L)
+        assertThat(repository.loadTransaction(income.id).data.amount).isEqualTo(90L)
+        assertThat(repository.loadTransaction(other.id).data.amount).isEqualTo(300L)
+        assertThat(
+            viewModel.remap(ids, KEY_AMOUNT, 0, preserveAmountSigns = true).getOrAwaitValue()
+        ).isEqualTo(2)
     }
 
     @Test

@@ -73,6 +73,7 @@ import com.maxaseel.mybudgetpro.export.XlsxColumn
 import com.maxaseel.mybudgetpro.export.restoreXlsxCategories
 import com.maxaseel.mybudgetpro.export.xlsxHasAllColumns
 import com.maxaseel.mybudgetpro.export.defaultPdfColumns
+import com.maxaseel.mybudgetpro.export.defaultXlsxColumns
 import com.maxaseel.mybudgetpro.export.pdfExportIsReady
 import com.maxaseel.mybudgetpro.model.AccountGrouping
 import com.maxaseel.mybudgetpro.model.ExportFormat
@@ -139,7 +140,7 @@ class ExportDialogFragment :
     private var selectedAccountLabels: String? = null
     private var newestFirst = false
     private var pdfColumns: List<PdfColumn> = defaultPdfColumns
-    private var xlsxColumns: List<XlsxColumn> = XlsxColumn.entries
+    private var xlsxColumns: List<XlsxColumn> = defaultXlsxColumns
     private var pdfColumnsConfirmed = false
     private var pdfHeaderColor = PdfHeaderStyle.DEFAULT_COLOR
     private var pdfHeaderSize = PdfHeaderStyle.DEFAULT_FONT_SIZE
@@ -276,7 +277,7 @@ class ExportDialogFragment :
         xlsxColumns = savedInstanceState?.getStringArray(KEY_XLSX_COLUMNS)?.mapNotNull { name ->
             XlsxColumn.entries.firstOrNull { it.name == name }
         }?.let { restoreXlsxCategories(it, !savedInstanceState.getBoolean(STATE_XLSX_SEPARATE_CATEGORIES)) }
-            ?: XlsxColumn.entries
+            ?: defaultXlsxColumns
         pdfColumnsConfirmed = savedInstanceState?.getBoolean(STATE_PDF_COLUMNS_CONFIRMED) ?: false
         pdfHeaderColor = savedInstanceState?.getInt(KEY_PDF_HEADER_COLOR, PdfHeaderStyle.DEFAULT_COLOR) ?: PdfHeaderStyle.DEFAULT_COLOR
         pdfHeaderSize = savedInstanceState?.getInt(KEY_PDF_HEADER_SIZE, PdfHeaderStyle.DEFAULT_FONT_SIZE) ?: PdfHeaderStyle.DEFAULT_FONT_SIZE

@@ -3,7 +3,6 @@ package com.maxaseel.mybudgetpro.fragment
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Typeface
-import java.util.Locale
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.SparseBooleanArray
@@ -25,8 +24,8 @@ import androidx.appcompat.widget.AppCompatSpinner
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.core.widget.TextViewCompat
 import androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_UNIFORM
 import androidx.fragment.app.Fragment
@@ -35,15 +34,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
-import javax.inject.Inject
-import kotlinx.coroutines.launch
-import org.apache.commons.csv.CSVRecord
-import org.json.JSONException
-import org.json.JSONObject
-import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
-import com.maxaseel.mybudgetpro.io.BankStatementCsv
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
@@ -51,12 +43,20 @@ import com.maxaseel.mybudgetpro.activity.ProtectedFragmentActivity
 import com.maxaseel.mybudgetpro.databinding.ImportCsvDataBinding
 import com.maxaseel.mybudgetpro.databinding.ImportCsvDataRowBinding
 import com.maxaseel.mybudgetpro.dialog.ConfirmationDialogFragment
+import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
+import com.maxaseel.mybudgetpro.io.BankStatementCsv
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.util.Utils
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
 import com.maxaseel.mybudgetpro.viewmodel.CsvImportViewModel
 import com.maxaseel.mybudgetpro.viewmodel.CsvImportViewModel.Companion.KEY_HEADER_LINE_POSITION
+import java.util.Locale
+import javax.inject.Inject
+import kotlinx.coroutines.launch
+import org.apache.commons.csv.CSVRecord
+import org.json.JSONException
+import org.json.JSONObject
 import timber.log.Timber
 
 class CsvImportDataFragment : Fragment() {
@@ -181,32 +181,8 @@ class CsvImportDataFragment : Fragment() {
         }
     }
 
-    private fun setData(data: List<CSVRecord>) {
-        if (data.isEmpty()) {
-            (binding.switcher.getChildAt(0) as TextView).setText(
-                if (viewModel.bankSourceUnavailable) R.string.bank_statement_source_unavailable else R.string.no_data
-            )
-            binding.switcher.displayedChild = 0
-            return
-        }
-        binding.switcher.displayedChild = 1
-        binding.bankStatementPreviewHelp.isVisible = viewModel.bankStatement || viewModel.bankSourceChanged
-        if (viewModel.bankStatement || viewModel.bankSourceChanged) binding.bankStatementPreviewHelp.setText(
-            if (viewModel.bankSourceChanged) R.string.bank_statement_source_changed else R.string.bank_statement_preview_help
-        )
-        val withValueDate = prefHandler.getBoolean(PrefKey.TRANSACTION_WITH_VALUE_DATE, false)
-        val withTime =
-            !withValueDate && prefHandler.getBoolean(PrefKey.TRANSACTION_WITH_TIME, false)
-        fields = allFields.filter {
-            when (it.first) {
-                R.string.date -> !withValueDate
-                R.string.time -> withTime
-                R.string.booking_date, R.string.value_date -> withValueDate
-                R.string.account -> viewModel.withAccountColumn
-                else -> true
-            }
-        }
-        val fieldAdapter = object : ArrayAdapter<Pair<Int, String?>>(
+    private fun createFieldAdapter(): ArrayAdapter<Pair<Int, String?>> {
+        return object : ArrayAdapter<Pair<Int, String?>>(
             requireActivity(),
             R.layout.spinner_item_narrow,
             0,
@@ -232,28 +208,38 @@ class CsvImportDataFragment : Fragment() {
                 androidx.appcompat.R.layout.support_simple_spinner_dropdown_item
             )
         }
+    }
+
+    private fun setData(data: List<CSVRecord>) {
+        if (data.isEmpty()) {
+            (binding.switcher.getChildAt(0) as TextView).setText(
+                if (viewModel.bankSourceUnavailable) {
+                    R.string.bank_statement_source_unavailable
+                } else {
+                    R.string.no_data
+                }
+            )
+            binding.switcher.displayedChild = 0
+            return
+        }
+        binding.switcher.displayedChild = 1
+        binding.bankStatementPreviewHelp.isVisible =
+            viewModel.bankStatement || viewModel.bankSourceChanged
+        if (viewModel.bankStatement ||
+            viewModel.bankSourceChanged
+        ) {
+            binding.bankStatementPreviewHelp.setText(
+                if (viewModel.bankSourceChanged) {
+                    R.string.bank_statement_source_changed
+                } else {
+                    R.string.bank_statement_preview_help
+                }
+            )
+        }
+        fields = availableFields()
+        val fieldAdapter = createFieldAdapter()
         nrOfColumns = data.maxOf { it.size() }
-        val availableCellWidth =
-            ((windowWidth - checkboxColumnWidth - cellMargin * nrOfColumns * 2) / nrOfColumns)
-        val cellWidth: Int
-        val tableWidth: Int
-        if (availableCellWidth > cellMinWidth) {
-            cellWidth = availableCellWidth
-            tableWidth = windowWidth
-        } else {
-            cellWidth = cellMinWidth
-            tableWidth =
-                cellMinWidth * nrOfColumns + checkboxColumnWidth + cellMargin * nrOfColumns * 2
-        }
-        cellParams = LinearLayout.LayoutParams(cellWidth, WRAP_CONTENT).apply {
-            setMargins(cellMargin, cellMargin, cellMargin, cellMargin)
-        }
-        with(binding.myRecyclerView) {
-            val params = layoutParams
-            params.width = tableWidth
-            layoutParams = params
-            adapter = MyAdapter()
-        }
+        sizePreviewTable()
 
         // set up header
         with(binding.headerLine) {
@@ -278,6 +264,45 @@ class CsvImportDataFragment : Fragment() {
                 viewModel.unselectRow(it)
                 setHeader(it)
             }
+        }
+    }
+
+    private fun availableFields(): List<Pair<Int, String?>> {
+        val withValueDate = prefHandler.getBoolean(PrefKey.TRANSACTION_WITH_VALUE_DATE, false)
+        val withTime =
+            !withValueDate && prefHandler.getBoolean(PrefKey.TRANSACTION_WITH_TIME, false)
+        return allFields.filter {
+            when (it.first) {
+                R.string.date -> !withValueDate
+                R.string.time -> withTime
+                R.string.booking_date, R.string.value_date -> withValueDate
+                R.string.account -> viewModel.withAccountColumn
+                else -> true
+            }
+        }
+    }
+
+    private fun sizePreviewTable() {
+        val availableCellWidth =
+            ((windowWidth - checkboxColumnWidth - cellMargin * nrOfColumns * 2) / nrOfColumns)
+        val cellWidth: Int
+        val tableWidth: Int
+        if (availableCellWidth > cellMinWidth) {
+            cellWidth = availableCellWidth
+            tableWidth = windowWidth
+        } else {
+            cellWidth = cellMinWidth
+            tableWidth =
+                cellMinWidth * nrOfColumns + checkboxColumnWidth + cellMargin * nrOfColumns * 2
+        }
+        cellParams = LinearLayout.LayoutParams(cellWidth, WRAP_CONTENT).apply {
+            setMargins(cellMargin, cellMargin, cellMargin, cellMargin)
+        }
+        with(binding.myRecyclerView) {
+            val params = layoutParams
+            params.width = tableWidth
+            layoutParams = params
+            adapter = MyAdapter()
         }
     }
 
@@ -393,36 +418,31 @@ class CsvImportDataFragment : Fragment() {
             val isHeader = position == viewModel.headerLine
             holder.itemView.isActivated = !isSelected && !isHeader
             val record = dataSet[position]
-            val invalid = if (viewModel.bankStatement && !isHeader) BankStatementCsv.invalidColumns(record) else emptySet()
+            val invalid = if (viewModel.bankStatement &&
+                !isHeader
+            ) {
+                BankStatementCsv.invalidColumns(record)
+            } else {
+                emptySet()
+            }
             for (i in 0 until record.size()) {
                 val cell = holder.itemBinding.root.getChildAt(i + 1) as TextView
                 cell.text = record[i]
                 if (viewModel.bankStatement && !isHeader) {
-                    cell.setTextColor(MaterialColors.getColor(cell,
-                        if (i in invalid) androidx.appcompat.R.attr.colorError
-                        else com.google.android.material.R.attr.colorOnSurface))
+                    cell.setTextColor(
+                        MaterialColors.getColor(
+                            cell,
+                            if (i in invalid) {
+                                androidx.appcompat.R.attr.colorError
+                            } else {
+                                com.google.android.material.R.attr.colorOnSurface
+                            }
+                        )
+                    )
                 }
                 cell.setOnClickListener {
-                    if (viewModel.bankStatement && !isHeader && i != 5 && i != 9) {
-                        val input = EditText(requireContext()).apply {
-                            setText(record[i])
-                            setSelection(text.length)
-                        }
-                        MaterialAlertDialogBuilder(requireContext())
-                            .setTitle(dataSet.first().get(i))
-                            .setView(input)
-                            .setPositiveButton(android.R.string.ok) { _, _ ->
-                                viewModel.mapping = (0 until nrOfColumns).map { index ->
-                                    (binding.headerLine.getChildAt(index + 1) as Spinner).selectedItemPosition
-                                }.toIntArray()
-                                viewModel.editStatementCell(position, i, input.text.toString())
-                            }
-                            .setNegativeButton(android.R.string.cancel, null).show()
-                    } else if (viewModel.bankStatement && !isHeader && i == 9) {
-                        MaterialAlertDialogBuilder(requireContext())
-                            .setTitle(dataSet.first().get(i))
-                            .setMessage(record[i])
-                            .setPositiveButton(android.R.string.ok, null).show()
+                    if (viewModel.bankStatement && !isHeader) {
+                        showStatementCell(record, position, i)
                     } else {
                         (requireActivity() as ProtectedFragmentActivity).showSnackBar(cell.text)
                     }
@@ -443,12 +463,39 @@ class CsvImportDataFragment : Fragment() {
         override fun getItemViewType(position: Int) = if (position == viewModel.headerLine) 0 else 1
     }
 
+    private fun showStatementCell(record: CSVRecord, position: Int, column: Int) {
+        val title = dataSet.first().get(column)
+        val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(title)
+        when {
+            BankStatementCsv.isEditableColumn(column) -> {
+                val input = EditText(requireContext()).apply {
+                    setText(record[column])
+                    setSelection(text.length)
+                }
+                dialog.setView(input)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        viewModel.mapping = currentColumnPositions()
+                        viewModel.editStatementCell(position, column, input.text.toString())
+                    }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
+
+            column == BankStatementCsv.ORIGINAL_NOTES_COLUMN ->
+                dialog.setMessage(record[column])
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+
+            else -> (requireActivity() as ProtectedFragmentActivity).showSnackBar(record[column])
+        }
+    }
+
+    private fun currentColumnPositions() = IntArray(nrOfColumns) {
+        (binding.headerLine.getChildAt(it + 1) as Spinner).selectedItemPosition
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        viewModel.mapping = (0 until nrOfColumns).map {
-            (binding.headerLine.getChildAt(it + 1) as Spinner).selectedItemPosition
-        }
-            .toIntArray()
+        viewModel.mapping = currentColumnPositions()
     }
 
     @Deprecated("Deprecated in Java")
@@ -457,37 +504,20 @@ class CsvImportDataFragment : Fragment() {
     }
 
     @Deprecated("Deprecated in Java")
+    // Return early when preview validation blocks the import action.
+    @Suppress("ReturnCount")
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == R.id.IMPORT_COMMAND) {
             if (dataSet.isEmpty()) {
                 (requireActivity() as ProtectedFragmentActivity).showSnackBar(R.string.no_data)
                 return true
             }
-            val columnToFieldMap = IntArray(nrOfColumns)
-            val header = viewModel.headerLine.takeIf { it > -1 }?.let { dataSet[it] }
-            for (i in 0 until nrOfColumns) {
-                val position =
-                    (binding.headerLine.getChildAt(i + 1) as Spinner).selectedItemPosition
-                columnToFieldMap[i] = fields[position].first
-                if (position > 0) {
-                    header?.let {
-                        if (header.isSet(i)) {
-                            try {
-                                header2FieldMap.put(
-                                    Utils.normalize(header[i]),
-                                    fields[position].second
-                                )
-                            } catch (e: JSONException) {
-                                CrashHandler.report(e)
-                            }
-                        }
-                    }
-                }
-            }
+            val columnToFieldMap = selectedFieldMapping()
             if (validateMapping(columnToFieldMap)) {
                 if (viewModel.bankStatement) {
                     val invalid = dataSet.indices.firstOrNull { index ->
-                        viewModel.isSelected(index) && BankStatementCsv.invalidColumn(dataSet[index]) != null
+                        viewModel.isSelected(index) &&
+                            BankStatementCsv.invalidColumn(dataSet[index]) != null
                     }
                     if (invalid != null) {
                         (requireActivity() as ProtectedFragmentActivity).showSnackBar(
@@ -510,6 +540,21 @@ class CsvImportDataFragment : Fragment() {
             }
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    private fun selectedFieldMapping(): IntArray {
+        val header = viewModel.headerLine.takeIf { it > -1 }?.let { dataSet[it] }
+        return currentColumnPositions().mapIndexed { index, position ->
+            val (field, label) = fields[position]
+            if (position > 0 && header != null && header.isSet(index)) {
+                try {
+                    header2FieldMap.put(Utils.normalize(header[index]), label)
+                } catch (e: JSONException) {
+                    CrashHandler.report(e)
+                }
+            }
+            field
+        }.toIntArray()
     }
 
     /**
@@ -561,36 +606,58 @@ class CsvImportDataFragment : Fragment() {
     }
 }
 
-
 // Recognize headers exported in either supported language, regardless of the current app language.
-internal fun matchCsvHeader(context: Context, header: String, fields: List<Pair<Int, String?>>): Int {
+internal fun matchCsvHeader(
+    context: Context,
+    header: String,
+    fields: List<Pair<Int, String?>>
+): Int {
     fun normalized(value: String) = ArabicStatementCsv.header(value)
     val label = normalized(header)
     val localizedContexts = listOf(Locale.ENGLISH, Locale("ar")).map { locale ->
-        context.createConfigurationContext(Configuration(context.resources.configuration).apply {
-            setLocale(locale)
-        })
+        context.createConfigurationContext(
+            Configuration(context.resources.configuration).apply {
+                setLocale(locale)
+            }
+        )
     }
     return fields.indexOfFirst { (resourceId, key) ->
         resourceId != R.string.discard &&
-            (localizedContexts.any { normalized(it.getString(resourceId)) == label } ||
-                when (key) {
-                    "COMMENT" -> ArabicStatementCsv.isNotesHeader(header)
-                    "PAYEE" -> label == "الاسم"
-                    "NUMBER" -> label == "رقم الحوالة"
-                    "CATEGORY" -> label == normalized("الفئة الرئيسية") ||
-                        localizedContexts.any { normalized(it.getString(R.string.pdf_main_category)) == label }
-                    "SUB_CATEGORY" -> label == normalized("فئة فرعية")
-                    "BOOKING_DATE" -> label == "التاريخ" || label == "date"
-                    else -> false
-                })
+            (
+                localizedContexts.any { normalized(it.getString(resourceId)) == label } ||
+                    when (key) {
+                        "COMMENT" -> ArabicStatementCsv.isNotesHeader(header)
+
+                        "PAYEE" -> label == "الاسم"
+
+                        "NUMBER" -> label == "رقم الحوالة"
+
+                        "CATEGORY" -> label == normalized("الفئة الرئيسية") ||
+                            localizedContexts.any {
+                                normalized(it.getString(R.string.pdf_main_category)) ==
+                                    label
+                            }
+
+                        "SUB_CATEGORY" -> label == normalized("فئة فرعية")
+
+                        "BOOKING_DATE" -> label == "التاريخ" || label == "date"
+
+                        else -> false
+                    }
+                )
     }
 }
 
 // Require a date and a monetary column before treating the first row as a header.
-internal fun hasCsvNotesHeader(context: Context, row: List<String>, fields: List<Pair<Int, String?>>): Boolean {
+internal fun hasCsvNotesHeader(
+    context: Context,
+    row: List<String>,
+    fields: List<Pair<Int, String?>>
+): Boolean {
     if (row.none(ArabicStatementCsv::isNotesHeader)) return false
-    val mapped = row.mapNotNull { fields.getOrNull(matchCsvHeader(context, it, fields))?.first }.toSet()
+    val mapped = row.mapNotNull {
+        fields.getOrNull(matchCsvHeader(context, it, fields))?.first
+    }.toSet()
     return R.string.notes in mapped &&
         (R.string.date in mapped || R.string.booking_date in mapped) &&
         (R.string.amount in mapped || R.string.income in mapped || R.string.expense in mapped)

@@ -1,11 +1,11 @@
 package com.maxaseel.mybudgetpro.io
 
-import java.math.BigDecimal
 import java.io.ByteArrayOutputStream
 import java.io.PushbackInputStream
+import java.math.BigDecimal
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.ZoneId
-import java.text.Normalizer
 import java.util.Date
 import org.apache.commons.csv.CSVFormat
 
@@ -17,9 +17,8 @@ internal object ArabicStatementCsv {
         val prefix = ByteArrayOutputStream()
         while (prefix.size() < MAX_HEADER_BYTES) {
             val next = input.read()
-            if (next == -1) break
-            prefix.write(next)
-            if (next == '\n'.code) break
+            if (next != -1) prefix.write(next)
+            if (next == -1 || next == '\n'.code) break
         }
         val bytes = prefix.toByteArray()
         input.unread(bytes)
@@ -27,7 +26,8 @@ internal object ArabicStatementCsv {
     }
 
     internal fun header(value: String) = Normalizer.normalize(
-        value.replace(Regex("[\\p{Cf}ـ]"), "").trim().lowercase(java.util.Locale.ROOT), Normalizer.Form.NFD
+        value.replace(Regex("[\\p{Cf}ـ]"), "").trim().lowercase(java.util.Locale.ROOT),
+        Normalizer.Form.NFD
     ).replace(Regex("\\p{M}"), "")
 
     private val notesHeaders = setOf(
@@ -37,12 +37,24 @@ internal object ArabicStatementCsv {
 
     fun isNotesHeader(value: String): Boolean = header(value) in notesHeaders
 
+    private val statementHeader = listOf(
+        "التاريخ",
+        "الاسم",
+        "رقم الحوالة",
+        "الفئة الرئيسية",
+        "فئة فرعية",
+        "الحساب",
+        "المبلغ",
+        "ملاحظات"
+    )
+
     fun matches(firstLine: String): Boolean = try {
-        val columns = CSVFormat.DEFAULT.withDelimiter(';').parse(firstLine.removePrefix("\uFEFF").reader()).records.single()
-        columns.size() == 8 && isNotesHeader(columns[7]) &&
-            columns.take(7).map(::header) == listOf(
-            "التاريخ", "الاسم", "رقم الحوالة", "الفئة الرئيسية", "فئة فرعية", "الحساب", "المبلغ"
-        ).map(::header)
+        val columns = CSVFormat.DEFAULT.withDelimiter(
+            ';'
+        ).parse(firstLine.removePrefix("\uFEFF").reader()).records.single()
+        columns.size() == statementHeader.size &&
+            isNotesHeader(columns.last()) &&
+            columns.toList().dropLast(1).map(::header) == statementHeader.dropLast(1).map(::header)
     } catch (_: Exception) {
         false
     }
@@ -63,7 +75,7 @@ internal object ArabicStatementCsv {
 
     fun amount(value: String): BigDecimal {
         val normalized = normalize(value).replace(" ", "")
-        require(normalized.matches(Regex("[+-]?(?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,\\d+)?"))) {
+        require(normalized.matches(Regex("""[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?"""))) {
             "Invalid statement amount"
         }
         return BigDecimal(normalized.replace(".", "").replace(',', '.'))
@@ -71,8 +83,10 @@ internal object ArabicStatementCsv {
 
     fun date(value: String): Date {
         val parts = normalize(value).split('/')
-        require(parts.size == 3) { "Invalid statement date" }
-        val date = LocalDate.of(parts[2].toInt(), parts[1].toInt(), parts[0].toInt())
+        val datePartCount = 3
+        require(parts.size == datePartCount) { "Invalid statement date" }
+        val (day, month, year) = parts.map(String::toInt)
+        val date = LocalDate.of(year, month, day)
         return Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant())
     }
 }

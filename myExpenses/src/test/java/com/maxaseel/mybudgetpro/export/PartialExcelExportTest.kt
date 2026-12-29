@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.core.content.FileProvider
 import com.google.common.truth.Truth.assertThat
 import com.maxaseel.mybudgetpro.BaseTestWithRepository
+import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.db2.insertTransaction
 import com.maxaseel.mybudgetpro.db2.loadTransactions
 import com.maxaseel.mybudgetpro.model.ExportFormat
@@ -19,6 +20,8 @@ import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_FILE_NAM
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_FORMAT
 import com.maxaseel.mybudgetpro.viewmodel.ExportViewModel.Companion.KEY_XLSX_COLUMNS
 import java.util.UUID
+import java.util.zip.ZipInputStream
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -66,6 +69,65 @@ class PartialExcelExportTest : BaseTestWithRepository() {
             assertThat(retained.id).isEqualTo(transaction.id)
             assertThat(retained.status).isEqualTo(STATUS_NONE)
             assertThat(retained.comment).isEqualTo("Keep this")
+            result.second.forEach { it.delete() }
+        }
+    }
+
+    @Test
+    fun defaultExcelColumnsExportInOrderAndKeepTransactionsWhenResetIsRequested() = runBlocking {
+        val account = insertAccount("Default Excel")
+        val transaction = repository.insertTransaction(account, -500, comment = "Keep this")
+        val viewModel = ExportViewModel(application)
+        application.appComponent.inject(viewModel)
+        val args = Bundle().apply {
+            putSerializable(KEY_FORMAT, ExportFormat.XLSX)
+            putLong(KEY_ROWID, account)
+            putBoolean(KEY_DELETE_P, true)
+            putString(KEY_DATE_FORMAT, "dd/MM/yyyy")
+            putChar(KEY_DECIMAL_SEPARATOR, '.')
+            putString(KEY_ENCODING, "UTF-8")
+            putString(KEY_FILE_NAME, "default-test-${UUID.randomUUID()}")
+        }
+        viewModel.startExport(args)
+        val result = withTimeout(30000) { viewModel.result.filterNotNull().first() }
+        assertThat(result.second).hasSize(1)
+        try {
+            val stream = application.contentResolver.openInputStream(result.second.single().uri)!!
+            ZipInputStream(stream).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null && entry.name != "xl/worksheets/sheet1.xml") {
+                    entry = zip.nextEntry
+                }
+                assertThat(entry).isNotNull()
+                val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(zip)
+                val rows = document.getElementsByTagName("row")
+                val headers = (rows.item(0) as org.w3c.dom.Element).getElementsByTagName("c")
+                val labels = (0 until headers.length).map { headers.item(it).textContent }
+                val expected = listOf(
+                    R.string.export_pdf_row_number,
+                    R.string.date,
+                    R.string.payer_or_payee,
+                    R.string.pdf_main_category,
+                    R.string.subcategory,
+                    R.string.account,
+                    R.string.amount,
+                    R.string.notes,
+                    R.string.reference_number
+                ).map(application::getString)
+                assertThat(labels).containsExactlyElementsIn(expected).inOrder()
+                assertThat(rows.length).isEqualTo(3)
+                val firstRow = (rows.item(1) as org.w3c.dom.Element).getElementsByTagName("c")
+                assertThat(firstRow.item(0).textContent).isEqualTo("1")
+                val numberCell = firstRow.item(0) as org.w3c.dom.Element
+                assertThat(numberCell.getAttribute("t")).isEqualTo("n")
+                val totalRow = (rows.item(2) as org.w3c.dom.Element).getElementsByTagName("c")
+                assertThat(totalRow.item(0).textContent)
+                    .isEqualTo(application.getString(R.string.export_xlsx_total))
+            }
+            val retained = repository.loadTransactions(account).single()
+            assertThat(retained.id).isEqualTo(transaction.id)
+            assertThat(retained.status).isEqualTo(STATUS_NONE)
+        } finally {
             result.second.forEach { it.delete() }
         }
     }

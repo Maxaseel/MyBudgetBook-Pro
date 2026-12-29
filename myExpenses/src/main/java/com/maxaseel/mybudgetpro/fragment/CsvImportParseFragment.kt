@@ -27,14 +27,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import java.text.DateFormat
-import java.util.Date
-import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
@@ -72,6 +64,14 @@ import com.maxaseel.mybudgetpro.viewmodel.ImportConfigurationViewModel
 import com.maxaseel.mybudgetpro.viewmodel.data.AccountMinimal
 import com.maxaseel.mybudgetpro.viewmodel.data.Currency
 import com.maxaseel.mybudgetpro.viewmodel.data.Currency.Companion.create
+import java.text.DateFormat
+import java.util.Date
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class CsvImportParseFragment :
     Fragment(),
@@ -123,68 +123,103 @@ class CsvImportParseFragment :
     private var statementCategoryLoad: Job? = null
     private var sortByName = false
 
-    private val chooseStatementCategory = registerForActivityResult(PickCategoryContract()) { result ->
-        val category = result as? CategoryCriterion
-        if (category != null && _binding != null) {
-            val categoryId = category.values.singleOrNull()?.takeIf { it > 0 }
-            if (categoryId != null) {
-                statementCategoryLoad?.cancel()
-                binding.bankStatementCategory.setText("")
-                statementCategoryLoad = viewLifecycleOwner.lifecycleScope.launch {
-                    val separator = prefHandler.requireString(PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR, " > ")
-                    val path = withContext(Dispatchers.IO) {
-                        runCatching { statementCategoryPath(repository, categoryId, separator) }.getOrNull()
+    private val chooseStatementCategory =
+        registerForActivityResult(PickCategoryContract()) { result ->
+            val category = result as? CategoryCriterion
+            if (category != null && _binding != null) {
+                val categoryId = category.values.singleOrNull()?.takeIf { it > 0 }
+                if (categoryId != null) {
+                    statementCategoryLoad?.cancel()
+                    binding.bankStatementCategory.setText("")
+                    statementCategoryLoad = viewLifecycleOwner.lifecycleScope.launch {
+                        val separator = prefHandler.requireString(
+                            PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR,
+                            " > "
+                        )
+                        val path = withContext(Dispatchers.IO) {
+                            runCatching {
+                                statementCategoryPath(repository, categoryId, separator)
+                            }.getOrNull()
+                        }
+                        if (_binding == null) return@launch
+                        if (binding.bankStatementCategory.text.isNotEmpty()) return@launch
+                        if (path == null) {
+                            (requireActivity() as CsvImportActivity).showSnackBar(
+                                R.string.bank_statement_category_unavailable
+                            )
+                        } else {
+                            binding.bankStatementCategory.setText(path)
+                        }
                     }
-                    if (_binding == null) return@launch
-                    if (binding.bankStatementCategory.text.isNotEmpty()) return@launch
-                    if (path == null) {
-                        (requireActivity() as CsvImportActivity).showSnackBar(R.string.bank_statement_category_unavailable)
-                    } else {
-                        binding.bankStatementCategory.setText(path)
-                    }
+                } else if (category.values.isNotEmpty()) {
+                    statementCategoryLoad?.cancel()
+                    binding.bankStatementCategory.setText("")
+                    (requireActivity() as CsvImportActivity).showSnackBar(
+                        R.string.bank_statement_one_category
+                    )
                 }
-            } else if (category.values.isNotEmpty()) {
-                statementCategoryLoad?.cancel()
-                binding.bankStatementCategory.setText("")
-                (requireActivity() as CsvImportActivity).showSnackBar(R.string.bank_statement_one_category)
             }
         }
-    }
 
-    private val chooseFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        if (tree != null) {
-            try {
-                requireContext().contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (_binding != null) loadFolder(tree, remember = true)
-                else CsvImportFolder.rememberFolder(requireContext(), tree)
-            } catch (_: SecurityException) {
-                (requireActivity() as CsvImportActivity).showSnackBar(R.string.csv_folder_permission_error)
-            } catch (_: IllegalArgumentException) {
-                (requireActivity() as CsvImportActivity).showSnackBar(R.string.csv_folder_permission_error)
+    private val chooseFolder =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            if (tree != null) {
+                try {
+                    requireContext().contentResolver.takePersistableUriPermission(
+                        tree,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                    if (_binding != null) {
+                        loadFolder(tree, remember = true)
+                    } else {
+                        CsvImportFolder.rememberFolder(requireContext(), tree)
+                    }
+                } catch (_: SecurityException) {
+                    (requireActivity() as CsvImportActivity).showSnackBar(
+                        R.string.csv_folder_permission_error
+                    )
+                } catch (_: IllegalArgumentException) {
+                    (requireActivity() as CsvImportActivity).showSnackBar(
+                        R.string.csv_folder_permission_error
+                    )
+                }
             }
         }
-    }
 
-    private val chooseSingleFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { selected ->
-        if (selected != null) {
-            val persisted = try {
-                requireContext().contentResolver.takePersistableUriPermission(selected, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                true
-            } catch (_: SecurityException) {
-                false
-            } catch (_: IllegalArgumentException) {
-                false
-            }
-            if (!persisted) (requireActivity() as CsvImportActivity).showSnackBar(R.string.csv_folder_permission_error)
-            if (_binding != null) {
-                if (selectFile(selected) && persisted) CsvImportFolder.rememberFile(requireContext(), selected, false)
-                if (folderUri != null) showFolderFiles()
-            } else if (persisted) {
-                CsvImportFolder.rememberFile(requireContext(), selected, false)
+    private val chooseSingleFile =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { selected ->
+            if (selected != null) {
+                val persisted = try {
+                    requireContext().contentResolver.takePersistableUriPermission(
+                        selected,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                    true
+                } catch (_: SecurityException) {
+                    false
+                } catch (_: IllegalArgumentException) {
+                    false
+                }
+                if (!persisted) {
+                    (requireActivity() as CsvImportActivity).showSnackBar(
+                        R.string.csv_folder_permission_error
+                    )
+                }
+                if (_binding != null) {
+                    if (selectFile(selected) &&
+                        persisted
+                    ) {
+                        CsvImportFolder.rememberFile(requireContext(), selected, false)
+                    }
+                    if (folderUri != null) showFolderFiles()
+                } else if (persisted) {
+                    CsvImportFolder.rememberFile(requireContext(), selected, false)
+                }
             }
         }
-    }
 
+    // Document providers can throw different exceptions; continue to propagate cancellation.
+    @Suppress("TooGenericExceptionCaught")
     private fun loadFolder(tree: Uri, remember: Boolean = false) {
         folderLoad?.cancel()
         val context = requireContext().applicationContext
@@ -211,31 +246,46 @@ class CsvImportParseFragment :
                 folderUri = tree
                 folderFiles = files
                 binding.browseCsvFolder.text = getString(
-                    R.string.csv_selected_folder, DocumentsContract.getTreeDocumentId(tree)
+                    R.string.csv_selected_folder,
+                    DocumentsContract.getTreeDocumentId(tree)
                 )
                 showFolderFiles()
                 if (uri == null && CsvImportFolder.savedFileIsInFolder(context)) {
-                    CsvImportFolder.savedFile(context)?.takeIf { saved -> files.any { it.uri == saved } }
+                    CsvImportFolder.savedFile(context)?.takeIf { saved ->
+                        files.any {
+                            it.uri ==
+                                saved
+                        }
+                    }
                         ?.let { if (selectFile(it)) showFolderFiles() }
                 }
             }.onFailure {
                 binding.csvFolderFiles.removeAllViews()
                 binding.csvFolderEmpty.visibility = View.GONE
                 binding.csvFolderControls.visibility = View.GONE
-                (requireActivity() as CsvImportActivity).showSnackBar(R.string.csv_folder_unavailable)
+                (requireActivity() as CsvImportActivity).showSnackBar(
+                    R.string.csv_folder_unavailable
+                )
             }
         }
     }
 
+    // Keep construction and click handling for each folder row together.
+    @Suppress("LongMethod")
     private fun showFolderFiles() {
         val context = requireContext()
         val ordered = CsvImportFolder.sorted(folderFiles, sortByName)
         val dateFormat = DateFormat.getDateTimeInstance(
-            DateFormat.MEDIUM, DateFormat.SHORT, resources.configuration.locales[0]
+            DateFormat.MEDIUM,
+            DateFormat.SHORT,
+            resources.configuration.locales[0]
         )
         binding.csvFolderControls.visibility = View.VISIBLE
-        binding.csvFileCount.text = resources.getQuantityString(R.plurals.csv_folder_file_count, ordered.size, ordered.size)
-        binding.csvSortFiles.setText(if (sortByName) R.string.csv_sort_by_date else R.string.csv_sort_by_name)
+        binding.csvFileCount.text =
+            resources.getQuantityString(R.plurals.csv_folder_file_count, ordered.size, ordered.size)
+        binding.csvSortFiles.setText(
+            if (sortByName) R.string.csv_sort_by_date else R.string.csv_sort_by_name
+        )
         binding.csvFolderEmpty.visibility = if (ordered.isEmpty()) View.VISIBLE else View.GONE
         binding.csvFolderFiles.removeAllViews()
         val padding = (12 * resources.displayMetrics.density).toInt()
@@ -247,7 +297,12 @@ class CsvImportParseFragment :
                 isFocusable = true
                 isClickable = true
                 val value = TypedValue()
-                if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)) {
+                if (context.theme.resolveAttribute(
+                        android.R.attr.selectableItemBackground,
+                        value,
+                        true
+                    )
+                ) {
                     setBackgroundResource(value.resourceId)
                 }
             }
@@ -260,7 +315,9 @@ class CsvImportParseFragment :
             val size = Formatter.formatFileSize(context, file.size)
             val metadata = if (file.modified > 0L) {
                 getString(R.string.csv_file_metadata, dateFormat.format(Date(file.modified)), size)
-            } else size
+            } else {
+                size
+            }
             val detail = TextView(context).apply {
                 text = metadata
                 textSize = 12f
@@ -272,28 +329,33 @@ class CsvImportParseFragment :
                 if (selectFile(file.uri)) {
                     CsvImportFolder.rememberFile(context, file.uri)
                     showFolderFiles()
-                    if (isReady && (activity as? CsvImportActivity)?.idle == true) parseSelectedFile()
+                    if (isReady &&
+                        (activity as? CsvImportActivity)?.idle == true
+                    ) {
+                        parseSelectedFile()
+                    }
                 }
             }
             binding.csvFolderFiles.addView(row)
         }
     }
 
-    private fun selectFile(selected: Uri?): Boolean {
-        return try {
-            uri = selected
-            ImportFileResultHandler.handleFilenameRequestResult(this, selected)
-            binding.csvSelectedFile.text = getString(R.string.csv_selected_file, fileNameBinding.Filename.text)
-            binding.csvSelectedFile.visibility = if (selected != null) View.VISIBLE else View.GONE
-            selected != null
-        } catch (error: Throwable) {
-            uri = null
-            binding.csvSelectedFile.visibility = View.GONE
-            (requireActivity() as ProtectedFragmentActivity).showSnackBar(
-                error.message ?: getString(R.string.csv_folder_unavailable)
-            )
-            false
-        }
+    // Keep existing provider failure handling at the file picker boundary.
+    @Suppress("TooGenericExceptionCaught")
+    private fun selectFile(selected: Uri?): Boolean = try {
+        uri = selected
+        ImportFileResultHandler.handleFilenameRequestResult(this, selected)
+        binding.csvSelectedFile.text =
+            getString(R.string.csv_selected_file, fileNameBinding.Filename.text)
+        binding.csvSelectedFile.visibility = if (selected != null) View.VISIBLE else View.GONE
+        selected != null
+    } catch (error: Throwable) {
+        uri = null
+        binding.csvSelectedFile.visibility = View.GONE
+        (requireActivity() as ProtectedFragmentActivity).showSnackBar(
+            error.message ?: getString(R.string.csv_folder_unavailable)
+        )
+        false
     }
 
     private var currency: String? = null
@@ -379,17 +441,30 @@ class CsvImportParseFragment :
         }
 
         sortByName = savedInstanceState?.getBoolean("csv_sort_by_name") ?: false
-        binding.csvAdvancedOptions.visibility = if (savedInstanceState?.getBoolean("csv_advanced_open") == true)
-            View.VISIBLE else View.GONE
+        binding.csvAdvancedOptions.visibility =
+            if (savedInstanceState?.getBoolean("csv_advanced_open") == true) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
         binding.csvAdvancedToggle.setOnClickListener {
-            binding.csvAdvancedOptions.visibility = if (binding.csvAdvancedOptions.visibility == View.VISIBLE)
-                View.GONE else View.VISIBLE
+            binding.csvAdvancedOptions.visibility =
+                if (binding.csvAdvancedOptions.visibility == View.VISIBLE) {
+                    View.GONE
+                } else {
+                    View.VISIBLE
+                }
         }
-        binding.csvSortFiles.setOnClickListener { sortByName = !sortByName; showFolderFiles() }
+        binding.csvSortFiles.setOnClickListener {
+            sortByName = !sortByName
+            showFolderFiles()
+        }
         binding.csvRefreshFiles.setOnClickListener { folderUri?.let { loadFolder(it) } }
         fileNameBinding.btnBrowse.setOnClickListener(this)
         binding.browseCsvFolder.setOnClickListener { chooseFolder.launch(folderUri) }
-        binding.bankStatementChooseCategory.setOnClickListener { chooseStatementCategory.launch(null to null) }
+        binding.bankStatementChooseCategory.setOnClickListener {
+            chooseStatementCategory.launch(null to null)
+        }
         linkInputsWithLabels(binding.Table)
         linkInputsWithLabels(binding.csvAdvancedOptions)
         return binding.root
@@ -441,7 +516,8 @@ class CsvImportParseFragment :
             ImportFileResultHandler.handleFileNameHostOnResume(this, prefHandler)
         }
         if (uri != null && binding.csvSelectedFile.visibility != View.VISIBLE) {
-            binding.csvSelectedFile.text = getString(R.string.csv_selected_file, fileNameBinding.Filename.text)
+            binding.csvSelectedFile.text =
+                getString(R.string.csv_selected_file, fileNameBinding.Filename.text)
             binding.csvSelectedFile.visibility = View.VISIBLE
         }
         CsvImportFolder.savedFolder(context)?.let { loadFolder(it) }
@@ -454,14 +530,19 @@ class CsvImportParseFragment :
         }
         outState.putString(KEY_CURRENCY, currency)
         outState.putBoolean("csv_sort_by_name", sortByName)
-        outState.putBoolean("csv_advanced_open", _binding?.csvAdvancedOptions?.visibility == View.VISIBLE)
+        outState.putBoolean(
+            "csv_advanced_open",
+            _binding?.csvAdvancedOptions?.visibility == View.VISIBLE
+        )
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
         savedInstanceState?.getString(prefKey)?.toUri()?.let {
-            runCatching { requireActivity().contentResolver.getDisplayName(it) }.onSuccess { displayName ->
+            runCatching {
+                requireActivity().contentResolver.getDisplayName(it)
+            }.onSuccess { displayName ->
                 uri = it
                 fileNameBinding.Filename.setText(displayName)
                 binding.csvSelectedFile.text = getString(R.string.csv_selected_file, displayName)
@@ -521,10 +602,12 @@ class CsvImportParseFragment :
     val isReady: Boolean
         get() {
             val currentBinding = _binding ?: return false
-            return uri != null && currentBinding.AccountTable.Account.selectedItemId != AdapterView.INVALID_ROW_ID && (
-                prefHandler.getBoolean(PrefKey.NEW_ACCOUNT_ENABLED, true) ||
-                    currentBinding.AccountTable.Account.selectedItemId != 0L
-                )
+            return uri != null &&
+                currentBinding.AccountTable.Account.selectedItemId != AdapterView.INVALID_ROW_ID &&
+                (
+                    prefHandler.getBoolean(PrefKey.NEW_ACCOUNT_ENABLED, true) ||
+                        currentBinding.AccountTable.Account.selectedItemId != 0L
+                    )
         }
 
     override fun onItemSelected(
@@ -626,8 +709,13 @@ class CsvImportParseFragment :
 // Reject names that the CSV category parser would split or unescape incorrectly.
 internal fun statementCategoryPath(repository: Repository, id: Long, separator: String): String? {
     val labels = repository.getCategoryInfoList(id)?.map { it.label }.orEmpty()
-    if (labels.isEmpty() || (separator.isEmpty() && labels.size > 1) ||
-        labels.any { it.isBlank() || '\\' in it || (separator.isNotEmpty() && separator in it) }
-    ) return null
+    val ambiguousPath = separator.isEmpty() && labels.size > 1
+    fun invalidLabel(label: String): Boolean {
+        val hasSeparator = separator.isNotEmpty() && separator in label
+        return label.isBlank() || '\\' in label || hasSeparator
+    }
+    if (labels.isEmpty() || ambiguousPath || labels.any(::invalidLabel)) {
+        return null
+    }
     return labels.joinToString(separator)
 }

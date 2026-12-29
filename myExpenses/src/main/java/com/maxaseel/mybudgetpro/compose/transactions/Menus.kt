@@ -233,12 +233,18 @@ fun dashboardSelectionMenu(
     currentAccount: BaseAccount,
     accountCount: Int,
     canLinkSelection: () -> Boolean,
-    onAction: (SelectionAction) -> Unit
+    onAction: (SelectionAction) -> Unit,
+    includeAdvanced: Boolean = true,
+    allowMixedAmounts: Boolean = false
 ): Menu {
-    val allowed = remapSubMenu(selectionState, currentAccount, accountCount, onAction)
+    val allowed = remapSubMenu(
+        selectionState,
+        currentAccount,
+        accountCount,
+        onAction,
+        allowMixedAmounts
+    )
         .subMenu.associateBy { it.command }
-    val advanced = selectionMenu(selectionState, currentAccount, accountCount, canLinkSelection, onAction)
-        .filter { it.command != SelectionAction.Delete.testTag && it.command != SelectionAction.SelectAll.testTag }
     return buildList {
         if (selectionState.size == 1) {
             if (allowed.containsKey(SelectionAction.RemapPayee.testTag)) {
@@ -254,7 +260,19 @@ fun dashboardSelectionMenu(
         }
         add(SelectionAction.Delete.toMenuEntry(onAction))
         add(SelectionAction.SelectAll.toMenuEntry(onAction))
-        if (advanced.isNotEmpty()) add(SubMenuEntry(R.string.options, advanced))
+        if (includeAdvanced) {
+            val advanced = selectionMenu(
+                selectionState,
+                currentAccount,
+                accountCount,
+                canLinkSelection,
+                onAction
+            ).filter {
+                it.command != SelectionAction.Delete.testTag &&
+                    it.command != SelectionAction.SelectAll.testTag
+            }
+            if (advanced.isNotEmpty()) add(SubMenuEntry(R.string.options, advanced))
+        }
     }
 }
 
@@ -262,7 +280,8 @@ private fun remapSubMenu(
     selectionState: List<MyExpensesViewModel.SelectionInfo>,
     currentAccount: BaseAccount,
     accountCount: Int,
-    onAction: (SelectionAction) -> Unit
+    onAction: (SelectionAction) -> Unit,
+    allowMixedAmounts: Boolean = false
 ): SubMenuEntry {
     val hasTransfer = selectionState.any { it.isTransfer }
     val hasSplit = selectionState.any { it.isSplit }
@@ -275,7 +294,14 @@ private fun remapSubMenu(
         }
         if (accountCount > 1 && !hasTrade) add(SelectionAction.RemapAccount.toMenuEntry(onAction))
         add(SelectionAction.RemapDate.toMenuEntry(onAction))
-        if (selectionState.canRemapAmount(currentAccount, hasSplit, hasTrade, hasTransfer)) {
+        if (selectionState.canRemapAmount(
+                currentAccount,
+                hasSplit,
+                hasTrade,
+                hasTransfer,
+                allowMixedAmounts
+            )
+        ) {
             add(SelectionAction.RemapAmount.toMenuEntry(onAction))
         }
     }
@@ -291,12 +317,13 @@ private fun List<MyExpensesViewModel.SelectionInfo>.canRemapAmount(
     currentAccount: BaseAccount,
     hasSplit: Boolean,
     hasTrade: Boolean,
-    hasTransfer: Boolean
+    hasTransfer: Boolean,
+    allowMixedAmounts: Boolean
 ): Boolean {
     if (hasSplit || hasTrade) return false
     val hasPositive = any { it.amount.amountMinor > 0 }
     val hasNegative = any { it.amount.amountMinor < 0 }
-    return !(hasPositive && hasNegative) &&
+    return ((!hasPositive || !hasNegative) || (allowMixedAmounts && !hasTransfer)) &&
         map { it.currency }.distinct().size == 1 &&
         (
             !hasTransfer || (

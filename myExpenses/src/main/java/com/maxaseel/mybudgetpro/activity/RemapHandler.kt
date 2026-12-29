@@ -12,13 +12,6 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentResultListener
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.datepicker.MaterialDatePicker
-import eltos.simpledialogfragment.form.AmountInput
-import eltos.simpledialogfragment.form.AmountInputHostDialog
-import java.math.BigDecimal
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import kotlinx.coroutines.launch
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.BaseActivity.Companion.PROGRESS_TAG
 import com.maxaseel.mybudgetpro.db2.findAccountType
@@ -46,7 +39,15 @@ import com.maxaseel.mybudgetpro.util.formatMoney
 import com.maxaseel.mybudgetpro.util.getDateTimeFormatter
 import com.maxaseel.mybudgetpro.util.safeMessage
 import com.maxaseel.mybudgetpro.util.ui.preferredDatePickerBuilder
+import com.maxaseel.mybudgetpro.viewmodel.MyExpensesViewModel.SelectionInfo
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
+import eltos.simpledialogfragment.form.AmountInput
+import eltos.simpledialogfragment.form.AmountInputHostDialog
+import java.math.BigDecimal
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlinx.coroutines.launch
 
 class RemapHandler(val activity: BaseMyExpenses<*>) : FragmentResultListener {
 
@@ -175,12 +176,10 @@ class RemapHandler(val activity: BaseMyExpenses<*>) : FragmentResultListener {
     private fun hasNonCashAccountInSelection(): Boolean {
         val repository = activity.viewModel.repository
         val cashTypeId = repository.findAccountType(PREDEFINED_NAME_CASH)?.id ?: return true
-        val account = activity.currentAccount
-        val primaryAccountTypes = if (account == null || account.isAggregate) {
-            activity.selectionState.mapNotNull { it.accountType }.distinct()
-        } else {
-            listOf((account as FullAccount).type.id)
-        }
+        val account = activity.currentAccount as? FullAccount
+        val primaryAccountTypes = activity.selectionState.mapNotNull { selected ->
+            selected.accountType ?: account?.takeIf { it.id == selected.accountId }?.type?.id
+        }.distinct()
         return if (primaryAccountTypes.any { it != cashTypeId }) {
             true
         } else {
@@ -200,6 +199,7 @@ class RemapHandler(val activity: BaseMyExpenses<*>) : FragmentResultListener {
             val column = extras.getString(KEY_COLUMN) ?: return
             val value = extras.getLong(column)
             val shouldUpdateValueDate = extras.getBoolean(KEY_UPDATE_VALUE_DATE, false)
+            val preserveAmountSigns = column == KEY_AMOUNT && hasMixedSigns(selectionState)
             if (shouldClone) {
                 val progressDialog = ProgressDialogFragment.newInstance(
                     getString(R.string.saving),
@@ -216,10 +216,17 @@ class RemapHandler(val activity: BaseMyExpenses<*>) : FragmentResultListener {
                     checkedItemIds,
                     column,
                     value,
-                    shouldUpdateValueDate
+                    shouldUpdateValueDate,
+                    preserveAmountSigns
                 )
             } else {
-                viewModel.remap(checkedItemIds, column, value, shouldUpdateValueDate)
+                viewModel.remap(
+                    checkedItemIds,
+                    column,
+                    value,
+                    shouldUpdateValueDate,
+                    preserveAmountSigns
+                )
                     .observe(this) { result: Int ->
                         val message =
                             if (result >
@@ -276,9 +283,12 @@ class RemapHandler(val activity: BaseMyExpenses<*>) : FragmentResultListener {
                             return@launch
                         }
                     val transferAccountIds = selectionState.mapNotNull { it.transferAccount }
-                    val currentId = currentAccount?.id ?: 0L
+                    val currentIds = selectionState.map { it.accountId }.distinct()
                     val excludedIds =
-                        (transferAccountIds + currentId + excludedFromSplit).distinct()
+                        (
+                            transferAccountIds + currentIds.takeIf { it.size == 1 }.orEmpty() +
+                                excludedFromSplit
+                            ).distinct()
 
                     SelectSingleAccountDialogFragment.newInstance(
                         R.string.menu_remap,
@@ -413,7 +423,11 @@ class RemapHandler(val activity: BaseMyExpenses<*>) : FragmentResultListener {
         Money.buildWithMajor(currencyUnit, signedAmount).onSuccess { money ->
             showRemapConfirmationDialog(
                 message = getString(
-                    R.string.remap_amount,
+                    if (hasMixedSigns(activity.selectionState)) {
+                        R.string.remap_amount_preserve_signs
+                    } else {
+                        R.string.remap_amount
+                    },
                     activity.currencyFormatter.formatMoney(money)
                 ),
                 column = KEY_AMOUNT,
@@ -422,6 +436,9 @@ class RemapHandler(val activity: BaseMyExpenses<*>) : FragmentResultListener {
             )
         }
     }
+
+    private fun hasMixedSigns(selection: List<SelectionInfo>) =
+        selection.any { it.amount.amountMinor < 0 } && selection.any { it.amount.amountMinor > 0 }
 
     companion object {
         const val KEY_COLUMN = "column"

@@ -8,9 +8,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.viewpager2.widget.ViewPager2
 import com.evernote.android.state.State
-import java.io.FileNotFoundException
-import javax.inject.Inject
-import org.apache.commons.csv.CSVRecord
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.db2.Repository
 import com.maxaseel.mybudgetpro.dialog.ConfirmationDialogFragment
@@ -27,6 +24,9 @@ import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
 import com.maxaseel.mybudgetpro.viewmodel.AccountConfiguration
 import com.maxaseel.mybudgetpro.viewmodel.CsvImportViewModel
 import com.maxaseel.mybudgetpro.viewmodel.CsvImportViewModel.Companion.KEY_HEADER_LINE_POSITION
+import java.io.FileNotFoundException
+import javax.inject.Inject
+import org.apache.commons.csv.CSVRecord
 
 class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
 
@@ -136,8 +136,13 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
         showProgress()
         csvImportViewModel.withAccountColumn = accountId == 0L
         csvImportViewModel.parseFile(
-            uri, delimiter, encoding, source.statementCategory, source.selectedAccountLabel,
-            accountId, source.keepStatementNotes
+            uri,
+            delimiter,
+            encoding,
+            source.statementCategory,
+            source.selectedAccountLabel,
+            accountId,
+            source.keepStatementNotes
         ).observe(this) { result ->
             hideProgress()
             result.onSuccess {
@@ -157,6 +162,8 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
         }
     }
 
+    // Keep the existing import dialog lifecycle and callbacks together.
+    @Suppress("LongMethod")
     fun importData(dataSet: List<CSVRecord>, columnToFieldMap: IntArray, discardedRows: Int) {
         accountId.takeIf { it != AdapterView.INVALID_ROW_ID }?.also { accountId ->
             showProgress()

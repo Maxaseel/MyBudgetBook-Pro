@@ -243,7 +243,9 @@ fun BudgetDashboard(
     var monthKey by rememberSaveable {
         mutableStateOf(dashboardMonthFor(LocalDate.now(), preferences.monthStart).atDay(1).toString())
     }
-    var selectedAccountIds by rememberSaveable { mutableStateOf<List<Long>?>(null) }
+    var selectedAccountIds by remember(sharedPreferences) {
+        mutableStateOf(DashboardAccountSelection.read(sharedPreferences))
+    }
     var pendingAccountIds by rememberSaveable { mutableStateOf<List<Long>>(emptyList()) }
     val accountId = selectedAccountIds?.singleOrNull()
     val multipleAccountIds = selectedAccountIds?.takeIf { it.size > 1 }
@@ -520,7 +522,9 @@ fun BudgetDashboard(
             rangeEndExclusive = rangeEndExclusive,
             futureAfter = today.takeIf { statistics[DashboardViewOption.DailyBalance] },
             countThrough = today.takeUnless { statistics[DashboardViewOption.DailyBalance] },
-            visibleThrough = today.takeIf { statistics[DashboardViewOption.HideFuture] }
+            visibleThrough = today.takeIf { statistics[DashboardViewOption.HideFuture] },
+            viewModel = viewModel,
+            onSelectionAction = { onAppEvent(AppEvent.ContextMenuItemClicked(it)) }
         )
         return
     }
@@ -1209,6 +1213,7 @@ fun BudgetDashboard(
                         viewModel.clearSelection()
                         viewModel.setDashboardAccounts(null)
                         selectedAccountIds = null
+                        DashboardAccountSelection.save(sharedPreferences, null)
                         showAccountPicker = false
                     }) { Text(stringResource(R.string.dashboard_accounts)) }
                     TextButton(onClick = { pendingAccountIds = visibleAccounts.map { it.id } }) {
@@ -1245,6 +1250,7 @@ fun BudgetDashboard(
                     viewModel.clearSelection()
                     viewModel.setDashboardAccounts(chosen.takeIf { tab == DashboardTab.Transactions && it.size > 1 })
                     selectedAccountIds = chosen
+                    DashboardAccountSelection.save(sharedPreferences, chosen)
                     showAccountPicker = false
                 }) { Text(stringResource(android.R.string.ok)) }
             },

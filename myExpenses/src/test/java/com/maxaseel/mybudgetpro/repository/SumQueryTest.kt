@@ -1,9 +1,5 @@
 package com.maxaseel.mybudgetpro.repository
 
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import com.maxaseel.mybudgetpro.model2.IAccount
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.AGGREGATE_HOME_CURRENCY_CODE
@@ -11,6 +7,10 @@ import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.HOME_AGGREGAT
 import com.maxaseel.mybudgetpro.provider.KEY_SUM_EXPENSES
 import com.maxaseel.mybudgetpro.provider.KEY_SUM_INCOME
 import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.totschnig.shared_test.CursorSubject.Companion.useAndAssert
 
 /**
@@ -24,7 +24,6 @@ class SumQueryTest : BaseTestWithRepository() {
     private val account = object : IAccount {
         override val accountId = testAccountId
         override val currency = "USD"
-
     }
     private val currency: IAccount = object : IAccount {
         override val accountId = -1L
@@ -43,7 +42,10 @@ class SumQueryTest : BaseTestWithRepository() {
     private fun uriBuilder(accountInfo: IAccount, aggregateNeutral: Boolean) =
         TransactionProvider.TRANSACTIONS_SUM_URI.buildUpon().apply {
             accountInfo.queryParameter?.let { appendQueryParameter(it.first, it.second) }
-        }.appendQueryParameter(TransactionProvider.QUERY_PARAMETER_AGGREGATE_NEUTRAL, aggregateNeutral.toString())
+        }.appendQueryParameter(
+            TransactionProvider.QUERY_PARAMETER_AGGREGATE_NEUTRAL,
+            aggregateNeutral.toString()
+        )
 
     @Test
     fun testSumQueriesAccount() {
@@ -76,16 +78,21 @@ class SumQueryTest : BaseTestWithRepository() {
     }
 
     private fun runAndVerifyQuery(accountInfo: IAccount, aggregateNeutral: Boolean) {
-        val projection = if (aggregateNeutral) arrayOf(KEY_SUM_EXPENSES)
-        else arrayOf(KEY_SUM_EXPENSES, KEY_SUM_INCOME)
+        val projection = if (aggregateNeutral) {
+            arrayOf(KEY_SUM_EXPENSES)
+        } else {
+            arrayOf(KEY_SUM_EXPENSES, KEY_SUM_INCOME)
+        }
         contentResolver.query(
             uriBuilder(accountInfo, aggregateNeutral).build(),
-            projection, null, null, null
+            projection,
+            null,
+            null,
+            null
         ).useAndAssert {
             movesToFirst()
             hasColumnCount(projection.size)
-            isNull(0)
-            isNull(1)
+            projection.indices.forEach { isNull(it) }
         }
     }
 }

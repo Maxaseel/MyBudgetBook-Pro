@@ -18,6 +18,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 enum class XlsxColumn(@param:StringRes val label: Int) {
+    ROW_NUMBER(R.string.export_pdf_row_number),
     SPLIT(R.string.split_transaction), DATE(R.string.date), NAME(R.string.payer_or_payee),
     CATEGORY(R.string.pdf_main_category), SUBCATEGORY(R.string.subcategory), ACCOUNT(R.string.account), AMOUNT(R.string.amount),
     CURRENCY(R.string.currency), NOTES(R.string.notes), NOTES_2(R.string.notes_2),
@@ -26,7 +27,7 @@ enum class XlsxColumn(@param:StringRes val label: Int) {
 }
 
 internal fun xlsxHasAllColumns(columns: Collection<XlsxColumn>): Boolean =
-    columns.toSet() == XlsxColumn.entries.toSet()
+    columns.toSet().containsAll(XlsxColumn.entries - XlsxColumn.ROW_NUMBER)
 
 internal fun restoreXlsxCategories(columns: List<XlsxColumn>, legacy: Boolean): List<XlsxColumn> =
     if (legacy && XlsxColumn.CATEGORY in columns && XlsxColumn.SUBCATEGORY !in columns) {
@@ -49,14 +50,19 @@ class XlsxExporter(
     override val format = ExportFormat.XLSX
     override val useCategoryOfFirstPartForParent = false
     private var styledAmount = false
+    private val totals = XlsxTotals()
     override fun header(context: Context): String? {
+        totals.clear()
         styledAmount = context.amountDisplay()?.mode == "custom"
         return null
     }
     override fun recordDelimiter(isLastLine: Boolean): String? = null
+    override fun footer(): String? =
+        if (XlsxColumn.AMOUNT in columns) totals.metadata() else null
 
-    override fun TransactionDTO.marshall(categoryPaths: Map<Long, List<String>>): String =
-        buildString {
+    override fun TransactionDTO.marshall(categoryPaths: Map<Long, List<String>>): String {
+        if (XlsxColumn.AMOUNT in columns) totals.add(this)
+        return buildString {
             fun appendRow(dto: TransactionDTO, splitPart: Boolean) {
                 append("<row>")
                 val category = dto.catId?.let { categoryPaths[it] }.orEmpty()
@@ -79,7 +85,9 @@ class XlsxExporter(
                     XlsxColumn.TAGS to dto.tagList?.joinToString(", ").orEmpty()
                 )
                 columns.forEach { column ->
-                    if (column == XlsxColumn.AMOUNT) {
+                    if (column == XlsxColumn.ROW_NUMBER) {
+                        append(XLSX_ROW_NUMBER_MARKER)
+                    } else if (column == XlsxColumn.AMOUNT) {
                         append("<c t=\"n\"")
                         if (styledAmount) append(" s=\"1\"")
                         append("><v>").append(dto.amount.toPlainString()).append("</v></c>")
@@ -92,6 +100,7 @@ class XlsxExporter(
             }
             appendRow(this@marshall, false)
         }
+    }
 
     fun exportRows(context: Context, rows: File): Result<DocumentFile> =
         super.export(context, lazy { Result.success(DocumentFile.fromFile(rows)) }, false)
@@ -152,6 +161,7 @@ class XlsxExporter(
         ): Result<DocumentFile> = runCatching {
             require(columns.isNotEmpty() && columns.distinct().size == columns.size)
             val custom = context.amountDisplay()?.takeIf { it.mode == "custom" }
+            val totals = if (XlsxColumn.AMOUNT in columns) XlsxTotals.read(rows) else null
             val file = output.value.getOrThrow()
             val stream = context.contentResolver.openOutputStream(file.uri, "w")
                 ?: throw IOException("openOutputStream returned null")
@@ -215,7 +225,11 @@ class XlsxExporter(
                 write("<sheetData><row>")
                 columns.forEach { write(textCell(context.getString(it.label))) }
                 write("</row>")
-                rows.forEach { it.inputStream().use { input -> input.copyTo(zip) } }
+                writeXlsxRows(rows, zip, XlsxColumn.ROW_NUMBER in columns, totals != null)
+                totals?.let {
+                    val label = context.getString(R.string.export_xlsx_total)
+                    write(xlsxTotalRow(columns, label, it, custom != null, ::textCell))
+                }
                 write("</sheetData></worksheet>")
                 zip.closeEntry()
             }

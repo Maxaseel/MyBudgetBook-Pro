@@ -4,16 +4,29 @@
   <CurrentIssues>
     <ID>ComplexCondition:AccountList.kt:account.sealed || account.excludeFromTotals || account.dynamic || account.flag.icon != null</ID>
     <ID>ComplexCondition:AmountEdit.kt:input.all { it.isDigit() || it == decimalSeparator || (it == '-' &amp;&amp; allowNegative) } &amp;&amp; decimalSeparatorCount &lt;= (if (fractionDigits == 0) 0 else 1) &amp;&amp; ( decimalSeparatorCount == 0 || input.substringAfter(decimalSeparator).length &lt;= fractionDigits ) &amp;&amp; input.lastIndexOf('-') &lt;= 0</ID>
-    <ID>ComplexCondition:BackupSourcesDialogFragment.kt:BackupSourcesDialogFragment$typeParts[0] == "application" &amp;&amp; ((typeParts[1] == "zip") || (typeParts[1]) == "octet-stream") &amp;&amp; (extension == "" || extension == "zip" || extension == "enc")</ID>
+    <ID>ComplexCondition:BackupFolder.kt:BackupFolder$directory == null || !directory.isDirectory || !directory.canRead() || (writable &amp;&amp; !directory.canWrite())</ID>
+    <ID>ComplexCondition:BaseActivity.kt:BaseActivity$isFinishing || isDestroyed || isChangingConfigurations || !requireApplication().isLocked</ID>
+    <ID>ComplexCondition:BaseActivity.kt:BaseActivity.&lt;no name provided&gt;$!isFinishing &amp;&amp; !isDestroyed &amp;&amp; !isChangingConfigurations &amp;&amp; lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &amp;&amp; requireApplication().isLocked &amp;&amp; prefHandler.isBiometricUnlockEnabled</ID>
+    <ID>ComplexCondition:BaseMyExpenses.kt:BaseMyExpenses$exportFormat == ExportFormat.CSV || exportFormat == ExportFormat.XLSX || exportFormat == ExportFormat.PDF || exportFormat == ExportFormat.PDF_SUMMARY</ID>
+    <ID>ComplexCondition:BudgetDashboard.kt:dailyBalance &amp;&amp; !groupingChosen &amp;&amp; currentPageAccount.grouping == Grouping.NONE &amp;&amp; currentPageAccount.sortBy == KEY_DATE</ID>
+    <ID>ComplexCondition:BudgetListViewModel.kt:BudgetListViewModel$budget.start == null || budget.end == null || budget.start &gt; end || budget.end &lt; first</ID>
     <ID>ComplexCondition:CategoryDelegate.kt:CategoryDelegate$withAutoFill &amp;&amp; !isTemplate &amp;&amp; !isSplitPart &amp;&amp; shouldStartAutoFillWithFocus(prefHandler)</ID>
-    <ID>ComplexCondition:DeepLinkActivity.kt:DeepLinkActivity$(existingKey == "") || ((existingKey == key) &amp;&amp; (existingEmail == email)) || !licenceHandler.isContribEnabled</ID>
     <ID>ComplexCondition:ExchangeRateEdit.kt:ExchangeRateEdit$amount1 != null &amp;&amp; amount2 != null &amp;&amp; amount1.compareTo(nullValue) != 0 &amp;&amp; amount2.compareTo( nullValue ) != 0</ID>
+    <ID>ComplexCondition:ExpenseEdit.kt:ExpenseEdit$!newInstance &amp;&amp; !isTemplate &amp;&amp; !isSplitPart &amp;&amp; t.id &gt; 0</ID>
     <ID>ComplexCondition:FormAccentUtil.kt:view is ViewGroup &amp;&amp; view !is Spinner &amp;&amp; (!view.isFocusable || view.descendantFocusability == ViewGroup.FOCUS_AFTER_DESCENDANTS)</ID>
     <ID>ComplexCondition:MainScreen.kt:forcedAccountPanelLoadingState !is PreferenceState.Loaded || preferredNavModeLoadingState !is PreferenceState.Loaded || accountGroupingLoadingState !is PreferenceState.Loaded || mainMenuLoadingState !is PreferenceState.Loaded</ID>
+    <ID>ComplexCondition:MyExpensesViewModel.kt:MyExpensesViewModel$source.invalid || originalFilter != dashboardEffectiveFilter(account.id).value || (account.id == 0L &amp;&amp; originalAccounts != dashboardAccounts.value) || selectionState.value != previousSelection</ID>
+    <ID>ComplexCondition:PdfExporter.kt:PdfExporter.Companion$display != null &amp;&amp; column == PdfColumn.ORIGINAL_AMOUNT &amp;&amp; value.isNotEmpty() &amp;&amp; entry.optString("originalCurrency").isNotEmpty()</ID>
     <ID>ComplexCondition:RestoreViewModel.kt:RestoreViewModel$key != prefHandler.getKey(PrefKey.NEW_LICENCE) &amp;&amp; key != prefHandler.getKey( PrefKey.LICENCE_EMAIL ) &amp;&amp; !key.startsWith("acra") &amp;&amp; key != prefHandler.getKey(PrefKey.FIRST_INSTALL_VERSION)</ID>
+    <ID>ComplexCondition:SettingsSearchIndex.kt:SettingsSearchIndex$preference.key != null &amp;&amp; preference.fragment == null &amp;&amp; preference.intent == null &amp;&amp; preference.title != null &amp;&amp; preference.key != "settings_search" &amp;&amp; sections.none { it.key == preference.key }</ID>
     <ID>ComplexCondition:SyncDelegate.kt:SyncDelegate$(label != null || categoryInfo != null) &amp;&amp; (merged.label != null || merged.categoryInfo != null) &amp;&amp; (merged.label != label || merged.categoryInfo != categoryInfo)</ID>
     <ID>ComplexCondition:SyncDelegate.kt:SyncDelegate$(pictureUri != null || attachments != null) &amp;&amp; (merged.pictureUri != null || merged.attachments != null) &amp;&amp; (merged.pictureUri != pictureUri || merged.attachments != attachments)</ID>
     <ID>ComplexCondition:SyncDelegate.kt:SyncDelegate$(tags != null || tagsV2 != null) &amp;&amp; (merged.tags != null || merged.tagsV2 != null) &amp;&amp; (merged.tags != tags || merged.tagsV2 != tagsV2)</ID>
+    <ID>ComplexCondition:TransactionDelegate.kt:TransactionDelegate$!isSplitPart &amp;&amp; currentAccount()?.type?.supportsReconciliation == true &amp;&amp; prefHandler.getBoolean(PrefKey.INPUT_CLEARING, true) &amp;&amp; prefHandler.getBoolean(PrefKey.INPUT_CLEARED_DEFAULT, false)</ID>
+    <ID>ComplexCondition:TransactionList.kt:dashboardStyle &amp;&amp; account.grouping == Grouping.DAY &amp;&amp; calendarDate != null &amp;&amp; budget == null</ID>
+    <ID>ComplexCondition:TransactionList.kt:showSumDetails &amp;&amp; !future &amp;&amp; (sort == null || sort.showFlow)</ID>
+    <ID>ComplexCondition:TransactionScreen.kt:dashboardStyle &amp;&amp; defaultDaily &amp;&amp; !account.isPortfolio &amp;&amp; account.grouping == Grouping.NONE &amp;&amp; account.sortBy == KEY_DATE</ID>
+    <ID>ComplexCondition:TwoPanePreference.kt:TwoPanePreference$headerFragment.highlightedKey == preference.key &amp;&amp; detail?.javaClass?.name == fragment &amp;&amp; (!headerFragment.isSlideable || preference.key != headerFragment.prefHandler.getKey(PrefKey.CATEGORY_SECURITY))</ID>
     <ID>ConstructorParameterNaming:CoinApi.kt:CoinApi.ExchangeRateResult$val asset_id_quote: String</ID>
     <ID>ConstructorParameterNaming:CoinApi.kt:CoinApi.HistoryResult$val rate_close: Double</ID>
     <ID>ConstructorParameterNaming:CoinApi.kt:CoinApi.HistoryResult$val time_period_start: ZonedDateTime</ID>
@@ -24,17 +37,20 @@
     <ID>CyclomaticComplexMethod:AbstractExporter.kt:AbstractExporter$@Throws(IOException::class) open fun export: Result&lt;DocumentFile&gt;</ID>
     <ID>CyclomaticComplexMethod:AccountList.kt:@Composable fun AccountCardV2</ID>
     <ID>CyclomaticComplexMethod:AccountList.kt:@Composable fun AccountSummaryV2</ID>
+    <ID>CyclomaticComplexMethod:AmountDisplay.kt:AmountDisplay$fun formatter: DecimalFormat</ID>
     <ID>CyclomaticComplexMethod:AmountEdit.kt:@Composable fun AmountEdit</ID>
     <ID>CyclomaticComplexMethod:BackupRestoreActivity.kt:BackupRestoreActivity$public override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:BalanceSheet.kt:@Composable fun ColumnScope.BalanceSheetViewInner</ID>
     <ID>CyclomaticComplexMethod:BaseActivity.kt:BaseActivity$@CallSuper override fun dispatchCommand: Boolean</ID>
     <ID>CyclomaticComplexMethod:BaseActivity.kt:BaseActivity$override fun onCreate</ID>
+    <ID>CyclomaticComplexMethod:BaseActivity.kt:BaseActivity$protected open fun confirmCredentials</ID>
     <ID>CyclomaticComplexMethod:BaseMyExpenses.kt:BaseMyExpenses$@Composable fun Page</ID>
     <ID>CyclomaticComplexMethod:BaseMyExpenses.kt:BaseMyExpenses$fun BaseAccount?.isMenuItemVisible: Boolean</ID>
     <ID>CyclomaticComplexMethod:BaseMyExpenses.kt:BaseMyExpenses$override fun contribFeatureCalled</ID>
     <ID>CyclomaticComplexMethod:BaseMyExpenses.kt:BaseMyExpenses$override fun dispatchCommand: Boolean</ID>
     <ID>CyclomaticComplexMethod:BaseMyExpenses.kt:BaseMyExpenses$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:BaseMyExpenses.kt:BaseMyExpenses$private fun handleTransactionEvent</ID>
+    <ID>CyclomaticComplexMethod:BasePreferenceFragment.kt:BasePreferenceFragment$internal fun highlightAndScrollToPreference</ID>
     <ID>CyclomaticComplexMethod:BaseTransactionProvider.kt:BaseTransactionProvider$fun SupportSQLiteDatabase.updateCurrency: Bundle</ID>
     <ID>CyclomaticComplexMethod:BaseTransactionProvider.kt:BaseTransactionProvider$fun budgetCategoryUpsert: Int</ID>
     <ID>CyclomaticComplexMethod:BaseTransactionProvider.kt:BaseTransactionProvider$fun buildAccountQuery: String</ID>
@@ -42,6 +58,7 @@
     <ID>CyclomaticComplexMethod:BaseTransactionProvider.kt:BaseTransactionProvider$private fun ensureCategoryInternal: Pair&lt;Long, Boolean&gt;</ID>
     <ID>CyclomaticComplexMethod:Budget.kt:@Composable private fun RowScope.BudgetNumbers</ID>
     <ID>CyclomaticComplexMethod:BudgetActivity.kt:BudgetActivity$override fun dispatchCommand</ID>
+    <ID>CyclomaticComplexMethod:BudgetDashboard.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun BudgetDashboard</ID>
     <ID>CyclomaticComplexMethod:BudgetWidget.kt:BudgetWidget$override suspend fun updateWidgetDo</ID>
     <ID>CyclomaticComplexMethod:CSVParser.kt:CSVParser$fun parse</ID>
     <ID>CyclomaticComplexMethod:CalculatorInput.kt:CalculatorInput$private fun doButton</ID>
@@ -50,18 +67,24 @@
     <ID>CyclomaticComplexMethod:CategoryTree.kt:@Composable fun Category</ID>
     <ID>CyclomaticComplexMethod:CategoryTree.kt:@Composable fun CategoryRenderer</ID>
     <ID>CyclomaticComplexMethod:ConfirmationDialogFragment.kt:ConfirmationDialogFragment$override fun onCreateDialog: Dialog</ID>
-    <ID>CyclomaticComplexMethod:ContribDialogFragment.kt:ContribDialogFragment$override fun onCreateDialog: Dialog</ID>
+    <ID>CyclomaticComplexMethod:CsvDuplicateIndex.kt:CsvDuplicateIndex$private fun matches: Boolean</ID>
     <ID>CyclomaticComplexMethod:CsvExporter.kt:CsvExporter$override fun TransactionDTO.marshall</ID>
-    <ID>CyclomaticComplexMethod:CsvImportDataFragment.kt:CsvImportDataFragment$private fun setData</ID>
+    <ID>CyclomaticComplexMethod:DashboardCalendar.kt:@Composable internal fun DashboardCalendar</ID>
+    <ID>CyclomaticComplexMethod:DashboardCategoryTransactions.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun DashboardCategoryTransactions</ID>
+    <ID>CyclomaticComplexMethod:DashboardDayTransactions.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun DashboardDayTransactions</ID>
+    <ID>CyclomaticComplexMethod:DashboardMonthTransactions.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun DashboardMonthTransactions</ID>
+    <ID>CyclomaticComplexMethod:DashboardOverview.kt:@Composable internal fun DashboardOverview</ID>
     <ID>CyclomaticComplexMethod:DbConstants.kt:fun buildTransactionGroupCte: String</ID>
     <ID>CyclomaticComplexMethod:Debt.kt:@Composable fun DebtRenderer</ID>
-    <ID>CyclomaticComplexMethod:DeepLinkActivity.kt:DeepLinkActivity$override fun onCreate</ID>
+    <ID>CyclomaticComplexMethod:DesignActivity.kt:DesignActivity$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun DesignEditor</ID>
     <ID>CyclomaticComplexMethod:EditCurrencyDialog.kt:@Composable fun EditCurrencyDialog</ID>
     <ID>CyclomaticComplexMethod:EventRecurrence.kt:EventRecurrence$fun parse</ID>
     <ID>CyclomaticComplexMethod:EventRecurrence.kt:EventRecurrence$override fun equals: Boolean</ID>
     <ID>CyclomaticComplexMethod:EventRecurrenceFormatter.kt:EventRecurrenceFormatter$fun getRepeatString: String?</ID>
     <ID>CyclomaticComplexMethod:ExpenseEdit.kt:ExpenseEdit$override fun onCreate</ID>
+    <ID>CyclomaticComplexMethod:ExpenseEdit.kt:ExpenseEdit$override fun saveState</ID>
     <ID>CyclomaticComplexMethod:ExpenseEdit.kt:ExpenseEdit$private fun onSaved</ID>
+    <ID>CyclomaticComplexMethod:ExpenseEdit.kt:ExpenseEdit$private fun populate</ID>
     <ID>CyclomaticComplexMethod:ExportDialogFragment.kt:ExportDialogFragment$override fun onClick</ID>
     <ID>CyclomaticComplexMethod:ExportDialogFragment.kt:ExportDialogFragment$override fun onCreateDialog: Dialog</ID>
     <ID>CyclomaticComplexMethod:ExportViewModel.kt:ExportViewModel$fun startExport</ID>
@@ -73,14 +96,18 @@
     <ID>CyclomaticComplexMethod:ImportTradesDialog.kt:private suspend fun parseCsv: ImportTradesParseResult</ID>
     <ID>CyclomaticComplexMethod:MainDelegate.kt:MainDelegate$fun setupDebtChangedListener</ID>
     <ID>CyclomaticComplexMethod:MainDelegate.kt:MainDelegate$private fun formatDebtHelp: CharSequence?</ID>
+    <ID>CyclomaticComplexMethod:MainPreferenceFragment.kt:MainPreferenceFragment$private fun updateSearchResults</ID>
     <ID>CyclomaticComplexMethod:MainScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class) @Composable fun MainScreenAdaptive</ID>
     <ID>CyclomaticComplexMethod:ManageBudgets.kt:ManageBudgets$@OptIn(ExperimentalMaterial3Api::class) public override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:MoreDbUtils.kt:fun parseCategoriesFromXml: List&lt;CategoryTreeItem&gt;</ID>
     <ID>CyclomaticComplexMethod:MyExpensesV2.kt:MyExpensesV2$override fun onCreate</ID>
+    <ID>CyclomaticComplexMethod:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$fun dashboardEntries</ID>
     <ID>CyclomaticComplexMethod:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$private fun saveAssetTransfer</ID>
     <ID>CyclomaticComplexMethod:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$private fun saveTradeInternal</ID>
+    <ID>CyclomaticComplexMethod:NativePdfWriter.kt:NativePdfWriter$private fun drawMeasuredRow</ID>
     <ID>CyclomaticComplexMethod:OnboardingActivity.kt:OnboardingActivity$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:PartiesList.kt:PartiesList.PayeeAdapter$override fun onItemClick</ID>
+    <ID>CyclomaticComplexMethod:PdfExporter.kt:PdfExporter.Companion$fun writePdf: Result&lt;DocumentFile&gt;</ID>
     <ID>CyclomaticComplexMethod:PlanExecutor.kt:PlanExecutor$@RequiresPermission( allOf = [Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR] ) @SuppressLint("InlinedApi") override suspend fun doWork: Result</ID>
     <ID>CyclomaticComplexMethod:PortfolioSetupDialog.kt:@Composable fun PortfolioSetupDialog</ID>
     <ID>CyclomaticComplexMethod:PreferenceActivity.kt:PreferenceActivity$override fun onSharedPreferenceChanged</ID>
@@ -95,8 +122,8 @@
     <ID>CyclomaticComplexMethod:RepositoryTransaction.kt:fun Repository.loadTrades: List&lt;Trade&gt;</ID>
     <ID>CyclomaticComplexMethod:RepositoryTransaction.kt:fun Repository.updateDualSplitTransaction: Array&lt;ContentProviderResult&gt;</ID>
     <ID>CyclomaticComplexMethod:RestoreViewModel.kt:RestoreViewModel$fun startRestore</ID>
-    <ID>CyclomaticComplexMethod:RoadmapVoteActivity.kt:RoadmapVoteActivity$override fun dispatchCommand: Boolean</ID>
     <ID>CyclomaticComplexMethod:Scrollbar.kt:@Composable fun Scrollbar</ID>
+    <ID>CyclomaticComplexMethod:SettingsSearchIndex.kt:SettingsSearchIndex$fun build: List&lt;SettingsSearchEntry&gt;</ID>
     <ID>CyclomaticComplexMethod:SetupSyncDialogFragment.kt:@Composable private fun Account</ID>
     <ID>CyclomaticComplexMethod:SplitPartRVAdapter.kt:SplitPartRVAdapter.ViewHolder$fun bind</ID>
     <ID>CyclomaticComplexMethod:SyncAdapter.kt:SyncAdapter$@SuppressLint("MissingPermission") override fun onPerformSync</ID>
@@ -119,6 +146,7 @@
     <ID>CyclomaticComplexMethod:TransactionDetailFragment.kt:TransactionDetailFragment$@OptIn(ExperimentalLayoutApi::class) @Composable fun ExpandedRenderer</ID>
     <ID>CyclomaticComplexMethod:TransactionEditViewModel.kt:TransactionEditViewModel$fun startAutoFill</ID>
     <ID>CyclomaticComplexMethod:TransactionEditViewModel.kt:TransactionEditViewModel$suspend fun read: TransactionEditData?</ID>
+    <ID>CyclomaticComplexMethod:TransactionList.kt:@Composable fun HeaderRenderer</ID>
     <ID>CyclomaticComplexMethod:TransactionList.kt:@Composable fun TransactionList</ID>
     <ID>CyclomaticComplexMethod:TransactionList.kt:private fun transactionMenu</ID>
     <ID>CyclomaticComplexMethod:TransactionPagingSource.kt:TransactionPagingSource$@SuppressLint("InlinedApi") override suspend fun load: LoadResult&lt;Int, Transaction2&gt;</ID>
@@ -147,7 +175,6 @@
     <ID>EmptyFunctionBlock:ExportDialogFragment.kt:ExportDialogFragment.&lt;no name provided&gt;${ }</ID>
     <ID>EmptyFunctionBlock:ExportDialogFragment.kt:ExportDialogFragment.&lt;no name provided&gt;${}</ID>
     <ID>EmptyFunctionBlock:ExportDialogFragment.kt:ExportDialogFragment.DateFormatWatcher${}</ID>
-    <ID>EmptyFunctionBlock:ExtendProLicenceDialogFragment.kt:ExtendProLicenceDialogFragment${ }</ID>
     <ID>EmptyFunctionBlock:FloatSeekBarPreference.kt:FloatSeekBarPreference${}</ID>
     <ID>EmptyFunctionBlock:HelpDialogFragment.kt:HelpDialogFragment.&lt;no name provided&gt;${}</ID>
     <ID>EmptyFunctionBlock:HistoryChart.kt:HistoryChart.&lt;no name provided&gt;${}</ID>
@@ -184,20 +211,25 @@
     <ID>ForbiddenComment:EventRecurrence.kt:EventRecurrence.Companion$* Determines whether two integer arrays contain identical elements. * * * The native implementation over-allocated the arrays (and may have stuff left over from * a previous run), so we can't just check the arrays -- the separately-maintained count * field also matters. We assume that a null array will have a count of zero, and that the * array can hold as many elements as the associated count indicates. * * * TODO: replace this with Arrays.equals() when the old parser goes away.</ID>
     <ID>ForbiddenComment:ImportSourceDialogFragment.kt:ImportSourceDialogFragment$// TODO: we should not depend on activity implementing MessageDialogListener</ID>
     <ID>ForbiddenComment:TemplatesList.kt:TemplatesList.MyAdapter$// TODO: simplify confer TemplateWidget</ID>
+    <ID>FunctionOnlyReturningConstant:VersionInfo.kt:VersionInfo$fun githubUrl: String?</ID>
+    <ID>FunctionOnlyReturningConstant:VersionInfo.kt:VersionInfo$fun mastodonUrl: String?</ID>
     <ID>LargeClass:BaseActivity.kt:BaseActivity : AppCompatActivityMessageDialogListenerConfirmationDialogListenerPermissionCallbacksHostContribIFaceOnDialogResultListenerOnSharedPreferenceChangeListenerOcrHost</ID>
     <ID>LargeClass:BaseMyExpenses.kt:BaseMyExpenses&lt;T : MyExpensesViewModel&gt; : LaunchActivityHost</ID>
     <ID>LargeClass:BaseTransactionDatabase.kt:BaseTransactionDatabase : Callback</ID>
     <ID>LargeClass:BaseTransactionProvider.kt:BaseTransactionProvider : ContentProvider</ID>
     <ID>LargeClass:ExpenseEdit.kt:ExpenseEdit : AmountActivityContribIFaceConfirmationDialogListenerHostOnCriterionDialogDismissedListener</ID>
+    <ID>LargeClass:ExportDialogFragment.kt:ExportDialogFragment : DialogViewBindingOnClickListener</ID>
     <ID>LargeClass:ExportTest.kt:ExportTest : BaseTestWithRepository</ID>
     <ID>LargeClass:ManageCategories.kt:ManageCategories : ProtectedFragmentActivityContribIFace</ID>
     <ID>LargeClass:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel : MyExpensesViewModel</ID>
     <ID>LargeClass:MyExpensesViewModel.kt:MyExpensesViewModel : PrintViewModel</ID>
+    <ID>LargeClass:NativePdfWriter.kt:NativePdfWriter : AutoCloseable</ID>
     <ID>LargeClass:QifParserTest.kt:QifParserTest</ID>
     <ID>LargeClass:SplitCalculationBugsTest.kt:SplitCalculationBugsTest : BaseTestWithRepository</ID>
     <ID>LargeClass:SyncAdapter.kt:SyncAdapter : AbstractThreadedSyncAdapter</ID>
     <ID>LargeClass:TemplatesList.kt:TemplatesList : SortableListFragmentLoaderCallbacksOnDialogResultListener</ID>
     <ID>LargeClass:TransactionDelegate.kt:TransactionDelegate : OnItemSelectedListener</ID>
+    <ID>LargeClass:TransactionEditViewModel.kt:TransactionEditViewModel : TagHandlingViewModel</ID>
     <ID>LargeClass:UpgradeHandlerViewModel.kt:UpgradeHandlerViewModel : ContentResolvingAndroidViewModel</ID>
     <ID>LongMethod:AbstractExporter.kt:AbstractExporter$@Throws(IOException::class) open fun export: Result&lt;DocumentFile&gt;</ID>
     <ID>LongMethod:AbstractExporter.kt:AbstractExporter$fun Cursor.toDTO: TransactionDTO</ID>
@@ -235,12 +267,14 @@
     <ID>LongMethod:CalculatorInput.kt:CalculatorInput$override fun onCreate</ID>
     <ID>LongMethod:CalendarListPreferenceDialogFragmentCompat.kt:CalendarListPreferenceDialogFragmentCompat$override fun onPrepareDialogBuilder</ID>
     <ID>LongMethod:CategoryViewModelTest.kt:CategoryViewModelTest$@Test fun buildCatTree</ID>
+    <ID>LongMethod:ConfirmBackupDialogFragment.kt:ConfirmBackupDialogFragment$override fun onCreateDialog: Dialog</ID>
     <ID>LongMethod:ConfirmationDialogFragment.kt:ConfirmationDialogFragment$override fun onCreateDialog: Dialog</ID>
     <ID>LongMethod:ContextualActionBarFragment.kt:ContextualActionBarFragment.&lt;no name provided&gt;$override fun onActionItemClicked: Boolean</ID>
-    <ID>LongMethod:ContribDialogFragment.kt:ContribDialogFragment$override fun onCreateDialog: Dialog</ID>
     <ID>LongMethod:CsvExporter.kt:CsvExporter$override fun TransactionDTO.marshall</ID>
+    <ID>LongMethod:CsvExporter.kt:CsvExporter$override fun header</ID>
     <ID>LongMethod:CsvImportParseFragment.kt:CsvImportParseFragment$override fun onCreateView: View</ID>
     <ID>LongMethod:DailyExchangeRateDownloadService.kt:DailyExchangeRateDownloadService$override suspend fun doWork: Result</ID>
+    <ID>LongMethod:DashboardDataTest.kt:DashboardDataTest$@Test fun queriesSelectedPeriodAndAccountWithoutCountingTransfersOrVoidEntries</ID>
     <ID>LongMethod:DbConstants.kt:fun accountQueryCTE: String</ID>
     <ID>LongMethod:DbConstants.kt:fun accountQueryCTEV1: String</ID>
     <ID>LongMethod:DbConstants.kt:fun buildTransactionGroupCte: String</ID>
@@ -274,10 +308,13 @@
     <ID>LongMethod:MyExpensesV2.kt:MyExpensesV2$override fun onCreate</ID>
     <ID>LongMethod:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$private fun saveAssetTransfer</ID>
     <ID>LongMethod:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$private fun saveTradeInternal</ID>
+    <ID>LongMethod:MyExpensesViewModelTest.kt:MyExpensesViewModelTest$@Test fun selectedSumFromPagingSourceInAggregates</ID>
     <ID>LongMethod:OnboardingActivity.kt:OnboardingActivity$override fun onCreate</ID>
     <ID>LongMethod:OnboardingActivity.kt:OnboardingActivity$override fun onReceiveSyncAccountData</ID>
     <ID>LongMethod:PartiesList.kt:PartiesList.PayeeAdapter$override fun onItemClick</ID>
+    <ID>LongMethod:PartyInput.kt:PartyInput$fun createPayeeAdapter</ID>
     <ID>LongMethod:PartyListViewModel.kt:PartyListViewModel$fun mergeParties</ID>
+    <ID>LongMethod:PdfExporter.kt:PdfExporter.Companion$fun writePdf: Result&lt;DocumentFile&gt;</ID>
     <ID>LongMethod:PlanExecutor.kt:PlanExecutor$@RequiresPermission( allOf = [Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR] ) @SuppressLint("InlinedApi") override suspend fun doWork: Result</ID>
     <ID>LongMethod:PlanMonthFragment.kt:PlanMonthFragment.CaldroidCustomAdapter$override fun getView: View</ID>
     <ID>LongMethod:PlanNotificationClickHandler.kt:PlanNotificationClickHandler$@Deprecated("Deprecated in Java") override fun onHandleIntent</ID>
@@ -292,6 +329,7 @@
     <ID>LongMethod:PriceCalculationViewModel.kt:PriceCalculationViewModel$suspend fun reCalculatePrices</ID>
     <ID>LongMethod:PriceHistory.kt:PriceHistory$override fun onCreate</ID>
     <ID>LongMethod:PriceHistoryViewModel.kt:PriceHistoryViewModel$fun importPricesFromUri</ID>
+    <ID>LongMethod:ProviderUtils.kt:ProviderUtils$fun buildFromExtras: TransactionEditData?</ID>
     <ID>LongMethod:QifParserTest.kt:QifParserTest$@Test fun should_parse_transfer_splits</ID>
     <ID>LongMethod:QifUtils.kt:QifUtils$private fun reduceTransfers: List&lt;ImportTransaction&gt;</ID>
     <ID>LongMethod:RepositoryBudget.kt:suspend fun Repository.importBudget: Long</ID>
@@ -305,6 +343,7 @@
     <ID>LongMethod:RestoreViewModel.kt:RestoreViewModel$fun startRestore</ID>
     <ID>LongMethod:RestoreViewModel.kt:RestoreViewModel$private fun restoreSyncState: String</ID>
     <ID>LongMethod:RoadmapVoteActivity.kt:RoadmapVoteActivity$override fun dispatchCommand: Boolean</ID>
+    <ID>LongMethod:SettingsSearchIndex.kt:SettingsSearchIndex$fun build: List&lt;SettingsSearchEntry&gt;</ID>
     <ID>LongMethod:SplitCalculationBugsTest.kt:SplitCalculationBugsTest$@Before fun setup</ID>
     <ID>LongMethod:SplitCalculationBugsTest.kt:SplitCalculationBugsTest$@Test fun testGlobalDynamicOverrideWithStaticAccount</ID>
     <ID>LongMethod:SplitCalculationBugsTest.kt:SplitCalculationBugsTest$@Test fun testGlobalStaticOverrideWithDynamicAccount</ID>
@@ -327,15 +366,19 @@
     <ID>LongMethod:TransactionDelegate.kt:TransactionDelegate$open fun syncStateAndValidate: TransactionEditData?</ID>
     <ID>LongMethod:TransactionDelegate.kt:TransactionDelegate$override fun onItemSelected</ID>
     <ID>LongMethod:TransactionList.kt:private fun transactionMenu</ID>
+    <ID>LongMethod:TransactionMapper.kt:TransactionMapper$fun map: TransactionEditData</ID>
     <ID>LongMethod:TransactionPagingSource.kt:TransactionPagingSource$@SuppressLint("InlinedApi") override suspend fun load: LoadResult&lt;Int, Transaction2&gt;</ID>
     <ID>LongMethod:TransactionTest.kt:BaseTransactionTest$@Test fun testUpdateSplitAddTransferPart</ID>
     <ID>LongMethod:TransactionTest.kt:BaseTransactionTest$@Test fun testUpdateSplitRemoveTransferPart</ID>
     <ID>LongMethod:UpgradeHandlerViewModel.kt:UpgradeHandlerViewModel$@Suppress("MagicNumber") fun upgrade</ID>
     <ID>LongMethod:VersionInfo.kt:VersionInfo$fun getChanges: Array&lt;String&gt;?</ID>
+    <ID>LongMethod:XlsxExporter.kt:XlsxExporter.Companion$fun writeWorkbook: Result&lt;DocumentFile&gt;</ID>
+    <ID>LoopWithTooManyJumpStatements:CsvImportFolder.kt:CsvImportFolder$while</ID>
     <ID>LoopWithTooManyJumpStatements:EventRecurrence.kt:EventRecurrence$for</ID>
     <ID>LoopWithTooManyJumpStatements:ImportTradesDialog.kt:while</ID>
     <ID>LoopWithTooManyJumpStatements:QifParser.kt:QifParser$do</ID>
     <ID>LoopWithTooManyJumpStatements:QifParser.kt:QifParser$while</ID>
+    <ID>LoopWithTooManyJumpStatements:SettingsSearchIndex.kt:SettingsSearchIndex$while</ID>
     <ID>LoopWithTooManyJumpStatements:SyncAdapter.kt:SyncAdapter$do</ID>
     <ID>LoopWithTooManyJumpStatements:TransactionList.kt:while</ID>
     <ID>MagicNumber:AbstractSyncBackendProvider.kt:AbstractSyncBackendProvider$10</ID>
@@ -344,11 +387,14 @@
     <ID>MagicNumber:Amount.kt:8000</ID>
     <ID>MagicNumber:AmountCriterion.kt:AmountCriterion.Companion$3</ID>
     <ID>MagicNumber:AmountCriterion.kt:AmountCriterion.Companion$4</ID>
+    <ID>MagicNumber:AmountDisplay.kt:AmountDisplay$6</ID>
     <ID>MagicNumber:AmountEditText.kt:AmountEditText$16</ID>
     <ID>MagicNumber:Archive.kt:3</ID>
     <ID>MagicNumber:BalanceSheet.kt:0.75f</ID>
     <ID>MagicNumber:BalanceSheet.kt:0.95f</ID>
     <ID>MagicNumber:BalanceSheet.kt:1000</ID>
+    <ID>MagicNumber:BasePreferenceFragment.kt:BasePreferenceFragment$100</ID>
+    <ID>MagicNumber:BasePreferenceFragment.kt:BasePreferenceFragment$30</ID>
     <ID>MagicNumber:BaseTransactionDatabase.kt:BaseTransactionDatabase$3</ID>
     <ID>MagicNumber:BaseTransactionDatabase.kt:BaseTransactionDatabase$5</ID>
     <ID>MagicNumber:BaseTransactionDatabase.kt:BaseTransactionDatabase.Companion$16</ID>
@@ -361,6 +407,13 @@
     <ID>MagicNumber:BudgetActivity.kt:BudgetActivity$5</ID>
     <ID>MagicNumber:BudgetActivity.kt:BudgetActivity$8f</ID>
     <ID>MagicNumber:BudgetActivity.kt:BudgetActivity$9f</ID>
+    <ID>MagicNumber:BudgetDashboard.kt:0.6f</ID>
+    <ID>MagicNumber:BudgetDashboard.kt:12</ID>
+    <ID>MagicNumber:BudgetDashboard.kt:360f</ID>
+    <ID>MagicNumber:BudgetDashboard.kt:5</ID>
+    <ID>MagicNumber:BudgetDashboard.kt:7</ID>
+    <ID>MagicNumber:BudgetDashboard.kt:90f</ID>
+    <ID>MagicNumber:CSVParser.kt:CSVParser$18</ID>
     <ID>MagicNumber:CalendarListPreferenceDialogFragmentCompat.kt:CalendarListPreferenceDialogFragmentCompat$3</ID>
     <ID>MagicNumber:ColorUtils.kt:ColorUtils$0.5</ID>
     <ID>MagicNumber:ColorUtils.kt:ColorUtils$10</ID>
@@ -373,10 +426,20 @@
     <ID>MagicNumber:CriterionReachedDialogFragment.kt:100F</ID>
     <ID>MagicNumber:CriterionReachedDialogFragment.kt:50</ID>
     <ID>MagicNumber:CsvImportDataFragment.kt:CsvImportDataFragment$8</ID>
+    <ID>MagicNumber:CsvImportFolder.kt:CsvImportFolder$3</ID>
     <ID>MagicNumber:CurrencyFormatter.kt:CurrencyFormatter$3</ID>
     <ID>MagicNumber:DailyExchangeRateDownloadService.kt:DailyExchangeRateDownloadService$6</ID>
     <ID>MagicNumber:DailyExchangeRateDownloadService.kt:DailyExchangeRateDownloadService.Companion$12</ID>
     <ID>MagicNumber:DailyExchangeRateDownloadService.kt:DailyExchangeRateDownloadService.Companion$40</ID>
+    <ID>MagicNumber:DashboardCalendar.kt:7</ID>
+    <ID>MagicNumber:DashboardData.kt:12</ID>
+    <ID>MagicNumber:DashboardData.kt:31</ID>
+    <ID>MagicNumber:DashboardData.kt:42</ID>
+    <ID>MagicNumber:DashboardDayTransactions.kt:.1f</ID>
+    <ID>MagicNumber:DashboardDayTransactions.kt:.9f</ID>
+    <ID>MagicNumber:DashboardOverview.kt:3</ID>
+    <ID>MagicNumber:DashboardOverview.kt:50</ID>
+    <ID>MagicNumber:DashboardPreferences.kt:DashboardPreferences.Companion$31</ID>
     <ID>MagicNumber:DataModule.kt:DataModule$132</ID>
     <ID>MagicNumber:DataModule.kt:DataModule$133</ID>
     <ID>MagicNumber:DataModule.kt:DataModule$30</ID>
@@ -386,6 +449,14 @@
     <ID>MagicNumber:DateInfo.kt:DateInfoExtra.Companion$11</ID>
     <ID>MagicNumber:DateUtils.kt:1000</ID>
     <ID>MagicNumber:DbUtils.kt:DbUtils$7</ID>
+    <ID>MagicNumber:DesignActivity.kt:DesignActivity$0xFF0D766E</ID>
+    <ID>MagicNumber:DesignActivity.kt:DesignActivity$0xFF353535</ID>
+    <ID>MagicNumber:DesignActivity.kt:DesignActivity$0xFF398A46</ID>
+    <ID>MagicNumber:DesignActivity.kt:DesignActivity$0xFF4058A8</ID>
+    <ID>MagicNumber:DesignActivity.kt:DesignActivity$0xFFE84D55</ID>
+    <ID>MagicNumber:DesignActivity.kt:DesignActivity$0xFFFFFFFF</ID>
+    <ID>MagicNumber:DesignActivity.kt:DesignActivity$0xffffff</ID>
+    <ID>MagicNumber:DesignActivity.kt:DesignActivity$16</ID>
     <ID>MagicNumber:DisplayProgress.kt:DisplayProgress.Companion$100</ID>
     <ID>MagicNumber:DisplayProgress.kt:DisplayProgress.Companion$100f</ID>
     <ID>MagicNumber:DisplayProgress.kt:DisplayProgress.Companion$200</ID>
@@ -399,7 +470,10 @@
     <ID>MagicNumber:EventRecurrence.kt:EventRecurrence$5</ID>
     <ID>MagicNumber:EventRecurrence.kt:EventRecurrence.Companion$8</ID>
     <ID>MagicNumber:ExpenseEdit.kt:ExpenseEdit$100</ID>
+    <ID>MagicNumber:ExpenseEdit.kt:ExpenseEdit$33</ID>
+    <ID>MagicNumber:ExpenseEdit.kt:ExpenseEdit$60</ID>
     <ID>MagicNumber:FloatSeekBarPreference.kt:FloatSeekBarPreference$.1F</ID>
+    <ID>MagicNumber:GeneralPreferenceFragment.kt:GeneralPreferenceFragment$31</ID>
     <ID>MagicNumber:GrisbiImportHelper.kt:GrisbiImportHelper$10</ID>
     <ID>MagicNumber:Grouping.kt:Grouping.Companion$1000</ID>
     <ID>MagicNumber:Grouping.kt:Grouping.Companion$12</ID>
@@ -410,7 +484,6 @@
     <ID>MagicNumber:HistoryChart.kt:HistoryChart$7</ID>
     <ID>MagicNumber:IconInfo.kt:IconInfo$24</ID>
     <ID>MagicNumber:ImportTradesDialog.kt:10</ID>
-    <ID>MagicNumber:LaunchActivity.kt:LaunchActivity$7</ID>
     <ID>MagicNumber:LicenceHandler.kt:LicenceHandler$100</ID>
     <ID>MagicNumber:LicenceHandler.kt:LicenceHandler$1000</ID>
     <ID>MagicNumber:LicenceHandler.kt:LicenceHandler$3</ID>
@@ -451,6 +524,19 @@
     <ID>MagicNumber:MoreUiUtils.kt:3f</ID>
     <ID>MagicNumber:MoreUiUtils.kt:4.6f</ID>
     <ID>MagicNumber:MyApplication.kt:MyApplication$1000000</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$10</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$11</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$12</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$13</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$14</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$3</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$4</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$5</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$6</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$7</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$8</ID>
+    <ID>MagicNumber:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$9</ID>
+    <ID>MagicNumber:NativePdfWriter.kt:NativePdfWriter$.01f</ID>
     <ID>MagicNumber:NetworkUtils.kt:3</ID>
     <ID>MagicNumber:OnboardingActivity.kt:OnboardingActivity$4</ID>
     <ID>MagicNumber:OrphanedTransactionDialog.kt:OrphanedTransactionDialog$1000</ID>
@@ -467,6 +553,15 @@
     <ID>MagicNumber:Package.kt:ProfessionalPackage.Professional_24$24</ID>
     <ID>MagicNumber:Package.kt:ProfessionalPackage.Professional_6$6</ID>
     <ID>MagicNumber:Package.kt:ProfessionalPackage.Professional_6$659</ID>
+    <ID>MagicNumber:PassphraseStore.kt:PassphraseStore$8</ID>
+    <ID>MagicNumber:PdfColumn.kt:PdfColumn.NAME$2.5f</ID>
+    <ID>MagicNumber:PdfColumn.kt:PdfColumn.NOTES$2.5f</ID>
+    <ID>MagicNumber:PdfColumn.kt:PdfColumn.NOTES_2$2.5f</ID>
+    <ID>MagicNumber:PdfColumn.kt:PdfColumn.NOTES_3$2.5f</ID>
+    <ID>MagicNumber:PdfColumn.kt:PdfColumn.ROW_NUMBER$0.7f</ID>
+    <ID>MagicNumber:PdfExporter.kt:PdfExporter.Companion$3f</ID>
+    <ID>MagicNumber:PdfExporter.kt:PdfExporter.Companion$4f</ID>
+    <ID>MagicNumber:PdfHeaderStyle.kt:PdfHeaderStyle$255</ID>
     <ID>MagicNumber:PieChart.kt:0.1f</ID>
     <ID>MagicNumber:Plan.kt:Plan$12</ID>
     <ID>MagicNumber:PlanExecutor.kt:PlanExecutor$1000</ID>
@@ -480,7 +575,9 @@
     <ID>MagicNumber:PlannerViewModel.kt:PlannerViewModel.Month$12</ID>
     <ID>MagicNumber:PreferenceUiFragment.kt:PreferenceUiFragment$31</ID>
     <ID>MagicNumber:PreferenceUiFragment.kt:PreferenceUiFragment$7</ID>
-    <ID>MagicNumber:PreferencesContribFragment.kt:PreferencesContribFragment$5</ID>
+    <ID>MagicNumber:PreferencesCurrencyFragment.kt:PreferencesCurrencyFragment$3</ID>
+    <ID>MagicNumber:PreferencesCurrencyFragment.kt:PreferencesCurrencyFragment$6</ID>
+    <ID>MagicNumber:PreferencesProtectionFragment.kt:PreferencesProtectionFragment$60</ID>
     <ID>MagicNumber:PriceCalculationViewModel.kt:PriceCalculationViewModel$3</ID>
     <ID>MagicNumber:PriceCalculationViewModel.kt:PriceCalculationViewModel$4</ID>
     <ID>MagicNumber:PriceHistory.kt:250</ID>
@@ -505,6 +602,7 @@
     <ID>MagicNumber:RoadmapRepository.kt:RoadmapRepository$452</ID>
     <ID>MagicNumber:RoadmapRepository.kt:RoadmapRepository$453</ID>
     <ID>MagicNumber:SecurePreferenceDataStore.kt:SecurePreferenceDataStore$12</ID>
+    <ID>MagicNumber:SettingsSearchIndex.kt:SettingsSearchIndex$96</ID>
     <ID>MagicNumber:SettingsViewModel.kt:SettingsViewModel$3</ID>
     <ID>MagicNumber:SetupSyncDialogFragment.kt:SetupSyncDialogFragment$15</ID>
     <ID>MagicNumber:SyncAdapter.kt:SyncAdapter.Companion$1000</ID>
@@ -513,6 +611,9 @@
     <ID>MagicNumber:TemplatesList.kt:TemplatesList$1000</ID>
     <ID>MagicNumber:TemplatesListViewModel.kt:TemplatesListViewModel$1000</ID>
     <ID>MagicNumber:TemplatesListViewModel.kt:TemplatesListViewModel$3</ID>
+    <ID>MagicNumber:Theme.kt:.05f</ID>
+    <ID>MagicNumber:Theme.kt:.179f</ID>
+    <ID>MagicNumber:Theme.kt:16</ID>
     <ID>MagicNumber:TidBits.kt:0.5f</ID>
     <ID>MagicNumber:TidBits.kt:1.8f</ID>
     <ID>MagicNumber:TradeList.kt:4f</ID>
@@ -525,12 +626,28 @@
     <ID>MagicNumber:TransactionList.kt:0.85f</ID>
     <ID>MagicNumber:TransactionList.kt:300</ID>
     <ID>MagicNumber:TransactionList.kt:500</ID>
+    <ID>MagicNumber:TransactionReminder.kt:ReminderChoice$60</ID>
+    <ID>MagicNumber:TransactionReminder.kt:TransactionReminder$1440</ID>
+    <ID>MagicNumber:TransactionReminder.kt:TransactionReminder$7</ID>
     <ID>MagicNumber:TransactionRenderer.kt:4f</ID>
     <ID>MagicNumber:TransactionRenderer.kt:ItemRenderer$0.5f</ID>
     <ID>MagicNumber:TransactionRenderer.kt:ItemRenderer$100</ID>
-    <ID>MagicNumber:TransferDelegate.kt:TransferDelegate$4</ID>
-    <ID>MagicNumber:VersionInfo.kt:VersionInfo$740</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0x09</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0x0a</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0x10000</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0x10ffff</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0x20</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0x26</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0x3c</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0x3e</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0xd7ff</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0xe000</ID>
+    <ID>MagicNumber:XlsxExporter.kt:XlsxExporter.Companion$0xfffd</ID>
+    <ID>MatchingDeclarationName:BudgetDashboard.kt:DashboardTab</ID>
     <ID>MatchingDeclarationName:CompositionLocal.kt:Colors</ID>
+    <ID>MatchingDeclarationName:DashboardCategoryTransactions.kt:DashboardCategorySelection : Parcelable</ID>
+    <ID>MatchingDeclarationName:DashboardMonthTransactions.kt:MonthSort</ID>
+    <ID>MatchingDeclarationName:DashboardViewOptions.kt:DashboardViewOption</ID>
     <ID>MatchingDeclarationName:FilterHandler.kt:FilterHandlerScope</ID>
     <ID>MatchingDeclarationName:FloatingActionButtonMenu.kt:FabMenuAction</ID>
     <ID>MatchingDeclarationName:MoreUiUtils.kt:Itag</ID>
@@ -541,6 +658,8 @@
     <ID>MaxLineLength:AccountSumTest.kt:AccountSumTest$hasLong(KEY_CURRENT_BALANCE, openingBalance + income1 + income2 - expense1 - expense2 + transferP - transferN)</ID>
     <ID>MaxLineLength:Archive.kt:"UPDATE $TABLE_TRANSACTIONS SET $KEY_PARENTID = null, $KEY_STATUS = $STATUS_NONE WHERE $KEY_PARENTID = $rowIdSubSelect "</ID>
     <ID>MaxLineLength:Archive.kt:// If we archive a cash account, where we find multiple states (which can happen when user updates account type),</ID>
+    <ID>MaxLineLength:BackupSourcesDialogFragment.kt:BackupSourcesDialogFragment$}</ID>
+    <ID>MaxLineLength:BaseMyExpenses.kt:BaseMyExpenses$.</ID>
     <ID>MaxLineLength:BasePreferenceIOBRFragmentTest.kt:BasePreferenceIOBRFragmentTest$assertThat(BasePreferenceIOBRFragment.isHttpUrlWithoutCredentials("http://user:pass@example.com/upload")).isFalse()</ID>
     <ID>MaxLineLength:BaseTransactionDatabase.kt:BaseTransactionDatabase$" LEFT JOIN $TABLE_PLAN_INSTANCE_STATUS ON $tableName.$KEY_ROWID = $TABLE_PLAN_INSTANCE_STATUS.$KEY_TRANSACTIONID"</ID>
     <ID>MaxLineLength:BaseTransactionDatabase.kt:BaseTransactionDatabase$"""CREATE TABLE changes (account_id integer not null references accounts(_id) ON DELETE CASCADE,type text not null check (type in ('created','updated','deleted','unsplit','metadata','link')), sync_sequence_local integer, uuid text not null, timestamp datetime DEFAULT (strftime('%s','now')), parent_uuid text, comment text, date datetime, value_date datetime, amount integer, original_amount integer, original_currency text, equivalent_amount integer, cat_id integer references categories(_id) ON DELETE SET NULL, payee_id integer references payee(_id) ON DELETE SET NULL, transfer_account integer references accounts(_id) ON DELETE SET NULL,method_id integer references paymentmethods(_id) ON DELETE SET NULL,cr_status text check (cr_status in ('UNRECONCILED','CLEARED','RECONCILED','VOID')),number text)"""</ID>
@@ -609,16 +728,173 @@
     <ID>MaxLineLength:BaseTransactionProvider.kt:BaseTransactionProvider$* @param transactionId When we edit a transaction, we want it to not be included into the debt sum, since it can be changed in the UI, and the variable amount will be calculated by the UI</ID>
     <ID>MaxLineLength:BaseTransactionProvider.kt:BaseTransactionProvider$// before the last type, assuming that in many cases the last type will be the Other assetes/liabilities type</ID>
     <ID>MaxLineLength:BaseTransactionProvider.kt:BaseTransactionProvider.Companion$"exists (SELECT 1 FROM $TABLE_TRANSACTIONS WHERE $KEY_PAYEEID=$tableName.$KEY_ROWID) AS $KEY_MAPPED_TRANSACTIONS"</ID>
+    <ID>MaxLineLength:BudgetBookShell.kt:val tabs = listOf("HOME", "TRANSACTIONS", "OVERVIEW", "STATISTICS", "DIAGRAM", "CALENDAR", "BUDGETS", "SAVINGS GOALS")</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:&lt;no name provided&gt;$if</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:&lt;no name provided&gt;$sharedPreferences.edit().remove("dashboard_transaction_sort_$selectedAccountId").apply()</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:DashboardCalendar</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:DashboardDrawerItem(R.string.menu_backup, Icons.Default.Save) { closeDrawerAnd { command(MenuItem.Backup) } }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:DashboardFooterValue(Modifier.weight(1f), preferences.left, footerCashFlow, balance, amountsVisible, ::format)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:DashboardFooterValue(Modifier.weight(1f), preferences.right, footerCashFlow, balance, amountsVisible, ::format)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:DashboardViewOption.ExhaustBudgets -&gt; R.string.statistics_exhaust_description</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:DashboardViewOption.HideFuture -&gt; R.string.statistics_hide_future_description</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:FilledTonalIconButton</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.menu_close), Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Icon(Icons.Default.Comment, stringResource(R.string.selection_new_comment), Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Icon(Icons.Default.ContentCopy, stringResource(R.string.menu_clone_transaction), Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Icon(Icons.Default.ContentPaste, stringResource(R.string.menu_create_template_from_transaction), Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Icon(Icons.Default.Settings, stringResource(R.string.dashboard_configure), Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Icon(Icons.Default.Sort, stringResource(R.string.display_options_sort_list_by), Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Icon(Icons.Default.Subject, stringResource(R.string.selection_new_title), Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Icon(Icons.Default.Visibility, stringResource(R.string.dashboard_view_options), Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:MaterialTheme.colorScheme.primary</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:MenuEntry(R.string.menu_distribution, "statistics_distribution") { command(MenuItem.Distribution) }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:MenuEntry(R.string.settings_label, "dashboard_settings") { command(MenuItem.Settings) }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:MenuEntry(R.string.settings_label, "statistics_settings") { command(MenuItem.Settings) }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:MenuEntry(if (amountsVisible) R.string.dashboard_hide_amounts else R.string.dashboard_show_amounts, "dashboard_amounts") { amountsVisible = !amountsVisible }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:MenuEntry(if (amountsVisible) R.string.dashboard_hide_amounts else R.string.dashboard_show_amounts, "statistics_amounts") { amountsVisible = !amountsVisible }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:MenuItem.Search</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:MenuItem.ShowStatusHandle -&gt; viewModel.showStatusHandle.flow.collectAsState(false).value</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Modifier.heightIn(min = if (preferences.icons) 64.dp else 48.dp).padding(horizontal = 8.dp, vertical = 6.dp)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:R.string.dashboard_expand_category</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Row</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:StatisticsLine(stringResource(R.string.expense), statisticsAmounts.totals.expenses, ::format, heading = true)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:StatisticsLine(stringResource(R.string.income), statisticsAmounts.totals.income, ::format, heading = true)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:Text(formatter.convAmount(amounts.first, unit) + " / " + formatter.convAmount(amounts.second, unit))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.material3.LocalContentColor.current</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:confirmButton = { TextButton(onClick = { showSortOptions = false }) { Text(stringResource(android.R.string.cancel)) } }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:currentPageAccount.sortBy == KEY_DATE &amp;&amp; currentPageAccount.sortDirection == com.maxaseel.mybudgetpro.model.sort.SortDirection.ASC -&gt; MonthSort.DateOldest</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:currentPageAccount.sortDirection == com.maxaseel.mybudgetpro.model.sort.SortDirection.ASC -&gt; MonthSort.AmountSmallest</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:groupingOverride</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:if</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:if (amountsVisible) formatter.convAmount(item.effectiveBalance, item.currencyUnit) else "•••"</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:items = transactionMenu.value.filter { it != MenuItem.Help &amp;&amp; onPrepareMenuItem(it.id) }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:modifier = if (preferences.scrollToolbar) Modifier.nestedScroll(toolbarScroll.nestedScrollConnection) else Modifier</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:muted = statisticsAmounts.futureOnly(visibleByPath[child.path].orEmpty())</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:muted = statisticsAmounts.futureOnly(visibleByRoot[group.label].orEmpty())</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size &gt; 1))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size &gt; 1, day))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:onAppEvent(AppEvent.MenuItemClicked(item.id, if (item == MenuItem.WebUI) !isWebUiActive else null))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:pendingAccountIds = if (checked) pendingAccountIds - item.id else pendingAccountIds + item.id</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:pendingAccountIds = if (selected) pendingAccountIds + item.id else pendingAccountIds - item.id</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:private</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:selectedCategory = DashboardCategorySelection(child.path, title, false)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:selectedCategory = DashboardCategorySelection(group.label, rootTitle, true)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:sharedPreferences.edit().putString("dashboard_transaction_sort_$selectedAccountId", sort.name).apply()</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:statistics.sort.order(categoryGroups, locale, { it.label ?: unassigned }, { it.amount })</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:statistics.sort.order(group.children, locale, { it.label ?: unassigned }, { it.amount })</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:updateStatistics(statistics.copy(options = statistics.options + (option to enabled)))</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:val</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:val checked = if (tab == DashboardTab.Statistics) statistics[option] else displayOptions.getValue(option)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:val dayResult = key(dayFlow) { dayFlow.collectAsStateWithLifecycle(initialValue = null).value }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:val footerCashFlow = if (tab == DashboardTab.Statistics) statisticsAmounts.cashFlow else transactionCashFlow</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:val includedAccounts = if (selectedAccountIds == null) chosenAccounts.filterNot { it.excludeFromTotals } else chosenAccounts</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:val rows = includedAccounts.filter { !flowMode || statisticsAmounts.accountFlowVisible(it.id) }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:val visibleByRoot = statisticsAmounts.visibleCategories.groupBy { it.category?.substringBefore(separator) }</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)</ID>
+    <ID>MaxLineLength:BudgetDashboard.kt:}</ID>
     <ID>MaxLineLength:CalculatorInputTest.kt:CalculatorInputTest$testHelper("10", R.id.b1, R.id.b0, R.id.b0, R.id.bMultiply, R.id.b1, R.id.b0, R.id.bPercent)</ID>
     <ID>MaxLineLength:CalculatorInputTest.kt:CalculatorInputTest$testHelper("1000", R.id.b1, R.id.b0, R.id.b0, R.id.bDivide, R.id.b1, R.id.b0, R.id.bPercent)</ID>
     <ID>MaxLineLength:CalculatorInputTest.kt:CalculatorInputTest$testHelper("110", R.id.b1, R.id.b0, R.id.b0, R.id.bAdd, R.id.b1, R.id.b0, R.id.bPercent)</ID>
     <ID>MaxLineLength:CalculatorInputTest.kt:CalculatorInputTest$testHelper("90", R.id.b1, R.id.b0, R.id.b0, R.id.bSubtract, R.id.b1, R.id.b0, R.id.bPercent)</ID>
+    <ID>MaxLineLength:CategoryDialogs.kt:Text(isError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)</ID>
+    <ID>MaxLineLength:CategoryDialogs.kt:androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(android.R.string.cancel))</ID>
+    <ID>MaxLineLength:CategoryTree.kt:stringResource(if (isFavorite) R.string.category_remove_favorite else R.string.category_add_favorite)</ID>
     <ID>MaxLineLength:ChangeLogTriggers.kt:*</ID>
+    <ID>MaxLineLength:CommentCriterion.kt:CommentCriterion$val notes = "COALESCE($KEY_COMMENT, '') || ' ' || COALESCE($KEY_COMMENT_2, '') || ' ' || COALESCE($KEY_COMMENT_3, '')"</ID>
     <ID>MaxLineLength:CriterionReachedDialogFragment.kt:CriterionInfo$* returns true if we are above the criterion, but if [onlyWhenChanged] is true only if startBalance was still below criterion</ID>
+    <ID>MaxLineLength:CsvImportFolder.kt:CsvImportFolder$val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))</ID>
+    <ID>MaxLineLength:CurrencyFormatter.kt:CurrencyFormatter$it.formatter(currency, application.userPreferredLocale, android.content.res.Resources.getSystem().configuration.locales[0])</ID>
     <ID>MaxLineLength:CurrencyFormatterTest.kt:CurrencyFormatterTest$assertThat(currencyFormatter.formatMoney(Money(eur, 150))).isEqualTo(if (javaVersion &gt;= 10) "1,50 €" else "1,50 €")</ID>
     <ID>MaxLineLength:DailyExchangeRateDownloadService.kt:DailyExchangeRateDownloadService$"${datastore.dynamicExchangeRates.first()} AND $KEY_CURRENCY != ? AND NOT EXISTS(SELECT 1 from $TABLE_PRICES where $KEY_COMMODITY = $TABLE_ACCOUNTS.$KEY_CURRENCY and $KEY_DATE = date('now'))"</ID>
+    <ID>MaxLineLength:DashboardCalendar.kt:CalendarAmount(format(day.balance), if (inMonth) amountColor(day.balance, incomeColor, expenseColor) else muted)</ID>
+    <ID>MaxLineLength:DashboardCalendar.kt:CalendarAmount(format(day.cashFlow), if (inMonth) amountColor(day.cashFlow, incomeColor, expenseColor) else muted)</ID>
+    <ID>MaxLineLength:DashboardCalendar.kt:if (day.expenses != 0L) CalendarAmount(format(day.expenses), if (inMonth) expenseColor else muted)</ID>
+    <ID>MaxLineLength:DashboardCalendar.kt:if (day.income != 0L) CalendarAmount(format(day.income), if (inMonth) incomeColor else muted)</ID>
+    <ID>MaxLineLength:DashboardCategoryTransactions.kt:Tab(selected = kind == index, onClick = { kind = index }, text = { Text(stringResource(label)) })</ID>
+    <ID>MaxLineLength:DashboardCategoryTransactions.kt:Text</ID>
+    <ID>MaxLineLength:DashboardCategoryTransactions.kt:Text(stringResource(R.string.dashboard_statistics), style = MaterialTheme.typography.labelMedium)</ID>
+    <ID>MaxLineLength:DashboardCategoryTransactions.kt:shape</ID>
+    <ID>MaxLineLength:DashboardCategoryTransactions.kt:style = MaterialTheme.typography.bodySmall</ID>
+    <ID>MaxLineLength:DashboardCategoryTransactions.kt:val counted = remember(matching, countThrough) { matching.filter { countThrough == null || it.date &lt;= countThrough } }</ID>
+    <ID>MaxLineLength:DashboardCategoryTransactions.kt:val totalsByAccount = remember(counted) { counted.groupBy { it.accountId }.mapValues { (_, rows) -&gt; rows.sumOf { it.amount } } }</ID>
+    <ID>MaxLineLength:DashboardCategoryTransactions.kt:val visible = remember(matching, visibleThrough) { matching.filter { visibleThrough == null || it.date &lt;= visibleThrough } }</ID>
+    <ID>MaxLineLength:DashboardData.kt:fun</ID>
+    <ID>MaxLineLength:DashboardDataTest.kt:DashboardDataTest$Transaction(accountId = account, amount = -1000, date = epoch, categoryId = SPLIT_CATID, uuid = generateUuid())</ID>
+    <ID>MaxLineLength:DashboardDataTest.kt:DashboardDataTest$Transaction(accountId = account, amount = -400, date = epoch, categoryId = child, uuid = generateUuid())</ID>
+    <ID>MaxLineLength:DashboardDataTest.kt:DashboardDataTest$assertThat</ID>
+    <ID>MaxLineLength:DashboardDataTest.kt:DashboardDataTest$assertThat(entries.dashboardCategoryEntries(month, "Root &gt; Root", false).map { it.transactionId }).containsExactly(2L)</ID>
+    <ID>MaxLineLength:DashboardDataTest.kt:DashboardDataTest$assertThat(entries.dashboardCategoryEntries(month, "Root", true).map { it.transactionId }).containsExactly(1L, 2L)</ID>
+    <ID>MaxLineLength:DashboardDataTest.kt:DashboardDataTest$val anotherRow = repository.insertTransaction(anotherAccount, -75, categoryId = first, date = month.atStartOfDay())</ID>
+    <ID>MaxLineLength:DashboardDataTest.kt:DashboardDataTest$val firstRow = repository.insertTransaction(account, -200, categoryId = first, comment = "First name", date = month.atStartOfDay())</ID>
+    <ID>MaxLineLength:DashboardDataTest.kt:DashboardDataTest$val secondRow = repository.insertTransaction(account, -300, categoryId = first, comment = "Second name", date = month.atStartOfDay())</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:DropdownMenu</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:DropdownMenuItem</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.dashboard_previous_day))</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.dashboard_next_day))</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:LazyColumn</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:Row</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:Text</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:TextButton(onClick = onRetry) { Text(stringResource(R.string.dashboard_calendar_retry)) }</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(stringResource(android.R.string.cancel)) } }</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:else</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:entry.category?.let { if (account != null) "$it ($account)" else it } ?: account</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:if</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:internal</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:onLongClick = if (entry.parentId == null) ({ showActions = true }) else null</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:result.isFailure</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:rows.isNullOrEmpty() -&gt; Text(stringResource(R.string.dashboard_empty), Modifier.padding(16.dp))</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:shape = RoundedCornerShape(8.dp)</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:state.selectedDateMillis?.let { onDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:style = MaterialTheme.typography.bodySmall</ID>
+    <ID>MaxLineLength:DashboardDayTransactions.kt:val state = rememberDatePickerState(initialSelectedDateMillis = day.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())</ID>
+    <ID>MaxLineLength:DashboardDayTransactionsTest.kt:DashboardDayTransactionsTest$compose.runOnIdle { assertThat(opened).isEqualTo(1L); assertThat(deleted).isEqualTo(1L); assertThat(added).isEqualTo(day.plusDays(1)) }</ID>
+    <ID>MaxLineLength:DashboardDayTransactionsTest.kt:DashboardDayTransactionsTest$val accounts = listOf(FullAccount(id = 10, label = "Cash", currencyUnit = CurrencyUnit.DebugInstance, type = AccountType.CASH))</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Column</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:LazyColumn</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:RadioButton(selected = sort == option, onClick = { sortName = option.name; showSort = false })</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Row</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Tab(selected = kind == index, onClick = { kind = index }, text = { Text(stringResource(label)) })</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Text</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Text(accountTitle, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Text(entry.date.format(dateFormat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Text(entry.title ?: entry.category ?: unassigned, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Text(format(entry.amount), color = color(entry.amount), fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Text(format(total), color = color(total), fontWeight = FontWeight.Bold, modifier = Modifier.testTag("month_total"))</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Text(stringResource(R.string.dashboard_cash_flow), style = MaterialTheme.typography.labelMedium)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:Text(stringResource(R.string.dashboard_current_balance), style = MaterialTheme.typography.labelMedium)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:actions = { IconButton(onClick = { showSort = true }) { Icon(Icons.Default.Sort, stringResource(R.string.sort_order)) } }</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:color = MaterialTheme.colorScheme.onSurfaceVariant</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:confirmButton = { TextButton(onClick = { showSort = false }) { Text(stringResource(android.R.string.cancel)) } }</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:floatingActionButton = { FloatingActionButton(onClick = onAdd) { Icon(Icons.Default.Add, stringResource(R.string.menu_create_transaction)) } }</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:if (sort.showBalance) stringResource(R.string.dashboard_current_balance) + ": " + format(dayBalance) else null</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:if (sort.showFlow) stringResource(R.string.dashboard_cash_flow) + ": " + format(group.filterNot { it.isTransfer }.sumOf { it.amount }) else null</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:internal</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:itemsIndexed</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:listOf(R.string.dashboard_category_all, R.string.dashboard_category_expenses, R.string.dashboard_category_income)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.menu_close)) } }</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:shape = if (index == group.lastIndex) RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp) else RoundedCornerShape(0.dp)</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:sort == MonthSort.AccountAscending || sort == MonthSort.AccountDescending -&gt; "account:${entry.accountId}"</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:sort == MonthSort.AccountAscending || sort == MonthSort.AccountDescending -&gt; names[group.first().accountId] ?: unassigned</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:sort == MonthSort.CategoryAscending || sort == MonthSort.CategoryDescending -&gt; entry.category ?: unassigned</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:title = { Column { Text(monthLabel); Text(stringResource(R.string.dashboard_overview), style = MaterialTheme.typography.labelMedium) } }</ID>
+    <ID>MaxLineLength:DashboardMonthTransactions.kt:}</ID>
+    <ID>MaxLineLength:DashboardMonthTransactionsTest.kt:DashboardMonthTransactionsTest$50</ID>
+    <ID>MaxLineLength:DashboardOverview.kt:drawLine(Color.Yellow, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())</ID>
+    <ID>MaxLineLength:DashboardOverview.kt:drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())</ID>
+    <ID>MaxLineLength:DashboardPeriodTest.kt:DashboardPeriodTest$assertThat((singlePage as PagingSource.LoadResult.Page).data.map { it.id }).containsExactly(small, third).inOrder()</ID>
+    <ID>MaxLineLength:DashboardPeriodTest.kt:DashboardPeriodTest$val</ID>
+    <ID>MaxLineLength:DashboardPeriodTest.kt:DashboardPeriodTest$val firstPage = paged.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 2, placeholdersEnabled = false))</ID>
+    <ID>MaxLineLength:DashboardPeriodTest.kt:DashboardPeriodTest$val large = repository.insertTransaction(secondAccount, 50, categoryId = categoryA, comment = "Alpha", date = day.plusDays(1).atStartOfDay()).id</ID>
+    <ID>MaxLineLength:DashboardPeriodTest.kt:DashboardPeriodTest$val nextPage = paged.load(PagingSource.LoadParams.Append(key = nextKey, loadSize = 2, placeholdersEnabled = false))</ID>
+    <ID>MaxLineLength:DashboardPeriodTest.kt:DashboardPeriodTest$val result = source.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))</ID>
+    <ID>MaxLineLength:DashboardPeriodTest.kt:DashboardPeriodTest$val singlePage = singleSource.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 50, placeholdersEnabled = false))</ID>
+    <ID>MaxLineLength:DashboardPeriodTest.kt:DashboardPeriodTest$val small = repository.insertTransaction(firstAccount, -30, categoryId = categoryZ, comment = "Zulu", date = day.atStartOfDay()).id</ID>
+    <ID>MaxLineLength:DashboardStatistics.kt:Column</ID>
     <ID>MaxLineLength:DataModule.kt:DataModule$"Updating from database schema version 132 or 133 is no longer supported. Please seek assistance before continuing."</ID>
     <ID>MaxLineLength:DatabaseConstants.kt:DatabaseConstants$// in sqlite julian days are calculated from noon, in order to make sure that the returned julian day matches the day we need, we set the time to noon.</ID>
+    <ID>MaxLineLength:DateButton.kt:DateButton$else</ID>
     <ID>MaxLineLength:DateCriterion.kt:LocalDateSerializer$// Serial names of descriptors should be unique, so choose app-specific name in case some library also would declare a serializer for Date.</ID>
     <ID>MaxLineLength:DbConstants.kt:" LEFT JOIN $TABLE_PLAN_INSTANCE_STATUS ON $tableName.$KEY_ROWID = $TABLE_PLAN_INSTANCE_STATUS.$KEY_TRANSACTIONID"</ID>
     <ID>MaxLineLength:DbConstants.kt:" SELECT $tableName.*, Tree.$KEY_PATH, Tree.$KEY_ICON, Tree.$KEY_TYPE, $TABLE_PAYEES.$KEY_PAYEE_NAME, $TABLE_PAYEES.$KEY_SHORT_NAME, $TABLE_METHODS.$KEY_LABEL AS $KEY_METHOD_LABEL, $TABLE_METHODS.$KEY_ICON AS $KEY_METHOD_ICON"</ID>
@@ -628,17 +904,64 @@
     <ID>MaxLineLength:DbConstants.kt:"($KEY_OPENING_BALANCE + coalesce($KEY_TOTAL,0)) * CASE WHEN $KEY_CURRENCY = '$homeCurrency' THEN 1 WHEN $dynamicExpression THEN coalesce($CTE_LATEST_RATES.$KEY_VALUE,$KEY_EXCHANGE_RATE) ELSE $KEY_EXCHANGE_RATE END AS $KEY_EQUIVALENT_TOTAL"</ID>
     <ID>MaxLineLength:DbConstants.kt:",count(CASE WHEN $KEY_CATID &gt; 0 AND $WHERE_NOT_VOID AND effective_type != $FLAG_TRANSFER THEN 1 ELSE null END) as $KEY_MAPPED_CATEGORIES"</ID>
     <ID>MaxLineLength:DbConstants.kt:"CASE WHEN $KEY_CURRENCY = '$homeCurrency' THEN $KEY_OPENING_BALANCE ELSE $KEY_OPENING_BALANCE * $KEY_EXCHANGE_RATE END AS $KEY_EQUIVALENT_OPENING_BALANCE"</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$Button(onClick = { dark = value }, modifier = Modifier.weight(1f).searchTarget(if (value) "dark" else "light")) { Text(stringResource(label)) }</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$Column</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$DesignEditor</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$OutlinedButton(onClick = { dark = value }, modifier = Modifier.weight(1f).searchTarget(if (value) "dark" else "light")) { Text(stringResource(label)) }</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$Row</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$Text(stringResource(R.string.design_font_label), Modifier.searchTarget("font"), style = MaterialTheme.typography.labelLarge)</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$TextButton</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$TextButton(onClick = { setColor(slot, null) }) { Text(stringResource(R.string.design_reset_color)) }</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$bringIntoViewRequester(searchRequester).testTag("settings_search_design_target_$key").background(searchColor)</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$if (automatic) Text(stringResource(R.string.design_preview_only), style = MaterialTheme.typography.bodySmall)</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$listOf(false to R.string.pref_ui_theme_light, true to R.string.pref_ui_theme_dark)</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)</ID>
+    <ID>MaxLineLength:DesignActivity.kt:DesignActivity$modifier = Modifier.weight(1f).searchTarget(slot.name.lowercase(Locale.ROOT))</ID>
     <ID>MaxLineLength:DistributionTest.kt:DistributionTest$@Ignore("For unknown reason, testing for expense works, while testing for income fails. We run this test connected for the moment.")</ID>
     <ID>MaxLineLength:DistributionTest.kt:DistributionTest$assertThat(it.supportFragmentManager.findFragmentByTag(ProtectedFragmentActivity.EDIT_COLOR_DIALOG)).isNotNull()</ID>
     <ID>MaxLineLength:ExpenseEdit.kt:ExpenseEdit$// if we are editing the transaction the difference between the new and the old value define the delta, as long as user did not select a different account</ID>
+    <ID>MaxLineLength:ExpenseEdit.kt:ExpenseEdit$ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED</ID>
+    <ID>MaxLineLength:ExpenseEdit.kt:ExpenseEdit$android.widget.Toast.makeText(this, R.string.input_media_copy_error, android.widget.Toast.LENGTH_LONG).show()</ID>
+    <ID>MaxLineLength:ExpenseEdit.kt:ExpenseEdit$putExtra(ManageCategories.KEY_ALLOW_SPLIT, !isSplitPart &amp;&amp; !isSplitParent &amp;&amp; operationType == TYPE_TRANSACTION)</ID>
+    <ID>MaxLineLength:ExportDialogFragment.kt:ExportDialogFragment$.</ID>
+    <ID>MaxLineLength:ExportDialogFragment.kt:ExportDialogFragment$binding.exportSort.text = getString(if (newestFirst) R.string.export_date_newest else R.string.export_date_oldest)</ID>
+    <ID>MaxLineLength:ExportDialogFragment.kt:ExportDialogFragment$category = savedInstanceState?.let { BundleCompat.getParcelable(it, STATE_CATEGORY, CategoryCriterion::class.java) }</ID>
+    <ID>MaxLineLength:ExportDialogFragment.kt:ExportDialogFragment$if</ID>
+    <ID>MaxLineLength:ExportDialogFragment.kt:ExportDialogFragment$pdfHeaderColor = savedInstanceState?.getInt(KEY_PDF_HEADER_COLOR, PdfHeaderStyle.DEFAULT_COLOR) ?: PdfHeaderStyle.DEFAULT_COLOR</ID>
+    <ID>MaxLineLength:ExportDialogFragment.kt:ExportDialogFragment$pdfHeaderSize = savedInstanceState?.getInt(KEY_PDF_HEADER_SIZE, PdfHeaderStyle.DEFAULT_FONT_SIZE) ?: PdfHeaderStyle.DEFAULT_FONT_SIZE</ID>
+    <ID>MaxLineLength:ExportDialogFragment.kt:ExportDialogFragment$putParcelable(KEY_EXPORT_FILTER, if (extraFilters.size == 1) extraFilters.single() else AndCriterion(extraFilters))</ID>
+    <ID>MaxLineLength:ExportDialogFragment.kt:ExportDialogFragment.&lt;no name provided&gt;$override fun onTextChanged</ID>
     <ID>MaxLineLength:ExportTest.kt:ExportTest$"\"\",\"$date\",\"\",\"0,40\",\"0\",\"Main &gt; Sub\",\"Note for myself with \"\"quote\"\"\",\"\",\"\",\"\",\"\",\"\""</ID>
     <ID>MaxLineLength:ExportTest.kt:ExportTest$"\"\";\"$date\";\"\";\"0.40\";\"0\";\"Main &gt; Sub\";\"Note for myself with \"\"quote\"\"\";\"\";\"\";\"\";\"\";\"\""</ID>
+    <ID>MaxLineLength:ExportTest.kt:ExportTest$account</ID>
+    <ID>MaxLineLength:ExportTest.kt:ExportTest$expect.that(dark.getSpans(0, dark.length, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)</ID>
+    <ID>MaxLineLength:ExportTest.kt:ExportTest$expect.that(light.getSpans(0, light.length, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)</ID>
+    <ID>MaxLineLength:ExportTest.kt:ExportTest$expect.that(light.getSpans(0, light.length, android.text.style.RelativeSizeSpan::class.java).single().sizeChange)</ID>
+    <ID>MaxLineLength:ExportTest.kt:ExportTest$val mapped = rows.first().map { fields.getOrNull(matchCsvHeader(context, it, fields))?.first ?: R.string.discard }</ID>
+    <ID>MaxLineLength:ExportTest.kt:ExportTest$val result = exporter.export(context, lazy { opened = true; Result.success(DocumentFile.fromFile(outFile)) }, false)</ID>
+    <ID>MaxLineLength:ExportTest.kt:ExportTest$val stored = repository.loadTransactions(repository.findAnyOpenByLabel("Additional notes imported")!!).single()</ID>
+    <ID>MaxLineLength:ExportTest.kt:ExportTest$val transaction = repository.insertTransaction(accountId = account.id, amount = -1300, comment = "الأولى", date = base)</ID>
+    <ID>MaxLineLength:ExportViewModel.kt:ExportViewModel$(</ID>
+    <ID>MaxLineLength:ExportViewModel.kt:ExportViewModel$?:</ID>
+    <ID>MaxLineLength:ExportViewModel.kt:ExportViewModel$AppDirHelper.buildFile(destDir, "$fileName.${format.extension}", format.mimeType, false)</ID>
+    <ID>MaxLineLength:ExportViewModel.kt:ExportViewModel$dateFormat</ID>
+    <ID>MaxLineLength:ExportViewModel.kt:ExportViewModel$else</ID>
+    <ID>MaxLineLength:ExportViewModel.kt:ExportViewModel$publishProgress("..." + localizedContext.getString(R.string.export_sdcard_success, it.displayName))</ID>
+    <ID>MaxLineLength:ExportViewModel.kt:ExportViewModel$publishProgress(it.localizedMessage ?: localizedContext.getString(R.string.io_error_appdir_null))</ID>
     <ID>MaxLineLength:FileUtils.kt:FileUtils$*</ID>
     <ID>MaxLineLength:FontAwesomeIcons.kt:"house-flood-water-circle-arrow-right" to IconInfo('\ue50f', R.string.fa_house_flood_water_circle_arrow_right_label, false)</ID>
     <ID>MaxLineLength:FontAwesomeIcons.kt:"person-walking-dashed-line-arrow-right" to IconInfo('\ue553', R.string.fa_person_walking_dashed_line_arrow_right_label, false)</ID>
+    <ID>MaxLineLength:FtsDatabaseTest.kt:FtsDatabaseTest$database.query("SELECT $KEY_COMMENT, $KEY_COMMENT_2, $KEY_COMMENT_3 FROM $TABLE_TRANSACTIONS WHERE $KEY_ROWID = $txId")</ID>
     <ID>MaxLineLength:FullAccount.kt:FullAccount.Companion$// in V2 this is only called for real accounts, in V1 we need to set isSingleCurrency to false for home aggregate</ID>
+    <ID>MaxLineLength:GeneralPreferenceFragment.kt:GeneralPreferenceFragment$context.contentResolver.query(uri, arrayOf(KEY_ROWID, label), selection, null, null)</ID>
+    <ID>MaxLineLength:GeneralPreferenceFragment.kt:GeneralPreferenceFragment$entries = (listOf(getString(R.string.settings_not_assigned)) + items.map { it.second }).toTypedArray()</ID>
+    <ID>MaxLineLength:GeneralPreferenceFragment.kt:GeneralPreferenceFragment$val</ID>
+    <ID>MaxLineLength:GeneralPreferenceFragment.kt:GeneralPreferenceFragment.&lt;no name provided&gt;$layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)</ID>
+    <ID>MaxLineLength:GeneralSettingsTest.kt:GeneralSettingsTest$assertThat(chooseAggregateDefaultAccount(listOf(first.copy(sealed = true), last), first.currency, 1)?.id).isEqualTo(2)</ID>
     <ID>MaxLineLength:GroupQueryBreakdownTest.kt:GroupQueryBreakdownTest$// date(date, 'unixepoch', 'localtime', '-${monthDelta} day', 'start of month', '+1 month', '-1 day', '+${monthDelta} day')</ID>
     <ID>MaxLineLength:HistoryChart.kt:HistoryChart.Companion$// for the x axis we need an Integer for proper rendering, for printing the week range, we add the offset from monday</ID>
+    <ID>MaxLineLength:HtmlExporter.kt:HtmlExporter$sb.append("&lt;td&gt;").append(escapeHtml(dto.transferAccount?.let { "[$it]" } ?: category.firstOrNull().orEmpty())).append("&lt;/td&gt;")</ID>
+    <ID>MaxLineLength:HtmlExporter.kt:HtmlExporter$sb.append("&lt;td&gt;").append(escapeHtml(if (dto.transferAccount == null) category.drop(1).joinToString(" &gt; ") else "")).append("&lt;/td&gt;")</ID>
     <ID>MaxLineLength:IconCategory.kt:IconCategory$Buildings : IconCategory</ID>
     <ID>MaxLineLength:IconCategory.kt:IconCategory$Business : IconCategory</ID>
     <ID>MaxLineLength:IconCategory.kt:IconCategory$ChartsDiagrams : IconCategory</ID>
@@ -663,14 +986,77 @@
     <ID>MaxLineLength:IconCategory.kt:IconCategory$Transportation : IconCategory</ID>
     <ID>MaxLineLength:IconCategory.kt:IconCategory$TravelHotel : IconCategory</ID>
     <ID>MaxLineLength:IconCategory.kt:IconCategory$UsersPeople : IconCategory</ID>
+    <ID>MaxLineLength:ImportDataViewModel.kt:ImportDataViewModel$val existing = if (skipExisting) CsvDuplicateIndex(contentResolver, repository, account.id, mappedFields) else null</ID>
+    <ID>MaxLineLength:MainPreferenceFragment.kt:MainPreferenceFragment$SettingsSearchEntry("data", key, title, section, getString(R.string.enable_automatic_daily_exchange_rate_download))</ID>
+    <ID>MaxLineLength:MainPreferenceFragment.kt:MainPreferenceFragment$val</ID>
+    <ID>MaxLineLength:MainPreferenceFragment.kt:MainPreferenceFragment$val detail = preferenceActivity.twoPanePreference.getDetailFragment&lt;PreferenceDataFragment&gt;() ?: return emptyList()</ID>
+    <ID>MaxLineLength:MainPreferenceFragment.kt:MainPreferenceFragment$val title = if (base.code == home) commodity.description else "${commodity.description} (${base.code})"</ID>
+    <ID>MaxLineLength:ManageCategories.kt:ManageCategories$mutableStateOf(preferences.getStringSet("ids", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet())</ID>
+    <ID>MaxLineLength:ManageCategories.kt:ManageCategories$val tabs = listOf(R.string.category_favorites, R.string.category_categories, R.string.category_alphabetical)</ID>
     <ID>MaxLineLength:MoreDbUtils.kt:"""UPDATE $TABLE_TRANSACTIONS SET $KEY_TRANSFER_ACCOUNT = ?, $KEY_TRANSFER_PEER = ?, $KEY_METHODID = null, $KEY_CATID = coalesce($KEY_CATID, ?) WHERE $KEY_ROWID = ?"""</ID>
     <ID>MaxLineLength:MoreDbUtils.kt:"INSERT INTO $TABLE_CATEGORIES ($KEY_LABEL, $KEY_LABEL_NORMALIZED, $KEY_PARENTID, $KEY_COLOR, $KEY_ICON, $KEY_UUID, $KEY_TYPE) VALUES (?, ?, ?, ?, ?, ?, ?)"</ID>
+    <ID>MaxLineLength:MyExpensesV2.kt:MyExpensesV2.&lt;no name provided&gt;$DashboardGroupingChoice.markChosen(this@MyExpensesV2, viewModel.selectedAccountId.value)</ID>
+    <ID>MaxLineLength:MyExpensesV2.kt:return</ID>
+    <ID>MaxLineLength:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$"(SELECT parent.$KEY_STATUS FROM $TABLE_TRANSACTIONS parent WHERE parent.$KEY_ROWID = $CTE_SEARCH.$KEY_PARENTID) AS dashboard_parent_status"</ID>
+    <ID>MaxLineLength:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$Tuple4(accounts, if (selectedAccounts != null) null else activeFilter, accountGrouping, aggregateAccountBalanceType)</ID>
+    <ID>MaxLineLength:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$val cursor = checkNotNull(contentResolver.query(query.first.build(), null, query.second, query.third, null))</ID>
+    <ID>MaxLineLength:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$val preference = if (prefHandler.getString(PrefKey.DASHBOARD_START_TAB) != null) StartScreen.Home else _startScreen</ID>
     <ID>MaxLineLength:MyExpensesViewModel.kt:MyExpensesViewModel$*</ID>
+    <ID>MaxLineLength:MyExpensesViewModel.kt:MyExpensesViewModel$.</ID>
+    <ID>MaxLineLength:MyExpensesViewModel.kt:MyExpensesViewModel$fun</ID>
+    <ID>MaxLineLength:PartialExcelExportTest.kt:PartialExcelExportTest$assertThat(rows.first()[main + 1]).isEqualTo(application.getString(com.maxaseel.mybudgetpro.R.string.subcategory))</ID>
+    <ID>MaxLineLength:PartialExcelExportTest.kt:PartialExcelExportTest$val main = rows.first().toList().indexOf(application.getString(com.maxaseel.mybudgetpro.R.string.pdf_main_category))</ID>
+    <ID>MaxLineLength:PartyInput.kt:PartyInput$"(SELECT count(*) FROM $TABLE_TRANSACTIONS t WHERE t.$KEY_PAYEEID = $TABLE_PAYEES.$KEY_ROWID) DESC, "</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter$)</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter$onSuccess = { writePdf(context, outputStream, listOf(rows), withSummary, columns, pdfDecimalSeparator, headerStyle) }</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter$override</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter$put</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$PdfCell.text(label, PdfTextStyle.BOLD, PdfAlign.CENTER, padding = padding, borders = borders)</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$fun</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$header = categoryColumns.map { heading(context.getString(it.label)) } + heading(context.getString(R.string.amount))</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$if (withSummary) addPdfSummary(summaries, entry, columns, context.getString(R.string.unmapped))</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$row(categoryCells + PdfCell.text(formatted + if (PdfColumn.CURRENCY in columns) " ${key.third}" else "", if (total.signum() &lt; 0) PdfTextStyle.EXPENSE else PdfTextStyle.INCOME, PdfAlign.CENTER, padding = padding, borders = borders))</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$runCatching { context.getString(CrStatus.valueOf(value).toStringRes()) }.getOrDefault(value)</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$summaryRow(context.getString(R.string.export_pdf_period_total), debit = "0", credit = "0")</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$val categoryColumns = listOf(PdfColumn.MAIN_CATEGORY, PdfColumn.SUBCATEGORY).filter { it in columns }</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$writer.addParagraph(context.getString(R.string.dashboard_category_summary), PdfTextStyle.HEADER, spacingBefore = 12f)</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$writer.addParagraph(context.getString(R.string.export_pdf_period_summary), PdfTextStyle.HEADER, spacingBefore = 12f)</ID>
+    <ID>MaxLineLength:PdfExporter.kt:PdfExporter.Companion$}</ID>
+    <ID>MaxLineLength:PreferencesCurrencyFragment.kt:.</ID>
+    <ID>MaxLineLength:PreferencesCurrencyFragment.kt:PreferencesCurrencyFragment$?:</ID>
+    <ID>MaxLineLength:PreferencesCurrencyFragment.kt:PreferencesCurrencyFragment$listOf(getString(R.string.currency_space), getString(R.string.currency_no_grouping))</ID>
+    <ID>MaxLineLength:PreferencesInputFragment.kt:PreferencesInputFragment$PrefKey.AUTO_FILL_DEBT</ID>
+    <ID>MaxLineLength:PreferencesInputFragment.kt:PreferencesInputFragment$PrefKey.DEFAULT_TRANSACTION_PERSON to options(TransactionProvider.PAYEES_URI, KEY_PAYEE_NAME, "$KEY_PARENTID IS NULL")</ID>
+    <ID>MaxLineLength:PreferencesInputFragment.kt:PreferencesInputFragment$PrefKey.INPUT_GROUP_DEFAULT to options(TransactionProvider.TAGS_URI, KEY_LABEL, "$KEY_LABEL != ?", arrayOf(INPUT_WATCH_TAG))</ID>
+    <ID>MaxLineLength:PreferencesInputFragment.kt:PreferencesInputFragment$entries = arrayOf(getString(R.string.settings_completion_alphabet), getString(R.string.input_completion_frequency))</ID>
+    <ID>MaxLineLength:PreferencesInputFragment.kt:PreferencesInputFragment$val</ID>
+    <ID>MaxLineLength:PreferencesProtectionFragment.kt:PreferencesProtectionFragment$setEnabled(PrefKey.AUTO_CONFIRM_PASSWORD, isLegacy &amp;&amp; !prefHandler.getBoolean(PrefKey.PROTECTION_DEVICE_LOCK_SCREEN, false))</ID>
     <ID>MaxLineLength:PriceCalculationViewModelTest.kt:PriceCalculationViewModelTest$private suspend</ID>
     <ID>MaxLineLength:PriceCalculationViewModelTest.kt:PriceCalculationViewModelTest$val transactionId = repository.insertTransaction(accountId, 100, date = LocalDateTime.now().minusDays(1), equivalentAmount = 190).id</ID>
+    <ID>MaxLineLength:QifExporter.kt:QifExporter$comment2?.let { append("\nXMBP2:").append(Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8))) }</ID>
+    <ID>MaxLineLength:QifExporter.kt:QifExporter$comment3?.let { append("\nXMBP3:").append(Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8))) }</ID>
+    <ID>MaxLineLength:QifExporter.kt:QifExporter$split.comment2?.let { append("\nXMBP2:").append(Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8))) }</ID>
+    <ID>MaxLineLength:QifExporter.kt:QifExporter$split.comment3?.let { append("\nXMBP3:").append(Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8))) }</ID>
     <ID>MaxLineLength:QifUtils.kt:QifUtils$*</ID>
+    <ID>MaxLineLength:ReadabilityThemeTest.kt:ReadabilityThemeTest$val disabled = colors.getColorForState(intArrayOf(-android.R.attr.state_enabled), colors.defaultColor)</ID>
+    <ID>MaxLineLength:ReadabilityThemeTest.kt:ReadabilityThemeTest$val enabled = colors.getColorForState(intArrayOf(android.R.attr.state_enabled), colors.defaultColor)</ID>
     <ID>MaxLineLength:RepositoryPaymentMethod.kt:"(select count(*) from $TABLE_TRANSACTIONS WHERE $KEY_METHODID=$TABLE_METHODS.$KEY_ROWID) AS $KEY_MAPPED_TRANSACTIONS"</ID>
     <ID>MaxLineLength:RepositoryTransaction.kt:*</ID>
+    <ID>MaxLineLength:RestoreFromCloudDialogFragment.kt:RestoreFromCloudDialogFragment$if (BackupFolder.isEncryptedBackupName(item) || item.endsWith("bin", ignoreCase = true)) View.VISIBLE else View.GONE</ID>
+    <ID>MaxLineLength:SelectionMenuTest.kt:SelectionMenuTest$val archivedPeer = dashboard(listOf(selectionInfo(1L, transferAccount = 2L).copy(transferPeerIsArchived = true)))</ID>
+    <ID>MaxLineLength:SettingsSearchIndex.kt:SettingsSearchIndex$Section(handler.getKey(PrefKey.CATEGORY_BACKUP_RESTORE), listOf(R.xml.preferences_backup_restore, R.xml.preferences_include_share))</ID>
+    <ID>MaxLineLength:SettingsSearchIndex.kt:SettingsSearchIndex$context.getString(R.string.menu_original_amount) + " / " + context.getString(R.string.menu_equivalent_amount)</ID>
+    <ID>MaxLineLength:SettingsSearchIndex.kt:SettingsSearchIndex$if</ID>
+    <ID>MaxLineLength:SettingsSearchIndex.kt:SettingsSearchIndex$normalizedSource.originalIndices[index]</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$"settings_search_manage_methods"</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$assertThat(activity.twoPanePreference.getDetailFragment&lt;PreferenceDataFragment&gt;()).isSameInstanceAs(detail)</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$assertThat(entries.count { it.preferenceKey?.startsWith("currency_preview_") == true }).isGreaterThan(10)</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$it.title.toString() == title &amp;&amp; it.summary.toString().contains(activity.getString(R.string.price_history))</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$val match = (0 until results.preferenceCount).map(results::getPreference).first { it.title.toString() == title }</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$val target = detail.preferenceScreen.findPreference&lt;Preference&gt;(prefHandler.getKey(PrefKey.AUTO_CONFIRM_PASSWORD))!!</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$val target = detail.preferenceScreen.findPreference&lt;Preference&gt;(prefHandler.getKey(PrefKey.BLOCK_SCREENSHOTS))!!</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$val target = detail.preferenceScreen.findPreference&lt;Preference&gt;(prefHandler.getKey(PrefKey.PROTECTION_ENABLE_ACCOUNT_WIDGET))!!</ID>
+    <ID>MaxLineLength:SettingsSearchTest.kt:SettingsSearchTest$while</ID>
     <ID>MaxLineLength:SimpleCriterion.kt:SimpleCriterion$"($KEY_CATID = $SPLIT_CATID AND exists(select 1 from $tableName children WHERE $KEY_PARENTID = $tableName.$KEY_ROWID AND ($selection)))"</ID>
     <ID>MaxLineLength:SimpleCriterion.kt:SimpleCriterion$"($KEY_STATUS = $STATUS_ARCHIVE AND exists(select 1 from $tableName children WHERE $KEY_PARENTID in ($tableName.$KEY_ROWID, (select $KEY_ROWID from $TABLE_TRANSACTIONS grandchildren where $KEY_PARENTID = $tableName.$KEY_ROWID)) AND ($selection)))"</ID>
     <ID>MaxLineLength:Sort.kt:Sort.Companion$// returns null if the preferred Sort has null toOrderBy, otherwise the preferred Sort (with defaultOrderBy as secondary sort), otherwise the defaultOrderBy</ID>
@@ -678,30 +1064,47 @@
     <ID>MaxLineLength:SyncAdapter.kt:SyncAdapter$"$KEY_TRANSACTIONID = (SELECT $KEY_ROWID FROM $TABLE_TRANSACTIONS WHERE $KEY_UUID = ?)"</ID>
     <ID>MaxLineLength:SyncAdapter.kt:SyncAdapter$"The backend could not be instantiated. Reason: ${throwable.message}. Please try to delete and recreate it."</ID>
     <ID>MaxLineLength:SyncAdapter.kt:SyncAdapter$// in case of failed syncs due to non-available backends, sequence number might already be higher than nextSequence</ID>
+    <ID>MaxLineLength:SyncDelegate.kt:SyncDelegate$comment2 = if (comment2 != null &amp;&amp; merged.comment2 != null &amp;&amp; merged.comment2 != comment2) null else comment2</ID>
+    <ID>MaxLineLength:SyncDelegate.kt:SyncDelegate$comment3 = if (comment3 != null &amp;&amp; merged.comment3 != null &amp;&amp; merged.comment3 != comment3) null else comment3</ID>
     <ID>MaxLineLength:SyncHandler.kt:SyncHandler$"Uuid found in changes already exists locally, likely a transfer implicitly created from its peer"</ID>
     <ID>MaxLineLength:SyncHandler.kt:SyncHandler$// if we find a split part that already exists, we need to assume that it has already been synced</ID>
     <ID>MaxLineLength:TextUtilsTest.kt:TextUtilsTest$/* @Test fun getDisplayNameForScript() { arrayOf("CN", "HK", "TW").forEach { //arrayOf("ar", "bg", "ca", "cs", "da", "de", "el", "es", "eu", "fr", "hr", "hu", "it", "iw", "ja", "km", "kn", "ko", "ms", "pl", "pt", "ro", "ru", "si", "ta", "te", "tr", "uk", "vi").forEach { val locale= Locale("zh", it) //val locale = Locale(it) println() println(it) println() arrayOf("Latn", "Han", "Deva", "Jpan", "Kore").forEach { println( "&lt;string name=\"title_mlkit_${it.lowercase(Locale.ROOT)}\"&gt;ML Kit ${ getDisplayNameForScript( locale, it ) }&lt;/string&gt;" ) } } }*/</ID>
+    <ID>MaxLineLength:TradeScreen.kt:Text(stringResource(if (additionalNotesExpanded) R.string.hide_additional_notes else R.string.show_additional_notes))</ID>
+    <ID>MaxLineLength:TradeTest.kt:TradeTest$ContentValues().apply { put(KEY_COMMENT_2, "source second"); put(KEY_COMMENT_3, "source third") }</ID>
+    <ID>MaxLineLength:TradeTest.kt:TradeTest$ContentValues().apply { put(KEY_COMMENT_2, "target second"); put(KEY_COMMENT_3, "target third") }</ID>
+    <ID>MaxLineLength:TransactionChange.kt:TransactionChange$get</ID>
+    <ID>MaxLineLength:TransactionDelegate.kt:TransactionDelegate$viewBinding.DateAmountRow.orientation = if (stackedDates) android.widget.LinearLayout.VERTICAL else android.widget.LinearLayout.HORIZONTAL</ID>
+    <ID>MaxLineLength:TransactionEditViewModel.kt:TransactionEditViewModel$saved.copy(attachmentCopyFailed = !saveAttachments(transactionWithParty.id, originalUrisList, attachmentUrisList, saved))</ID>
+    <ID>MaxLineLength:TransactionList.kt:.</ID>
     <ID>MaxLineLength:TransactionList.kt:// paging library requires a stable number of items in order to keep up with refreshes in the middle of the list</ID>
+    <ID>MaxLineLength:TransactionList.kt:Text(month, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:TransactionList.kt:border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)</ID>
+    <ID>MaxLineLength:TransactionList.kt:color = if (dashboardStyle) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer</ID>
+    <ID>MaxLineLength:TransactionList.kt:headerRow.delta.copy(amountMinor = headerRow.incomeSum.amountMinor + headerRow.expenseSum.amountMinor)</ID>
+    <ID>MaxLineLength:TransactionReminder.kt:TransactionReminderWorker$manager.getNotificationChannel(NotificationBuilderWrapper.CHANNEL_ID_PLANNER)?.importance == NotificationManager.IMPORTANCE_NONE</ID>
+    <ID>MaxLineLength:TransactionRenderer.kt:DashboardTransactionRenderer$transaction.ColoredAmountText(style = MaterialTheme.typography.titleSmall, resolvedExtraInfo = resolvedExtraInfo)</ID>
+    <ID>MaxLineLength:TransactionScreen.kt:if</ID>
+    <ID>MaxLineLength:TransactionScreen.kt:internal</ID>
     <ID>MaxLineLength:TransferTest.kt:TransferTest$TransactionProvider.TRANSACTIONS_URI.buildUpon().appendPath(TransactionProvider.URI_SEGMENT_UNLINK_TRANSFER)</ID>
+    <ID>MaxLineLength:TwoPanePreference.kt:TwoPanePreference$(!headerFragment.isSlideable || preference.key != headerFragment.prefHandler.getKey(PrefKey.CATEGORY_SECURITY))</ID>
     <ID>MaxLineLength:UpgradeHandlerViewModel.kt:UpgradeHandlerViewModel$"Expected one budget for ${entry.key} to be updated, but updateCount is $updateCount"</ID>
     <ID>MaxLineLength:UpgradeHandlerViewModel.kt:UpgradeHandlerViewModel$/* if (fromVersion &lt; 354 &amp;&amp; GenericAccountService.getAccounts(getApplication()) .isNotEmpty() ) { upgradeInfoList.add(getString(R.string.upgrade_information_cloud_sync_storage_format)) }*/</ID>
     <ID>MaxLineLength:UpgradeHandlerViewModel.kt:UpgradeHandlerViewModel$/* upgradeInfoList.add( getString( R.string.upgrade_info_557, getString(R.string.pref_category_title_ui), "${getString(R.string.help_MyExpenses_title)} -&gt; ${localizedContext.compactItemRendererTitle()}" ) )*/</ID>
     <ID>MaxLineLength:UpgradeHandlerViewModel.kt:UpgradeHandlerViewModel$// now unset means do Aggregate, on Distribution Screen true means show income, false means show Expenses</ID>
     <ID>MaxLineLength:VersionInfo.kt:VersionInfo$"${t(R.string.menu_print)}: ${t(R.string.configuration)} (${t(R.string.paper_format)}, ${t(R.string.header_footer)})"</ID>
     <ID>MaxLineLength:VersionInfo.kt:VersionInfo$"${t(R.string.menu_print)}: ${t(R.string.configuration)} (${t(R.string.paper_format)}, ${t(R.string.orientation)}, ${t(R.string.title_font_size)})"</ID>
+    <ID>MaxLineLength:XlsxExporter.kt:XlsxColumn$CATEGORY : XlsxColumn</ID>
+    <ID>MaxLineLength:XlsxExporter.kt:XlsxExporter$XlsxColumn.SUBCATEGORY to if (dto.transferAccount == null) category.drop(1).joinToString(" &gt; ") else ""</ID>
     <ID>NestedBlockDepth:AbstractExporter.kt:AbstractExporter$@Throws(IOException::class) open fun export: Result&lt;DocumentFile&gt;</ID>
     <ID>NestedBlockDepth:BaseTransactionProvider.kt:BaseTransactionProvider$fun SupportSQLiteDatabase.updateCurrency: Bundle</ID>
     <ID>NestedBlockDepth:BudgetActivity.kt:BudgetActivity$override fun onPrepareOptionsMenu: Boolean</ID>
     <ID>NestedBlockDepth:CSVParser.kt:CSVParser$fun parse</ID>
-    <ID>NestedBlockDepth:CsvImportDataFragment.kt:CsvImportDataFragment$@Deprecated("Deprecated in Java") override fun onOptionsItemSelected: Boolean</ID>
     <ID>NestedBlockDepth:CsvImportDataFragment.kt:CsvImportDataFragment$fun setHeader</ID>
     <ID>NestedBlockDepth:DebtEdit.kt:DebtEdit$override fun saveState</ID>
-    <ID>NestedBlockDepth:DeepLinkActivity.kt:DeepLinkActivity$override fun onCreate</ID>
     <ID>NestedBlockDepth:ExpenseEdit.kt:ExpenseEdit$override fun saveState</ID>
     <ID>NestedBlockDepth:HelpDialogFragment.kt:HelpDialogFragment$@Throws(Resources.NotFoundException::class) private fun handleMenuItems</ID>
     <ID>NestedBlockDepth:HelpDialogHelper.kt:HelpDialogHelper$override fun getDrawable</ID>
     <ID>NestedBlockDepth:HistoryChart.kt:HistoryChart$override fun onLoadFinished</ID>
-    <ID>NestedBlockDepth:LaunchActivity.kt:LaunchActivity$override fun onPostCreate</ID>
     <ID>NestedBlockDepth:MoreDbUtils.kt:fun cacheEventData</ID>
     <ID>NestedBlockDepth:MoreDbUtils.kt:fun insertUuidsForDefaultCategories</ID>
     <ID>NestedBlockDepth:MoreDbUtils.kt:private fun setupCategoriesInternal: Pair&lt;Int, Int&gt;</ID>
@@ -712,6 +1115,7 @@
     <ID>NestedBlockDepth:PlannerUtils.kt:PlannerUtils$@RequiresPermission(Manifest.permission.READ_CALENDAR, conditional = true) fun onPlannerCalendarIdChanged</ID>
     <ID>NestedBlockDepth:QifParser.kt:QifParser$@Throws(IOException::class) fun parse</ID>
     <ID>NestedBlockDepth:RepositoryTemplate.kt:fun Repository.loadTemplate</ID>
+    <ID>NestedBlockDepth:SettingsSearchIndex.kt:SettingsSearchIndex$fun build: List&lt;SettingsSearchEntry&gt;</ID>
     <ID>NestedBlockDepth:SyncAdapter.kt:SyncAdapter$@Throws(RemoteException::class) private fun getLocalChanges: List&lt;TransactionChange&gt;</ID>
     <ID>NestedBlockDepth:TemplatesList.kt:TemplatesList$override fun onLoadFinished</ID>
     <ID>NestedBlockDepth:TransactionDelegate.kt:TransactionDelegate$open fun syncStateAndValidate: TransactionEditData?</ID>
@@ -753,7 +1157,6 @@
     <ID>NewLineAtEndOfFile:PricesTest.kt:com.maxaseel.mybudgetpro.provider.PricesTest.kt</ID>
     <ID>NewLineAtEndOfFile:ProviderUtilsTest.kt:com.maxaseel.mybudgetpro.provider.ProviderUtilsTest.kt</ID>
     <ID>NewLineAtEndOfFile:QifDateFormatTest.kt:com.maxaseel.mybudgetpro.export.qif.QifDateFormatTest.kt</ID>
-    <ID>NewLineAtEndOfFile:QifParserTest.kt:com.maxaseel.mybudgetpro.util.QifParserTest.kt</ID>
     <ID>NewLineAtEndOfFile:QifReduceTransfersTest.kt:com.maxaseel.mybudgetpro.export.qif.QifReduceTransfersTest.kt</ID>
     <ID>NewLineAtEndOfFile:QifUtilTwoSidesOfTheSameTransferTest.kt:com.maxaseel.mybudgetpro.export.qif.QifUtilTwoSidesOfTheSameTransferTest.kt</ID>
     <ID>NewLineAtEndOfFile:RepositoryBudgetTest.kt:com.maxaseel.mybudgetpro.db2.RepositoryBudgetTest.kt</ID>
@@ -763,11 +1166,8 @@
     <ID>NewLineAtEndOfFile:ShareUtilsTest.kt:com.maxaseel.mybudgetpro.util.ShareUtilsTest.kt</ID>
     <ID>NewLineAtEndOfFile:SortTest.kt:com.maxaseel.mybudgetpro.model.SortTest.kt</ID>
     <ID>NewLineAtEndOfFile:SplitInfoTest.kt:com.maxaseel.mybudgetpro.provider.SplitInfoTest.kt</ID>
-    <ID>NewLineAtEndOfFile:SumQueryTest.kt:com.maxaseel.mybudgetpro.repository.SumQueryTest.kt</ID>
     <ID>NewLineAtEndOfFile:SyncAdapterBaseTest.kt:com.maxaseel.mybudgetpro.sync.SyncAdapterBaseTest.kt</ID>
     <ID>NewLineAtEndOfFile:SyncAdapterMergeChangeSetsTest.kt:com.maxaseel.mybudgetpro.sync.SyncAdapterMergeChangeSetsTest.kt</ID>
-    <ID>NewLineAtEndOfFile:SyncAdapterMergeUpdatesTest.kt:com.maxaseel.mybudgetpro.sync.SyncAdapterMergeUpdatesTest.kt</ID>
-    <ID>NewLineAtEndOfFile:SyncAdapterWriteToDbTest.kt:com.maxaseel.mybudgetpro.sync.SyncAdapterWriteToDbTest.kt</ID>
     <ID>NewLineAtEndOfFile:SyncHandlerTest.kt:com.maxaseel.mybudgetpro.provider.SyncHandlerTest.kt</ID>
     <ID>NewLineAtEndOfFile:TextUtilsTest.kt:com.maxaseel.mybudgetpro.util.TextUtilsTest.kt</ID>
     <ID>NewLineAtEndOfFile:TimePreferenceTest.kt:com.maxaseel.mybudgetpro.preference.TimePreferenceTest.kt</ID>
@@ -779,9 +1179,9 @@
     <ID>ReturnCount:AbstractSyncSetup.kt:AbstractSyncSetup$override fun onResult: Boolean</ID>
     <ID>ReturnCount:AccountEdit.kt:AccountEdit$override fun saveState</ID>
     <ID>ReturnCount:AmountInputViewHolder.kt:AmountInputViewHolder$override fun validate: Boolean</ID>
-    <ID>ReturnCount:BackupSourcesDialogFragment.kt:BackupSourcesDialogFragment$override fun checkTypeParts: Boolean</ID>
     <ID>ReturnCount:BalanceSheet.kt:fun lookup: Int</ID>
     <ID>ReturnCount:BaseMyExpenses.kt:BaseMyExpenses$override fun dispatchCommand: Boolean</ID>
+    <ID>ReturnCount:BasePreferenceFragment.kt:BasePreferenceFragment$internal fun highlightAndScrollToPreference</ID>
     <ID>ReturnCount:BasePreferenceFragment.kt:BasePreferenceFragment$override fun onDisplayPreferenceDialog</ID>
     <ID>ReturnCount:BasePreferenceIOBRFragment.kt:BasePreferenceIOBRFragment.Companion$fun isHttpUrlWithoutCredentials: Boolean</ID>
     <ID>ReturnCount:BaseTransactionProvider.kt:BaseTransactionProvider$private fun backupDb: Result&lt;Unit&gt;</ID>
@@ -790,6 +1190,7 @@
     <ID>ReturnCount:CollectionUtils.kt:fun &lt;T&gt; List&lt;T&gt;.lastIndexOfFrom: Int</ID>
     <ID>ReturnCount:CollectionUtils.kt:fun &lt;T&gt; MutableList&lt;T&gt;.removeNthOccurrence: Boolean</ID>
     <ID>ReturnCount:ContextualActionBarFragment.kt:ContextualActionBarFragment.&lt;no name provided&gt;$override fun onActionItemClicked: Boolean</ID>
+    <ID>ReturnCount:CsvDuplicateIndex.kt:CsvDuplicateIndex$private fun matchingDetails: Boolean</ID>
     <ID>ReturnCount:CsvImportDataFragment.kt:CsvImportDataFragment$private fun validateMapping: Boolean</ID>
     <ID>ReturnCount:CsvImportParseFragment.kt:CsvImportParseFragment$override fun checkTypeParts: Boolean</ID>
     <ID>ReturnCount:DatabaseCurrencyContext.kt:DatabaseCurrencyContext$override fun get: CurrencyUnit</ID>
@@ -801,15 +1202,19 @@
     <ID>ReturnCount:EventRecurrenceFormatter.kt:EventRecurrenceFormatter$fun getRepeatString: String?</ID>
     <ID>ReturnCount:EventRecurrenceFormatter.kt:EventRecurrenceFormatter$private fun dayToUtilDay: Int</ID>
     <ID>ReturnCount:ExpenseEdit.kt:ExpenseEdit$override fun dispatchCommand: Boolean</ID>
+    <ID>ReturnCount:ExportDialogFragment.kt:ExportDialogFragment$override fun onClick</ID>
+    <ID>ReturnCount:ExportDialogFragment.kt:ExportDialogFragment$private fun isPeriodValid: Boolean</ID>
     <ID>ReturnCount:Grouping.kt:Grouping.Companion$fun getDisplayTitleForWeek: String</ID>
     <ID>ReturnCount:HelpDialogFragment.kt:HelpDialogFragment$override fun onCreateDialog: Dialog</ID>
     <ID>ReturnCount:HistoryChart.kt:HistoryChart$@Deprecated("Deprecated in Java") override fun onOptionsItemSelected: Boolean</ID>
     <ID>ReturnCount:ImportTradesDialog.kt:private fun CSVRecord.getSafe: String?</ID>
     <ID>ReturnCount:LazyScrollbarUtilities.kt:internal fun LazyListState.interpolateFirstItemIndex: Float</ID>
     <ID>ReturnCount:MainDelegate.kt:MainDelegate$private fun formatDebtHelp: CharSequence?</ID>
+    <ID>ReturnCount:MainPreferenceFragment.kt:MainPreferenceFragment$private fun currentAutomaticCurrencyEntries: List&lt;SettingsSearchEntry&gt;</ID>
     <ID>ReturnCount:ManageSyncBackends.kt:ManageSyncBackends$override fun dispatchCommand: Boolean</ID>
     <ID>ReturnCount:MoreUiUtils.kt:fun resolveThemeColor: Int</ID>
     <ID>ReturnCount:MyApplication.kt:MyApplication$fun shouldLock: Boolean</ID>
+    <ID>ReturnCount:MyExpensesViewModel.kt:MyExpensesViewModel$suspend fun selectAllTransactions: Boolean</ID>
     <ID>ReturnCount:NestedScrollableHost.kt:NestedScrollableHost$private fun handleInterceptTouchEvent: Boolean</ID>
     <ID>ReturnCount:OnboardingViewModel.kt:OnboardingViewModel$fun navigateBack: Boolean</ID>
     <ID>ReturnCount:PermissionHelper.kt:PermissionHelper$@JvmStatic fun canReadUri: Boolean</ID>
@@ -824,6 +1229,12 @@
     <ID>ReturnCount:SyncDelegate.kt:SyncDelegate$private fun mergeUpdate: TransactionChange</ID>
     <ID>ReturnCount:TemplatesList.kt:TemplatesList$override fun dispatchCommandMultiple: Boolean</ID>
     <ID>ReturnCount:TemplatesList.kt:TemplatesList$override fun dispatchCommandSingle: Boolean</ID>
+    <ID>ReturnCount:Theme.kt:internal fun ColorScheme.readableSecondaryText: Color</ID>
+    <ID>ReturnCount:TransactionEditViewModel.kt:TransactionEditViewModel$private fun defaultExpenseMethod: Pair&lt;Long, String&gt;?</ID>
+    <ID>ReturnCount:TransactionEditViewModel.kt:TransactionEditViewModel$private fun defaultGroup: Tag?</ID>
+    <ID>ReturnCount:TransactionEditViewModel.kt:TransactionEditViewModel$private fun defaultPerson: DisplayParty?</ID>
+    <ID>ReturnCount:TransactionReminder.kt:TransactionReminder$fun load: ReminderChoice?</ID>
+    <ID>ReturnCount:TransactionReminder.kt:TransactionReminderWorker$@SuppressLint("MissingPermission") override suspend fun doWork: Result</ID>
     <ID>ReturnCount:VersionInfo.kt:VersionInfo$fun getChanges: Array&lt;String&gt;?</ID>
     <ID>SerialVersionUIDInSerializableClass:Account.kt:Account : DataBaseAccountSerializableDistributionAccountInfo</ID>
     <ID>SerialVersionUIDInSerializableClass:Account.kt:Account : IdHolderSerializable</ID>
@@ -833,14 +1244,26 @@
     <ID>SerialVersionUIDInSerializableClass:Currency.kt:Currency : ParcelableSerializable</ID>
     <ID>SerialVersionUIDInSerializableClass:ExportDialogFragment.kt:ExportDialogFragment$AccountInfo : Serializable</ID>
     <ID>SerialVersionUIDInSerializableClass:GroupingNavigator.kt:GroupingInfo : ParcelableSerializable</ID>
+    <ID>StringShouldBeRawString:ExpenseEditNotesTest.kt:ExpenseEditNotesTest$"٨/١٢/٢٠٢٦;اسم تجريبي;202695817825;النقل;العمليات;Notes CSV test;-٥.٠٠٠;\"000١٢٣\nسطر آخر\""</ID>
+    <ID>StringShouldBeRawString:ExportTest.kt:ExportTest$" ملاحظات، \"نص\";\nالسطر الثاني "</ID>
+    <ID>StringShouldBeRawString:ExportTest.kt:ExportTest$"&lt;c t=\"n\" s=\"1\"&gt;&lt;v&gt;-1234.56&lt;/v&gt;&lt;/c&gt;"</ID>
+    <ID>StringShouldBeRawString:ExportTest.kt:ExportTest$"&lt;t xml:space=\"preserve\"&gt;A&lt;/t&gt;&lt;/is&gt;&lt;/c&gt;&lt;c t=\"inlineStr\"&gt;&lt;is&gt;&lt;t xml:space=\"preserve\"&gt;B &amp;gt; C&lt;/t&gt;"</ID>
+    <ID>StringShouldBeRawString:ExportTest.kt:ExportTest$"Date;Amount;Account;\u200fالملاحظات\u200e;Notes extra\n" + "15/12/2017;-12;Notes import;000١٢٣;ignored\n" + "16/12/2017;-13;Notes import;\"نص; مع رقم 001\nسطر آخر\";ignored"</ID>
     <ID>StringShouldBeRawString:ExportTest.kt:ExportTest$"\"\",\"$date\",\"\",\"0,40\",\"0\",\"Main &gt; Sub\",\"Note for myself with \"\"quote\"\"\",\"\",\"\",\"\",\"\",\"\""</ID>
     <ID>StringShouldBeRawString:ExportTest.kt:ExportTest$"\"\";\"$date\";\"\";\"0.40\";\"0\";\"Main &gt; Sub\";\"Note for myself with \"\"quote\"\"\";\"\";\"\";\"\";\"\";\"\""</ID>
+    <ID>StringShouldBeRawString:ExportTest.kt:ExportTest$"ملاحظة ثانية; \"قيمة\"\nسطر آخر"</ID>
+    <ID>StringShouldBeRawString:HtmlExporter.kt:HtmlExporter$"&lt;/style&gt;\n&lt;/head&gt;\n&lt;body&gt;\n"</ID>
+    <ID>StringShouldBeRawString:HtmlExporter.kt:HtmlExporter$"&lt;/tbody&gt;\n&lt;/table&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n"</ID>
+    <ID>StringShouldBeRawString:HtmlExporter.kt:HtmlExporter$"&lt;meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"&gt;\n"</ID>
+    <ID>StringShouldBeRawString:HtmlExporter.kt:HtmlExporter$"\"&gt;\n&lt;head&gt;\n&lt;meta charset=\"utf-8\"&gt;\n"</ID>
+    <ID>StringShouldBeRawString:XlsxExporter.kt:XlsxExporter.Companion$"&lt;?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?&gt;"</ID>
+    <ID>StringShouldBeRawString:XlsxExporter.kt:XlsxExporter.Companion$"&lt;c t=\"inlineStr\"&gt;&lt;is&gt;&lt;t xml:space=\"preserve\"&gt;${xmlText(text)}&lt;/t&gt;&lt;/is&gt;&lt;/c&gt;"</ID>
+    <ID>StringShouldBeRawString:XlsxExporter.kt:XlsxExporter.Companion$"&lt;sheetViews&gt;&lt;sheetView workbookViewId=\"0\" rightToLeft=\"1\"/&gt;&lt;/sheetViews&gt;"</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:AmountCriterion.kt:AmountCriterion$IllegalArgumentException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:ArchiveDialogFragment.kt:ArchiveDialogFragment$IllegalStateException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:BackupViewModel.kt:BackupViewModel$IllegalStateException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:BaseTransactionDatabase.kt:IllegalArgumentException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:BudgetWidgetUpdateWorker.kt:BudgetWidgetUpdateWorker.Companion$IllegalArgumentException()</ID>
-    <ID>ThrowingExceptionsWithoutMessageOrCause:ContribDialogFragment.kt:ContribDialogFragment$IllegalStateException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:CsvImportActivity.kt:CsvImportActivity$IllegalArgumentException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:DateUtils.kt:IllegalArgumentException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:DbConstants.kt:IllegalArgumentException()</ID>
@@ -865,38 +1288,45 @@
     <ID>ThrowsCount:AbstractSyncBackendProvider.kt:AbstractSyncBackendProvider$@Throws(Exception::class) override suspend fun setUp</ID>
     <ID>ThrowsCount:Archive.kt:fun SupportSQLiteDatabase.archive: Long</ID>
     <ID>ThrowsCount:EventRecurrence.kt:EventRecurrence$fun parse</ID>
+    <ID>ThrowsCount:ExportViewModel.kt:ExportViewModel$fun startExport</ID>
     <ID>ThrowsCount:ImageOptimizer.kt:ImageOptimizer$fun optimize</ID>
     <ID>ThrowsCount:ImportDataViewModel.kt:ImportDataViewModel$fun insertAccounts: Int</ID>
+    <ID>ThrowsCount:InputMediaFolder.kt:InputMediaFolder$fun copy</ID>
     <ID>ThrowsCount:MoreDbUtils.kt:fun parseCategoriesFromXml: List&lt;CategoryTreeItem&gt;</ID>
+    <ID>ThrowsCount:PassphraseStore.kt:PassphraseStore$private fun loadLocked: ByteArray</ID>
     <ID>ThrowsCount:StaleImagesViewModel.kt:StaleImagesViewModel$fun saveImages</ID>
     <ID>TooGenericExceptionCaught:AbstractSetupViewModel.kt:AbstractSetupViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:AccountRemovedReceiver.kt:AccountRemovedReceiver$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BackupSourcesDialogFragment.kt:BackupSourcesDialogFragment$error: Exception</ID>
     <ID>TooGenericExceptionCaught:BackupSourcesDialogFragment.kt:BackupSourcesDialogFragment$throwable: Throwable</ID>
     <ID>TooGenericExceptionCaught:BackupUtils.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:BackupUtils.kt:e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:BackupUtils.kt:error: Throwable</ID>
     <ID>TooGenericExceptionCaught:BaseActivity.kt:BaseActivity$e: RuntimeException</ID>
     <ID>TooGenericExceptionCaught:BaseTransactionProvider.kt:BaseTransactionProvider$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BaseTransactionProvider.kt:BaseTransactionProvider$e: Throwable</ID>
     <ID>TooGenericExceptionCaught:BatchPriceDownloadDialogFragment.kt:BatchPriceDownloadDialogFragment$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BroadCastReceiverExt.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:ContentResolvingAndroidViewModel.kt:ContentResolvingAndroidViewModel$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:CsvImportParseFragment.kt:CsvImportParseFragment$throwable: Throwable</ID>
     <ID>TooGenericExceptionCaught:CsvImportViewModel.kt:CsvImportViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CurrencyViewModel.kt:CurrencyViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DateUtils.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:DbUtils.kt:DbUtils$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ExchangeRateService.kt:ExchangeRateService$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ExportViewModel.kt:ExportViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ExportViewModel.kt:ExportViewModel$error: Exception</ID>
     <ID>TooGenericExceptionCaught:FeatureModule.kt:FeatureModule$e: Exception</ID>
     <ID>TooGenericExceptionCaught:Grouping.kt:Grouping$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ImportSourceDialogFragment.kt:ImportSourceDialogFragment$throwable: Exception</ID>
     <ID>TooGenericExceptionCaught:ImportSourceDialogFragment.kt:ImportSourceDialogFragment$throwable: Throwable</ID>
     <ID>TooGenericExceptionCaught:ImportTradesDialog.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:InputMediaFolder.kt:InputMediaFolder$error: Exception</ID>
     <ID>TooGenericExceptionCaught:ManageCategoriesViewModel.kt:ManageCategoriesViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ManageTemplates.kt:ManageTemplates$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MoreDbUtils.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:MyApplication.kt:MyApplication$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MyExpensesV2.kt:MyExpensesV2$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MyExpensesV2ViewModel.kt:MyExpensesV2ViewModel$error: Exception</ID>
     <ID>TooGenericExceptionCaught:OnboardingActivity.kt:OnboardingActivity$e: Exception</ID>
     <ID>TooGenericExceptionCaught:PartyListViewModel.kt:PartyListViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:PlanExecutor.kt:PlanExecutor$e: Exception</ID>
@@ -909,6 +1339,7 @@
     <ID>TooGenericExceptionCaught:RestoreViewModel.kt:RestoreViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:RoadmapRepository.kt:RoadmapRepository$e: Exception</ID>
     <ID>TooGenericExceptionCaught:SafePreference.kt:SafePreference$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsViewModel.kt:SettingsViewModel$failure: RuntimeException</ID>
     <ID>TooGenericExceptionCaught:ShortcutHelper.kt:ShortcutHelper$e: Exception</ID>
     <ID>TooGenericExceptionCaught:StaleImagesViewModel.kt:StaleImagesViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:StorageAccessFrameworkBackendProvider.kt:StorageAccessFrameworkBackendProvider$e: Exception</ID>
@@ -945,6 +1376,7 @@
     <ID>TooManyFunctions:BaseTransactionDatabase.kt:BaseTransactionDatabase : Callback</ID>
     <ID>TooManyFunctions:BaseTransactionDatabase.kt:com.maxaseel.mybudgetpro.provider.BaseTransactionDatabase.kt</ID>
     <ID>TooManyFunctions:BaseTransactionProvider.kt:BaseTransactionProvider : ContentProvider</ID>
+    <ID>TooManyFunctions:BudgetDashboard.kt:com.maxaseel.mybudgetpro.compose.main.BudgetDashboard.kt</ID>
     <ID>TooManyFunctions:BudgetEdit.kt:BudgetEdit : EditActivityOnItemSelectedListenerOnDateChangedListener</ID>
     <ID>TooManyFunctions:BudgetViewModel2.kt:BudgetViewModel2 : DistributionViewModelBase</ID>
     <ID>TooManyFunctions:BudgetWidgetConfigure.kt:BudgetWidgetConfigure$Companion</ID>
@@ -960,6 +1392,7 @@
     <ID>TooManyFunctions:DistributionActivity.kt:DistributionActivity : DistributionBaseActivityOnDialogResultListener</ID>
     <ID>TooManyFunctions:DistributionViewModelBase.kt:DistributionViewModelBase&lt;T : DistributionAccountInfo&gt; : CategoryViewModel</ID>
     <ID>TooManyFunctions:ExpenseEdit.kt:ExpenseEdit : AmountActivityContribIFaceConfirmationDialogListenerHostOnCriterionDialogDismissedListener</ID>
+    <ID>TooManyFunctions:ExportDialogFragment.kt:ExportDialogFragment : DialogViewBindingOnClickListener</ID>
     <ID>TooManyFunctions:FeatureManager.kt:FeatureManager</ID>
     <ID>TooManyFunctions:FilterHandler.kt:FilterHandlerScope</ID>
     <ID>TooManyFunctions:GenericAccountService.kt:GenericAccountService$Companion</ID>
@@ -1001,11 +1434,18 @@
     <ID>TooManyFunctions:TradeScreen.kt:com.maxaseel.mybudgetpro.compose.transactions.TradeScreen.kt</ID>
     <ID>TooManyFunctions:TransactionDelegate.kt:TransactionDelegate : OnItemSelectedListener</ID>
     <ID>TooManyFunctions:TransactionEditViewModel.kt:TransactionEditViewModel : TagHandlingViewModel</ID>
+    <ID>TooManyFunctions:TransactionList.kt:com.maxaseel.mybudgetpro.compose.transactions.TransactionList.kt</ID>
     <ID>TopLevelPropertyNaming:QifReduceTransfersTest.kt:const val account1 = "Konto 1"</ID>
     <ID>TopLevelPropertyNaming:QifReduceTransfersTest.kt:const val account2 = "Konto 2"</ID>
     <ID>VariableNaming:BaseViewModel.kt:BaseViewModel$val SharingStarted.Companion.WhileSubscribedWithTimeout: SharingStarted get() = WhileSubscribed( stopTimeoutMillis = 5000 )</ID>
     <ID>VariableNaming:QifUtilParseDateTest.kt:QifUtilParseDateTest$private val VERIFICATION_FORMAT = SimpleDateFormat("yyyy-MM-dd")</ID>
     <ID>VariableNaming:QifUtilParseDateTest.kt:QifUtilParseDateTest$private val VERIFICATION_FORMAT_WITH_TIME = SimpleDateFormat("yyyy-MM-dd HH:mm:ss")</ID>
+    <ID>WildcardImport:BudgetBookShell.kt:import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:BudgetBookShell.kt:import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:BudgetBookShell.kt:import androidx.compose.runtime.*</ID>
+    <ID>WildcardImport:DashboardMonthTransactions.kt:import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:DashboardMonthTransactions.kt:import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:DashboardMonthTransactions.kt:import androidx.compose.runtime.*</ID>
     <ID>WildcardImport:PackageTest.kt:import org.junit.Assert.*</ID>
   </CurrentIssues>
 </SmellBaseline>

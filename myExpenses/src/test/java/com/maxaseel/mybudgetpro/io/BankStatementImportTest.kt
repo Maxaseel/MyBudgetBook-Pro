@@ -1,3 +1,6 @@
+// CSV fixtures use escaped tabs and newlines to make the separators explicit.
+@file:Suppress("StringShouldBeRawString")
+
 package com.maxaseel.mybudgetpro.io
 
 import android.net.Uri
@@ -28,9 +31,13 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class BankStatementImportTest : BaseTestWithRepository() {
     private val header = "المدين\tالدائن\tالرصيد\tحالته\tالمستند\tالرقم\tالتاريخ\tملاحظات"
-    private val mapping = intArrayOf(R.string.date, R.string.payer_or_payee, R.string.reference_number,
-        R.string.category, R.string.subcategory, R.string.discard, R.string.amount, R.string.notes,
-        R.string.notes_2, R.string.discard)
+    private val mapping =
+        intArrayOf(
+            R.string.date, R.string.payer_or_payee, R.string.reference_number,
+            R.string.category, R.string.subcategory, R.string.discard, R.string.amount,
+            R.string.notes,
+            R.string.notes_2, R.string.discard
+        )
 
     private fun <T> await(live: LiveData<Result<T>>): Result<T> {
         var result: Result<T>? = null
@@ -59,13 +66,32 @@ class BankStatementImportTest : BaseTestWithRepository() {
             val handle = SavedStateHandle()
             val viewModel = CsvImportViewModel(application, handle)
             application.appComponent.inject(viewModel)
-            val parsed = await(viewModel.parseFile(uri, ';', "UTF-8", "النقل", "Statement target", account, true))
+            val parsed =
+                await(
+                    viewModel.parseFile(
+                        uri,
+                        ';',
+                        "UTF-8",
+                        "النقل",
+                        "Statement target",
+                        account,
+                        true
+                    )
+                )
             assertThat(parsed.isSuccess).isTrue()
             assertThat(viewModel.bankStatement).isTrue()
             assertThat(viewModel.dataFlow.value[1][9]).isEqualTo(original)
-            val config = AccountConfiguration(account, currencyContext.homeCurrencyString, AccountType.BANK)
-            fun import() = viewModel.importData(viewModel.dataFlow.value.drop(1), mapping,
-                QifDateFormat.EU, false, config, uri, ignoreExistingTransactions = true)
+            val config =
+                AccountConfiguration(account, currencyContext.homeCurrencyString, AccountType.BANK)
+            fun import() = viewModel.importData(
+                viewModel.dataFlow.value.drop(1),
+                mapping,
+                QifDateFormat.EU,
+                false,
+                config,
+                uri,
+                ignoreExistingTransactions = true
+            )
             assertThat(await(import()).isFailure).isTrue()
             assertThat(repository.loadTransactions(account)).isEmpty()
             viewModel.editStatementCell(1, 1, "يوسف سلمان")
@@ -77,10 +103,7 @@ class BankStatementImportTest : BaseTestWithRepository() {
             val transaction = repository.loadTransactions(account).single()
             assertThat(transaction.payeeName).isEqualTo("يوسف سلمان")
             assertThat(transaction.referenceNumber).isEqualTo("000123")
-            val amount = BigDecimal.valueOf(transaction.amount).movePointLeft(
-                currencyContext[currencyContext.homeCurrencyString].fractionDigits
-            )
-            assertThat(amount.compareTo(BigDecimal("-165000"))).isEqualTo(0)
+            assertImportedAmount(transaction.amount, "-165000")
             assertThat(transaction.comment).isEqualTo("2522575")
             assertThat(transaction.comment2).isEqualTo(original)
             assertThat(transaction.categoryPath).isEqualTo("النقل")
@@ -89,16 +112,99 @@ class BankStatementImportTest : BaseTestWithRepository() {
         }
     }
 
+    private val walletDeposit = "عليكم الى حساب محفظة جيب مقابل ايداع نقدي(محفظة جيب ) " +
+        "رقم السند 90217 باسم :عبدالله أحمد محمد سالم المبلغ: 8000 " +
+        "رقم المرجع: 17944886955253 المودع: عاصم يحيى أحمد ملاحظات:"
+
+    @Test
+    fun importsNamedStatementRowsWithAndWithoutRemittanceNumbers() = runBlocking {
+        val account = insertAccount("Statement reference")
+        val original = "باسم أحمد سالم من اصيل اكسبرس 111 /الرقم العام 00042"
+        val transferNote = "عليكم الى حساب محمد صالح أحمد سالم/حسب الرساله"
+        val file = File.createTempFile("statement-reference-", ".csv", application.cacheDir)
+        try {
+            val row = listOf("100", "0", "0", "", "قبض", "0007", "2026-12-23", original)
+            val transfer = listOf("0", "-200", "0", "", "قبض", "0008", "2026-12-23", transferNote)
+            val deposit = listOf("0", "8000", "0", "", "قبض", "0009", "2026-12-23", walletDeposit)
+            val lines = listOf(row, transfer, deposit).joinToString("\n") { it.joinToString("\t") }
+            file.writeText("$header\n$lines")
+            val uri = Uri.fromFile(file)
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            assertThat(
+                await(
+                    model.parseFile(
+                        uri,
+                        ';',
+                        "UTF-8",
+                        "النقل",
+                        "Statement reference",
+                        account,
+                        true
+                    )
+                )
+                    .isSuccess
+            ).isTrue()
+            val config =
+                AccountConfiguration(account, currencyContext.homeCurrencyString, AccountType.BANK)
+            val imported = model.importData(
+                model.dataFlow.value.drop(1),
+                mapping,
+                QifDateFormat.EU,
+                false,
+                config,
+                uri
+            )
+            assertThat(await(imported).isSuccess).isTrue()
+            val transactions = repository.loadTransactions(account)
+            val transaction = transactions.single { it.comment == "0007" }
+            assertThat(transaction.payeeName).isEqualTo("أحمد سالم")
+            assertThat(transaction.referenceNumber).isEqualTo("00042")
+            assertThat(transaction.comment2).isEqualTo(original)
+            val savedTransfer = transactions.single { it.comment == "0008" }
+            assertImportedAmount(savedTransfer.amount, "200")
+            assertThat(savedTransfer.payeeName).isEqualTo("محمد صالح أحمد سالم")
+            assertThat(savedTransfer.referenceNumber.orEmpty()).isEmpty()
+            assertThat(savedTransfer.comment2).isEqualTo(transferNote)
+            val savedDeposit = transactions.single { it.comment == "0009" }
+            assertImportedAmount(savedDeposit.amount, "8000")
+            assertThat(savedDeposit.payeeName).isEqualTo("عبدالله أحمد محمد سالم")
+            assertThat(savedDeposit.referenceNumber.orEmpty()).isEmpty()
+            assertThat(savedDeposit.comment2).isEqualTo(walletDeposit)
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun assertImportedAmount(minorAmount: Long, expected: String) {
+        val fractionDigits = currencyContext[currencyContext.homeCurrencyString].fractionDigits
+        val amount = BigDecimal.valueOf(minorAmount).movePointLeft(fractionDigits)
+        assertThat(amount.compareTo(BigDecimal(expected))).isEqualTo(0)
+    }
+
     @Test
     fun changedSourceClearsSelectionsAndEditsAfterRecreation() {
         val account = insertAccount("Changed statement")
         val file = File.createTempFile("statement-changed-", ".csv", application.cacheDir)
-        file.writeText("$header\n1\t0\t0\t \tقبض\t1\t2026-12-23\tباسم سارة حوالة من شخص /الاكسبرس 123")
+        file.writeText(
+            "$header\n1\t0\t0\t \tقبض\t1\t2026-12-23\tباسم سارة حوالة من شخص /الاكسبرس 123"
+        )
         try {
             val handle = SavedStateHandle()
             val viewModel = CsvImportViewModel(application, handle)
             application.appComponent.inject(viewModel)
-            assertThat(await(viewModel.parseFile(Uri.fromFile(file), ';', "UTF-8", "النقل", "Changed statement", account)).isSuccess).isTrue()
+            assertThat(
+                await(
+                    viewModel.parseFile(
+                        Uri.fromFile(file),
+                        ';',
+                        "UTF-8",
+                        "النقل",
+                        "Changed statement",
+                        account
+                    )
+                ).isSuccess
+            ).isTrue()
             viewModel.editStatementCell(1, 1, "اسم معدل")
             file.appendText("\n2\t0\t0\t \tقبض\t2\t2026-12-23\tباسم علي حوالة من شخص /الإكسبرس 456")
             val restored = CsvImportViewModel(application, handle)
@@ -114,16 +220,26 @@ class BankStatementImportTest : BaseTestWithRepository() {
     fun failedNewParseDoesNotLeavePreviousRowsAvailableForImport() {
         val account = insertAccount("Parse retry")
         val file = File.createTempFile("statement-retry-", ".csv", application.cacheDir)
-        file.writeText("$header\n1\t0\t0\t \tقبض\t1\t2026-12-23\tباسم سارة حوالة من شخص /الاكسبرس 123")
+        file.writeText(
+            "$header\n1\t0\t0\t \tقبض\t1\t2026-12-23\tباسم سارة حوالة من شخص /الاكسبرس 123"
+        )
         try {
             val handle = SavedStateHandle()
             val viewModel = CsvImportViewModel(application, handle)
             application.appComponent.inject(viewModel)
             val uri = Uri.fromFile(file)
-            assertThat(await(viewModel.parseFile(uri, ';', "UTF-8", "النقل", "Parse retry", account)).isSuccess).isTrue()
+            assertThat(
+                await(
+                    viewModel.parseFile(uri, ';', "UTF-8", "النقل", "Parse retry", account)
+                ).isSuccess
+            ).isTrue()
             assertThat(viewModel.dataFlow.value).hasSize(2)
             file.writeText("$header\nmalformed")
-            assertThat(await(viewModel.parseFile(uri, ';', "UTF-8", "النقل", "Parse retry", account)).isFailure).isTrue()
+            assertThat(
+                await(
+                    viewModel.parseFile(uri, ';', "UTF-8", "النقل", "Parse retry", account)
+                ).isFailure
+            ).isTrue()
             assertThat(viewModel.dataFlow.value).isEmpty()
             assertThat(viewModel.selectedRows).isEmpty()
             val restored = CsvImportViewModel(application, handle)
@@ -143,7 +259,9 @@ class BankStatementImportTest : BaseTestWithRepository() {
         val unsafe = repository.saveCategory(Category(label = "جزء:ثان", parentId = parent))!!
         val oldSeparator = prefHandler.getString(PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR)
         val file = File.createTempFile("statement-category-", ".csv", application.cacheDir)
-        file.writeText("$header\n1\t0\t0\t \tقبض\t1\t2026-12-23\tباسم سارة حوالة من شخص /الاكسبرس 123")
+        file.writeText(
+            "$header\n1\t0\t0\t \tقبض\t1\t2026-12-23\tباسم سارة حوالة من شخص /الاكسبرس 123"
+        )
         try {
             prefHandler.putString(PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR, ":")
             val category = statementCategoryPath(repository, child, ":")
@@ -152,11 +270,36 @@ class BankStatementImportTest : BaseTestWithRepository() {
             val viewModel = CsvImportViewModel(application, SavedStateHandle())
             application.appComponent.inject(viewModel)
             val uri = Uri.fromFile(file)
-            assertThat(await(viewModel.parseFile(uri, ';', "UTF-8", category!!, "Category statement", account)).isSuccess).isTrue()
-            val config = AccountConfiguration(account, currencyContext.homeCurrencyString, AccountType.BANK)
-            assertThat(await(viewModel.importData(viewModel.dataFlow.value.drop(1), mapping,
-                QifDateFormat.EU, false, config, uri, ignoreExistingTransactions = true)).isSuccess).isTrue()
-            assertThat(repository.loadTransactions(account).single().categoryPath).isEqualTo("النقل > فرعي")
+            assertThat(
+                await(
+                    viewModel.parseFile(
+                        uri,
+                        ';',
+                        "UTF-8",
+                        category!!,
+                        "Category statement",
+                        account
+                    )
+                ).isSuccess
+            ).isTrue()
+            val config =
+                AccountConfiguration(account, currencyContext.homeCurrencyString, AccountType.BANK)
+            assertThat(
+                await(
+                    viewModel.importData(
+                        viewModel.dataFlow.value.drop(1),
+                        mapping,
+                        QifDateFormat.EU,
+                        false,
+                        config,
+                        uri,
+                        ignoreExistingTransactions = true
+                    )
+                ).isSuccess
+            ).isTrue()
+            assertThat(
+                repository.loadTransactions(account).single().categoryPath
+            ).isEqualTo("النقل > فرعي")
         } finally {
             prefHandler.putString(PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR, oldSeparator)
             file.delete()

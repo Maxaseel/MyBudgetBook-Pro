@@ -2,7 +2,6 @@ package com.maxaseel.mybudgetpro.export
 
 import android.content.Context
 import androidx.documentfile.provider.DocumentFile
-import android.graphics.Color
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.export.pdf.NativePdfWriter
 import com.maxaseel.mybudgetpro.export.pdf.PdfAlign
@@ -150,15 +149,9 @@ class PdfExporter(
                     fun pageFooterCells(totals: Map<String, PdfAmountTotals>): List<PdfCell> {
                         val label = context.getString(R.string.export_pdf_page_total)
                         val value = amountsText(totals)
-                        val background = Color.rgb(232, 245, 233)
-                        fun cell(text: String) = PdfCell.text(text, PdfTextStyle.BOLD, PdfAlign.CENTER,
-                            padding = padding, borders = borders, backgroundColor = background)
-                        if (columns.size == 1) return listOf(cell("$label: $value"))
-                        val amountIndex = columns.indexOf(PdfColumn.AMOUNT).takeIf { it >= 0 } ?: columns.lastIndex
-                        val labelIndex = columns.indices.first { it != amountIndex }
-                        return columns.indices.map { index ->
-                            cell(when (index) { labelIndex -> label; amountIndex -> value; else -> "" })
-                        }
+                        return listOf(
+                            pdfPageTotalCell(label, value, columns.size, padding, borders)
+                        )
                     }
                     val pageTotals = PdfPageTotals()
                     val pageFooter = PdfTablePageFooter(

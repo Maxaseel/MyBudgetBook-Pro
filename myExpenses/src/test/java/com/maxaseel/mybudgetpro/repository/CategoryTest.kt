@@ -192,33 +192,29 @@ class CategoryTest : BaseTestWithRepository() {
             null
         )
         repository.mergeCategories(listOf(main2.id), main1.id!!)
-        with(
-            CursorSubject.assertThat(
-                contentResolver.query(
-                    ContentUris.withAppendedId(TRANSACTIONS_URI, transactionId),
-                    arrayOf(KEY_CATID),
-                    null,
-                    null,
-                    null
-                )!!
-            )
-        ) {
-            movesToFirst()
-            hasLong(0, main1.id)
+        contentResolver.query(
+            ContentUris.withAppendedId(TRANSACTIONS_URI, transactionId),
+            arrayOf(KEY_CATID),
+            null,
+            null,
+            null
+        )!!.use { cursor ->
+            with(CursorSubject.assertThat(cursor)) {
+                movesToFirst()
+                hasLong(0, main1.id)
+            }
         }
-        with(
-            CursorSubject.assertThat(
-                contentResolver.query(
-                    ContentUris.withAppendedId(TEMPLATES_URI, templateId),
-                    arrayOf(KEY_CATID),
-                    null,
-                    null,
-                    null
-                )!!
-            )
-        ) {
-            movesToFirst()
-            hasLong(0, main1.id)
+        contentResolver.query(
+            ContentUris.withAppendedId(TEMPLATES_URI, templateId),
+            arrayOf(KEY_CATID),
+            null,
+            null,
+            null
+        )!!.use { cursor ->
+            with(CursorSubject.assertThat(cursor)) {
+                movesToFirst()
+                hasLong(0, main1.id)
+            }
         }
         Truth.assertThat(
             repository.budgetAllocation(budgetId, main1.id, null)
