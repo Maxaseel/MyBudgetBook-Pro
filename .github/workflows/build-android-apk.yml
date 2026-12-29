@@ -10,12 +10,11 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build APK (arm64-v8a)
+    name: Build universal APK
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-      RELEASE_ABI: arm64-v8a
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -41,14 +40,14 @@ jobs:
           "$sdkmanager_path" --install --channel=3 "platforms;android-37.2" "platform-tools" "build-tools;37.0.0"
 
       - name: Build APK
-        run: ./gradlew --no-daemon "-PreleaseAbi=$RELEASE_ABI" myExpenses:packageExternReleaseUniversalApk
+        run: ./gradlew --no-daemon myExpenses:packageExternReleaseUniversalApk
 
       - name: Locate APK output
         id: apk
         shell: bash
         run: |
-          apk_path="$(find myExpenses/build/outputs -type f -name '*.apk' -print -quit)"
-          if [ -z "$apk_path" ]; then
+          apk_path="myExpenses/build/outputs/apk_from_bundle/externRelease/myExpenses-extern-release-universal-unsigned.apk"
+          if [ ! -f "$apk_path" ]; then
             echo "No APK was produced under myExpenses/build/outputs" >&2
             find myExpenses/build/outputs -maxdepth 6 -type f -print || true
             exit 1
@@ -95,7 +94,7 @@ jobs:
             --shorten-resource-paths --resources-config-path "$names" -o "$optimized" "$unsigned"
           "$tools/zipalign" -f -P 16 -z 4 "$optimized" "$aligned"
           "$tools/zipalign" -c -P 16 4 "$aligned"
-          signed="$RUNNER_TEMP/MyBudgetBook-Pro-$RELEASE_ABI.apk"
+          signed="$RUNNER_TEMP/MyBudgetBook-Pro-universal.apk"
           "$apksigner" sign --v1-signing-enabled false --ks "$keystore" --ks-key-alias "$key_alias" --ks-pass "pass:$store_pass" --key-pass "pass:$key_pass" --out "$signed" "$aligned"
           "$apksigner" verify --print-certs "$signed" | head -n 3
           echo "path=$signed" >> "$GITHUB_OUTPUT"
@@ -113,12 +112,15 @@ jobs:
           from zipfile import ZipFile
 
           apk = Path(os.environ["APK_PATH"])
-          expected_abi = os.environ["RELEASE_ABI"]
+          expected_abis = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
           with ZipFile(apk) as archive:
               native_libraries = {name for name in archive.namelist() if name.startswith("lib/") and name.endswith(".so")}
               abis = {name.split("/")[1] for name in native_libraries}
-              if abis != {expected_abi} or f"lib/{expected_abi}/libsqlcipher.so" not in native_libraries:
-                  raise SystemExit(f"Unexpected native libraries for {expected_abi}: {sorted(abis)}")
+              if abis != expected_abis:
+                  raise SystemExit(f"Unexpected native architectures: {sorted(abis)}")
+              missing = [abi for abi in expected_abis if f"lib/{abi}/libsqlcipher.so" not in native_libraries]
+              if missing:
+                  raise SystemExit(f"Missing SQLCipher libraries: {sorted(missing)}")
 
           aapt2 = Path(os.environ["ANDROID_HOME"]) / "build-tools/37.0.0/aapt2"
           badging = subprocess.check_output([aapt2, "dump", "badging", apk], text=True)
@@ -133,15 +135,15 @@ jobs:
               raise SystemExit(f"Unexpected resource languages: {unsupported}")
 
           size = apk.stat().st_size
-          print(f"{expected_abi} APK: {size:,} bytes")
-          if size > 15_000_000:
-              raise SystemExit(f"{apk.name} exceeds the 15 MB limit")
+          print(f"Universal APK: {size:,} bytes")
+          if size > 16_000_000:
+              raise SystemExit(f"{apk.name} exceeds the 16 MB limit")
           PY
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MyBudgetBook-Pro-${{ env.RELEASE_ABI }}-apk
+          name: MyBudgetBook-Pro-universal-apk
           path: ${{ steps.sign.outputs.path }}
           if-no-files-found: error
           retention-days: 14

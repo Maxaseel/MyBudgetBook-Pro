@@ -35,7 +35,8 @@ internal object BankStatementCsv {
         """(?<!\p{L})باسم\s+($NAME_WORD(?:\s+$NAME_WORD)*?)\s+(?:حوالة\s+)?من(?:\s|$)"""
     )
     private val accountNamePattern = Regex(
-        """(?<!\p{L})[اإ]لى\s+حساب\s+($NAME_WORD(?:\s+$NAME_WORD)*)\s*/\s*حسب\s+الرسال[ةه](?:\s|$)"""
+        """(?<!\p{L})[اإ]لى\s+حساب\s+($NAME_WORD(?:\s+$NAME_WORD)*(?:\s+[0-9٠-٩۰-۹]+)?)""" +
+            """\s*/\s*حسب\s+الرسال[ةه](?:\s|$)"""
     )
     private val jeebDepositNamePattern = Regex(
         """(?<!\p{L})[اإ]لى\s+حساب\s+محفظة\s+جيب\s+مقابل\s+[اإ]يداع\s+نقدي""" +

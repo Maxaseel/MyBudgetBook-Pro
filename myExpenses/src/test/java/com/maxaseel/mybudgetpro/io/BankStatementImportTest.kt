@@ -176,6 +176,54 @@ class BankStatementImportTest : BaseTestWithRepository() {
         }
     }
 
+    @Test
+    fun importsAccountNameWithNumericSuffixWithoutRemittanceNumber() = runBlocking {
+        val account = insertAccount("Numbered recipient")
+        val name = "محمد صالح علي صالح العرشي 2"
+        val note = "عليكم الى حساب $name/حسب الرسالة"
+        val file = File.createTempFile("statement-numbered-", ".csv", application.cacheDir)
+        try {
+            file.writeText("$header\n50\t0\t0\t \tقبض\t0010\t2026-12-23\t$note")
+            val uri = Uri.fromFile(file)
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            val parsed = model.parseFile(
+                uri,
+                ';',
+                "UTF-8",
+                "النقل",
+                "Numbered recipient",
+                account,
+                true
+            )
+            assertThat(await(parsed).isSuccess).isTrue()
+            val preview = model.dataFlow.value[1]
+            assertThat(preview[1]).isEqualTo(name)
+            assertThat(preview[2]).isEmpty()
+            assertThat(BankStatementCsv.invalidColumns(preview)).isEmpty()
+            val config = AccountConfiguration(
+                account,
+                currencyContext.homeCurrencyString,
+                AccountType.BANK
+            )
+            val imported = model.importData(
+                model.dataFlow.value.drop(1),
+                mapping,
+                QifDateFormat.EU,
+                false,
+                config,
+                uri
+            )
+            assertThat(await(imported).isSuccess).isTrue()
+            val saved = repository.loadTransactions(account).single()
+            assertThat(saved.payeeName).isEqualTo(name)
+            assertThat(saved.referenceNumber.orEmpty()).isEmpty()
+            assertThat(saved.comment2).isEqualTo(note)
+        } finally {
+            file.delete()
+        }
+    }
+
     private fun assertImportedAmount(minorAmount: Long, expected: String) {
         val fractionDigits = currencyContext[currencyContext.homeCurrencyString].fractionDigits
         val amount = BigDecimal.valueOf(minorAmount).movePointLeft(fractionDigits)

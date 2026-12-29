@@ -110,6 +110,24 @@ class BankStatementCsvTest {
     }
 
     @Test
+    fun preservesAccountNameNumberWithoutTreatingItAsRemittanceReference() {
+        val rowPrefix = "1\t0\t0\t \tقبض\t12\t2026-12-23\t"
+        val name = "محمد صالح علي صالح العرشي"
+        val suffixes = listOf("2", "٢", "۰۲")
+        val rows = convert(
+            suffixes.joinToString("\n", prefix = "$header\n") { suffix ->
+                "${rowPrefix}عليكم الى حساب $name $suffix/حسب الرسالة"
+            } + "\n${rowPrefix}عليكم الى حساب 123/حسب الرسالة"
+        ).drop(1)
+        rows.take(3).forEachIndexed { index, row ->
+            assertThat(row[1]).isEqualTo("$name ${suffixes[index]}")
+            assertThat(row[2]).isEmpty()
+            assertThat(BankStatementCsv.invalidColumns(row)).isEmpty()
+        }
+        assertThat(BankStatementCsv.invalidColumns(rows.last())).containsAtLeast(1, 2)
+    }
+
+    @Test
     fun extractsMobileRechargeServiceAndUsesDestinationNumberAsReference() {
         val service = "شحن الرصيد مقابل تسديد خدمة : 1- يمن موبايل باقات"
         val notes = "عليكم الى حساب الامين تيليكوم لخدمات $service للرقم:"

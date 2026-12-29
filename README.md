@@ -23,19 +23,25 @@
 
 <!-- coderabbit-ai-generated-section:v1:158d151e3b8d4661cac7302b648deb58b46ca390166ec01ea830eb1fcb3d0f54 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:05e82ca39582557222f542f7c4ddbd76110782be6e55dc6e3e92e43dd4a78ed6 -->
+
 ### عبر GitHub Actions
 
-الرفع إلى `main` يشغّل **Build MyBudgetBook Pro APK**، ويمكن أيضًا تشغيله يدويًا عبر `workflow_dispatch`. ينشر سير العمل حزمة موقعة لمعمارية `arm64-v8a` فقط، ويتحقق من ألا يتجاوز حجمها 15 ميغابايت، ويشغّل اختبارات JVM.
+الرفع إلى `main` يشغّل **Build MyBudgetBook Pro APK**، ويمكن أيضًا تشغيله يدويًا عبر `workflow_dispatch`. ينشئ سير العمل حزمة APK واحدة للمعماريات `arm64-v8a` و`armeabi-v7a` و`x86` و`x86_64`. يتحقق من وجود المكتبات لكل معمارية وألا يتجاوز الحجم 16 ميغابايت، ويشغّل اختبارات JVM.
 
-من **Artifacts** اختر `MyBudgetBook-Pro-arm64-v8a-apk` للأجهزة التي تدعم `arm64-v8a`.
+من **Artifacts** اختر `MyBudgetBook-Pro-universal-apk`.
 
 ### محليًا
 
-يتطلب Java 21 وAndroid SDK (platform 37.2). لبناء النسخة المخصصة لمعمارية `arm64-v8a`:
+يتطلب البناء Java 21 وAndroid SDK (platform 37.2). لبناء حزمة تشمل المعماريات الأربع:
 ```sh
-./gradlew -PreleaseAbi=arm64-v8a myExpenses:packageExternReleaseUniversalApk
+./gradlew myExpenses:packageExternReleaseUniversalApk
 ./gradlew myExpenses:testExternDebugUnitTest
 ```
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
