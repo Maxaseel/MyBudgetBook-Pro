@@ -4,6 +4,7 @@
 package com.maxaseel.mybudgetpro.io
 
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Looper
 import android.view.View
@@ -13,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -27,10 +29,58 @@ import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
 @RunWith(AndroidJUnit4::class)
 class BankStatementPreviewTest : BaseTestWithRepository() {
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun analyzeButtonRemainsVisibleWithLongFileListBeforeAndAfterScrolling() {
+        ActivityScenario.launch<CsvImportActivity>(
+            Intent(application, CsvImportActivity::class.java)
+        ).use { scenario ->
+            scenario.onActivity { activity ->
+                val folder = activity.findViewById<LinearLayout>(R.id.csvFolderFiles)
+                repeat(30) { index ->
+                    folder.addView(TextView(activity).apply {
+                        text = "Statement ${index + 1}.csv"
+                        minHeight = (64 * resources.displayMetrics.density).toInt()
+                    })
+                }
+                activity.findViewById<TextView>(R.id.csvSelectedFile).apply {
+                    visibility = View.VISIBLE
+                    text = "Selected file: Statement 1.csv"
+                }
+                val button = activity.findViewById<View>(R.id.csvSetupContinue)
+                button.isEnabled = true
+                val root = activity.window.decorView
+                val width = activity.resources.displayMetrics.widthPixels
+                val height = activity.resources.displayMetrics.heightPixels
+                fun layout() {
+                    root.measure(
+                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+                    )
+                    root.layout(0, 0, width, height)
+                }
+                fun visibleBounds(): Rect {
+                    val bounds = Rect()
+                    assertThat(button.getGlobalVisibleRect(bounds)).isTrue()
+                    assertThat(bounds.height()).isEqualTo(button.height)
+                    return bounds
+                }
+                layout()
+                val initial = visibleBounds()
+                val scroller = activity.findViewById<NestedScrollView>(R.id.csvSetupScroll)
+                scroller.scrollTo(0, 1000)
+                assertThat(scroller.scrollY).isGreaterThan(0)
+                layout()
+                assertThat(visibleBounds()).isEqualTo(initial)
+            }
+        }
+    }
+
     @Test
     // Keep the complete interactive preview scenario together.
     @Suppress("LongMethod")

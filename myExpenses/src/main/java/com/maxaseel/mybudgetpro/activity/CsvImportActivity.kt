@@ -4,8 +4,10 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
+import androidx.core.view.updateLayoutParams
 import androidx.viewpager2.widget.ViewPager2
 import com.evernote.android.state.State
+import com.google.android.material.appbar.AppBarLayout
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.db2.Repository
 import com.maxaseel.mybudgetpro.dialog.ConfirmationDialogFragment
@@ -43,6 +45,8 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A collapsing app bar makes the pager taller than the visible area while expanded.
+        binding.toolbar.updateLayoutParams<AppBarLayout.LayoutParams> { scrollFlags = 0 }
         supportActionBar?.title = getString(R.string.pref_import_title, "CSV")
         with(injector) {
             inject(csvImportViewModel)
