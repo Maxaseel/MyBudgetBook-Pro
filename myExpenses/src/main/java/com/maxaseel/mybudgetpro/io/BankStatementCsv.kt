@@ -282,7 +282,6 @@ internal object BankStatementCsv {
     private val requiredPreviewFields: Map<Int, (String) -> Boolean> = mapOf(
         0 to { value: String -> runCatching { ArabicStatementCsv.date(value) }.isSuccess },
         1 to String::isNotBlank,
-        3 to String::isNotBlank,
         ACCOUNT_COLUMN to String::isNotBlank,
         6 to { value: String -> runCatching { ArabicStatementCsv.amount(value) }.isSuccess },
         7 to String::isNotBlank

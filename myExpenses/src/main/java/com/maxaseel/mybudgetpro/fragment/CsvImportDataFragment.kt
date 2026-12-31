@@ -648,6 +648,40 @@ class CsvImportDataFragment : Fragment() {
         if (dataSet.isEmpty() || review.selected.isEmpty()) return
         val mapping = selectedFieldMapping()
         if (!validateMapping(mapping)) return
+        val subcategoryColumn = mapping.indexOf(R.string.subcategory)
+        val categoryColumn = mapping.indexOf(R.string.category)
+        if (subcategoryColumn >= 0) {
+            val rows = dataSet
+            val selected = review.selected.toList()
+            val positions = currentColumnPositions()
+            val hasOrphanSubcategory = selected.any {
+                rows[it].isSet(subcategoryColumn) && rows[it][subcategoryColumn].isNotBlank() &&
+                    (categoryColumn < 0 || !rows[it].isSet(categoryColumn) || rows[it][categoryColumn].isBlank())
+            }
+            if (hasOrphanSubcategory) {
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.csv_optional_category_title)
+                    .setMessage(R.string.csv_skip_subcategory_message)
+                    .setPositiveButton(R.string.csv_skip_subcategory) { _, _ ->
+                        if (_binding != null && dataSet === rows && review.selected == selected &&
+                            currentColumnPositions().contentEquals(positions)
+                        ) {
+                            if (categoryColumn < 0) mapping[subcategoryColumn] = R.string.discard
+                            requestImportWithMapping(mapping)
+                        } else if (isAdded) {
+                            (activity as? CsvImportActivity)?.showSnackBar(R.string.csv_review_settings_changed)
+                        }
+                    }
+                    .setNegativeButton(R.string.csv_edit_mapping, null)
+                    .show()
+                return
+            }
+            if (categoryColumn < 0) mapping[subcategoryColumn] = R.string.discard
+        }
+        requestImportWithMapping(mapping)
+    }
+
+    private fun requestImportWithMapping(mapping: IntArray) {
         val selectedIssues = review.selectedIssues
         if (selectedIssues.isEmpty()) {
             confirmImport(review.selected, mapping)
@@ -714,7 +748,6 @@ class CsvImportDataFragment : Fragment() {
      * Check mapping constraints:<br></br>
      *
      *  * No field mapped more than once
-     *  * Subcategory cannot be mapped without category
      *  * One of amount, income or expense must be mapped.
      *
      * @param columnToFieldMap
@@ -735,10 +768,6 @@ class CsvImportDataFragment : Fragment() {
                 }
                 foundFields.put(field, true)
             }
-        }
-        if (foundFields[R.string.subcategory, false] && !foundFields[R.string.category, false]) {
-            activity.showSnackBar(R.string.csv_import_subcategory_requires_category)
-            return false
         }
         if (!(
                 foundFields[R.string.amount, false] ||

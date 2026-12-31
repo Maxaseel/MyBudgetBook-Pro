@@ -151,6 +151,10 @@ class BankStatementPreviewTest : BaseTestWithRepository() {
                     assertThat(fragment.uri).isEqualTo(uri)
                     assertThat(fragment.selectedAccountLabel).isEqualTo("New import account")
                     assertThat(fragment.getSelectedAccountId()).isGreaterThan(0)
+                    assertThat(setup(activity).bankStatementClearCategory.visibility).isEqualTo(View.VISIBLE)
+                    setup(activity).bankStatementClearCategory.performClick()
+                    assertThat(fragment.statementCategory).isEmpty()
+                    assertThat(setup(activity).bankStatementClearCategory.visibility).isEqualTo(View.GONE)
                 }
             }
         } finally {

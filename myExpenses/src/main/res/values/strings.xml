@@ -1336,8 +1336,10 @@
     <string name="notes_2">Notes 2</string>
     <string name="notes_3">Notes 3</string>
     <string name="bank_statement_options">Remittance statement options (used when detected)</string>
-    <string name="bank_statement_category">Category for the statement</string>
+    <string name="bank_statement_category">Category for the statement (optional)</string>
     <string name="bank_statement_choose_category">Choose or create a category</string>
+    <string name="bank_statement_category_optional_help">Leave blank to continue without choosing a category. Autofill may assign one if enabled.</string>
+    <string name="bank_statement_clear_category">Clear selected category</string>
     <string name="bank_statement_one_category">Choose one category for the statement.</string>
     <string name="bank_statement_category_unavailable">This category cannot be used safely with the current category separator. Select another category or change the separator.</string>
     <string name="csv_category_separator_required">Set a category level separator in CSV settings before exporting.</string>

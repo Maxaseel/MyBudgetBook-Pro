@@ -191,6 +191,17 @@ internal enum class DashboardTab(@param:StringRes val label: Int, val icon: Imag
     Savings(R.string.dashboard_savings, Icons.Default.Savings)
 }
 
+internal enum class DashboardFooterAdd { Transaction, Budget }
+
+internal fun dashboardFooterAdd(tab: DashboardTab, portfolio: Boolean): DashboardFooterAdd? =
+    when (tab) {
+        DashboardTab.Budgets -> DashboardFooterAdd.Budget
+        DashboardTab.Overview -> DashboardFooterAdd.Transaction
+        DashboardTab.Transactions, DashboardTab.Statistics ->
+            DashboardFooterAdd.Transaction.takeUnless { portfolio }
+        else -> null
+    }
+
 private enum class DashboardCard(@param:StringRes val label: Int) {
     CashFlow(R.string.dashboard_cash_flow_chart),
     TopExpenses(R.string.dashboard_top_expenses),
@@ -860,8 +871,9 @@ fun BudgetDashboard(
                 }
             },
             bottomBar = {
-                val transactionAddVisible = (tab == DashboardTab.Transactions || tab == DashboardTab.Statistics) &&
-                    (account ?: visibleAccounts.singleOrNull())?.isPortfolio != true
+                val footerAdd = dashboardFooterAdd(
+                    tab, (account ?: visibleAccounts.singleOrNull())?.isPortfolio == true
+                )
                 val footerContent: @Composable () -> Unit = {
                     Column(
                         Modifier.fillMaxWidth()
@@ -901,7 +913,7 @@ fun BudgetDashboard(
                                     } else {
                                         DashboardFooterValue(Modifier.weight(1f), preferences.left, footerCashFlow, balance, amountsVisible, ::format)
                                     }
-                                    if (transactionAddVisible) {
+                                    if (footerAdd != null) {
                                         Spacer(Modifier.width(DashboardAddButtonDiameter + 8.dp))
                                     } else if (tab != DashboardTab.Transactions && tab != DashboardTab.Diagram && tab != DashboardTab.Calendar) {
                                         FilledTonalIconButton(enabled = tab == DashboardTab.Savings || (account ?: visibleAccounts.singleOrNull())?.sealed != true, onClick = {
@@ -933,13 +945,22 @@ fun BudgetDashboard(
                     }
                 }
                 Box(Modifier.navigationBarsPadding()) {
-                    if (transactionAddVisible) {
+                    if (footerAdd != null) {
                         DashboardTransactionFooter(
-                            enabled = (account ?: visibleAccounts.singleOrNull())?.sealed != true,
+                            enabled = footerAdd == DashboardFooterAdd.Budget ||
+                                (account ?: visibleAccounts.singleOrNull())?.sealed != true,
                             onAdd = {
-                                viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
-                                onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1))
+                                if (footerAdd == DashboardFooterAdd.Budget) {
+                                    context.startActivity(Intent(context, BudgetEdit::class.java))
+                                } else {
+                                    viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
+                                    onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1))
+                                }
                             },
+                            addDescription = if (footerAdd == DashboardFooterAdd.Budget) {
+                                R.string.menu_create_budget
+                            } else R.string.menu_create_transaction,
+                            alignRight = footerAdd == DashboardFooterAdd.Budget,
                             content = footerContent
                         )
                     } else {
@@ -948,8 +969,9 @@ fun BudgetDashboard(
                 }
             }
         ) { padding ->
-            val hasOverlappingAdd = (tab == DashboardTab.Transactions || tab == DashboardTab.Statistics) &&
-                (account ?: visibleAccounts.singleOrNull())?.isPortfolio != true
+            val hasOverlappingAdd = dashboardFooterAdd(
+                tab, (account ?: visibleAccounts.singleOrNull())?.isPortfolio == true
+            ) != null
             val direction = LocalLayoutDirection.current
             val contentPadding = if (hasOverlappingAdd) PaddingValues(
                 start = padding.calculateStartPadding(direction),
@@ -1457,12 +1479,13 @@ private fun DashboardBudgetFooter(month: LocalDate, accountIds: List<Long>?, cur
     val currency = context.injector.currencyContext()[currencyCode]
     val formatter = context.injector.currencyFormatter()
     fun format(value: Long) = if (!amountsVisible) "•••" else formatter.convAmount(value, currency)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(if (canSum) "${format(amounts.sumOf { it.first })} / ${format(amounts.sumOf { it.second })}" else "—")
-        FilledTonalIconButton(onClick = { context.startActivity(Intent(context, BudgetEdit::class.java)) }) {
-            Icon(Icons.Default.Add, stringResource(R.string.menu_create_budget))
-        }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Text(
+            if (canSum) "${format(amounts.sumOf { it.first })} / ${format(amounts.sumOf { it.second })}" else "—",
+            modifier = Modifier.fillMaxWidth().padding(end = DashboardAddButtonDiameter + 24.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

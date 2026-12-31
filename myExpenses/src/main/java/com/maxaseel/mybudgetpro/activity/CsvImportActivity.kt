@@ -182,6 +182,24 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
             return
         }
         val accountId = source.getSelectedAccountId()
+        if (source.needsImportCurrency) {
+            val reviewed = csvImportViewModel.dataFlow.value
+            source.chooseImportCurrency { selected ->
+                val updated = source.previewSettings()
+                val unchanged = updated != null && updated.size == settings.size &&
+                    updated.indices.all { it == 2 || updated[it] == settings[it] } &&
+                    updated[2] == selected && !source.needsImportCurrency &&
+                    csvImportViewModel.dataFlow.value === reviewed && idle
+                if (unchanged) {
+                    csvImportViewModel.reviewSettings = updated
+                    importData(dataSet, columnToFieldMap, discardedRows)
+                } else if (!isFinishing && !isDestroyed) {
+                    binding.viewPager.currentItem = 0
+                    showSnackBar(R.string.csv_review_settings_changed)
+                }
+            }
+            return
+        }
         run {
             showProgress()
             csvImportViewModel.importData(

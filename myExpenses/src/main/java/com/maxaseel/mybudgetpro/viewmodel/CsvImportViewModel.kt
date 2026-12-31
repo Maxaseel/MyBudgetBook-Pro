@@ -384,7 +384,8 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                         currencyUnit,
                         autoFill,
                         skipExisting = !ignoreExistingTransactions,
-                        mappedFields = columnToFieldMap.toSet()
+                        mappedFields = columnToFieldMap.toSet(),
+                        useAccountCurrency = columnToFieldMap.contains(R.string.account)
                     )
                 } finally {
                     contentResolver.call(

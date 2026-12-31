@@ -16,7 +16,7 @@
     <string name="csv_type_exported">ملف معاملات مُصدَّر بالعربية</string>
     <string name="csv_type_generic">ملف CSV</string>
     <string name="csv_source_summary">%1$s · %2$s</string>
-    <string name="csv_choose_currency">اختر عملة الحساب الجديد للمتابعة.</string>
+    <string name="csv_choose_currency">اختر عملة الحسابات الجديدة قبل الاستيراد. يمكنك مراجعة الملف أولاً.</string>
     <string name="csv_account_help">اختر الحساب الذي ستُسجَّل فيه المعاملات.</string>
     <string name="csv_cannot_read_file">تعذّرت قراءة الملف المختار. أعد اختياره أو اختر ملفاً آخر.</string>
     <string name="csv_review_settings_changed">تغيّر الملف أو إعدادات الاستيراد. أعد المعاينة قبل الاستيراد.</string>
@@ -50,4 +50,10 @@
     <string name="csv_review_issue_message">صف المعاينة %1$d يحتاج إلى مراجعة: %2$s. صحّح الحقول أو اختر استيراد الصفوف الجاهزة فقط.</string>
     <string name="csv_import_ready_only">استيراد الجاهزة فقط</string>
     <string name="csv_confirm_reviewed_import">صفوف سيتم إرسالها للاستيراد: %1$d\nصفوف لن تُستورد: %2$d</string>
+    <string name="csv_choose_currency_title">اختر عملة الحسابات الجديدة في الملف</string>
+    <string name="csv_no_import_currency">أضف عملة من الإعدادات قبل الاستيراد.</string>
+    <string name="csv_optional_category_title">الفئة اختيارية</string>
+    <string name="csv_skip_subcategory_message">تحتوي بعض الصفوف على فئة فرعية دون فئة رئيسية. ستُتجاهل الفئات الفرعية لهذه الصفوف عند المتابعة. اربط الفئة الرئيسية أو عدّل الملف للاحتفاظ بها.</string>
+    <string name="csv_skip_subcategory">تجاهل القيم والمتابعة</string>
+    <string name="csv_edit_mapping">تعديل الربط</string>
 </resources>

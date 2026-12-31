@@ -11,6 +11,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.db2.findAnyOpenByLabel
 import com.maxaseel.mybudgetpro.db2.loadTransactions
 import com.maxaseel.mybudgetpro.db2.saveCategory
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
@@ -52,6 +53,41 @@ class BankStatementImportTest : BaseTestWithRepository() {
             return checkNotNull(result) { "Import did not finish" }
         } finally {
             live.removeObserver(observer)
+        }
+    }
+
+    @Test
+    fun genericCsvUsesEachExistingAccountCurrency() = runBlocking {
+        val existing = insertAccount("Existing yen account", currency = "JPY")
+        val file = File.createTempFile("generic-currencies-", ".csv", application.cacheDir)
+        file.writeText(
+            "Date;Account;Amount\n" +
+                "23/12/2026;New euro account;12.50\n" +
+                "23/12/2026;Existing yen account;3.00\n"
+        )
+        try {
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            val uri = Uri.fromFile(file)
+            assertThat(await(model.parseFile(uri, ';', "UTF-8")).isSuccess).isTrue()
+            assertThat(model.arabicStatement).isFalse()
+            assertThat(
+                await(
+                    model.importData(
+                        model.dataFlow.value.drop(1),
+                        intArrayOf(R.string.date, R.string.account, R.string.amount),
+                        QifDateFormat.EU,
+                        false,
+                        AccountConfiguration(0L, "EUR", AccountType.CASH),
+                        uri
+                    )
+                ).isSuccess
+            ).isTrue()
+            val created = checkNotNull(repository.findAnyOpenByLabel("New euro account"))
+            assertThat(repository.loadTransactions(created).single().amount).isEqualTo(1250L)
+            assertThat(repository.loadTransactions(existing).single().amount).isEqualTo(3L)
+        } finally {
+            file.delete()
         }
     }
 
@@ -115,6 +151,41 @@ class BankStatementImportTest : BaseTestWithRepository() {
     private val walletDeposit = "عليكم الى حساب محفظة جيب مقابل ايداع نقدي(محفظة جيب ) " +
         "رقم السند 90217 باسم :عبدالله أحمد محمد سالم المبلغ: 8000 " +
         "رقم المرجع: 17944886955253 المودع: عاصم يحيى أحمد ملاحظات:"
+
+    @Test
+    fun importsStatementWithoutChoosingCategory() = runBlocking {
+        val account = insertAccount("Uncategorized statement")
+        val file = File.createTempFile("statement-no-category-", ".csv", application.cacheDir)
+        file.writeText("$header\n0\t8000\t0\t \tقبض\t0007\t2026-12-23\t$walletDeposit")
+        try {
+            val uri = Uri.fromFile(file)
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            assertThat(
+                await(model.parseFile(uri, ';', "UTF-8", "", "Uncategorized statement", account)).isSuccess
+            ).isTrue()
+            val row = model.dataFlow.value[1]
+            assertThat(row[3]).isEmpty()
+            assertThat(BankStatementCsv.invalidColumns(row)).isEmpty()
+            assertThat(
+                CsvImportReview.build(model.dataFlow.value, 0, true, model::isSelected).selectedReady
+            ).containsExactly(1)
+            assertThat(
+                await(
+                    model.importData(
+                        listOf(row), mapping, QifDateFormat.EU, false,
+                        AccountConfiguration(account, currencyContext.homeCurrencyString, AccountType.BANK), uri
+                    )
+                ).isSuccess
+            ).isTrue()
+            val transaction = repository.loadTransactions(account).single()
+            assertThat(transaction.categoryId).isNull()
+            assertThat(transaction.payeeName).isEqualTo("عبدالله أحمد محمد سالم")
+            assertImportedAmount(transaction.amount, "8000")
+        } finally {
+            file.delete()
+        }
+    }
 
     @Test
     fun reviewImportsOnlySelectedReadyRowsAndKeepsOriginalRecordPositions() = runBlocking {

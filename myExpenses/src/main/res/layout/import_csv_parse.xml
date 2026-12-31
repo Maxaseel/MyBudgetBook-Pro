@@ -197,12 +197,26 @@
                         android:inputType="textCapSentences"
                         android:singleLine="true" />
 
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/bank_statement_category_optional_help"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/bankStatementChooseCategory"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/bank_statement_choose_category" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/bankStatementClearCategory"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/bank_statement_clear_category"
+                        android:visibility="gone" />
 
                     <CheckBox
                         android:id="@+id/bankStatementKeepNotes"

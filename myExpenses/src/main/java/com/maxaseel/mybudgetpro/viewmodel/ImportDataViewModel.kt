@@ -120,11 +120,13 @@ abstract class ImportDataViewModel(application: Application) :
         currencyUnit: CurrencyUnit,
         autofill: Boolean,
         skipExisting: Boolean = false,
-        mappedFields: Set<Int> = emptySet()
+        mappedFields: Set<Int> = emptySet(),
+        useAccountCurrency: Boolean = false
     ) = reduceTransfers(accounts).map { (_, memo, _, _, transactions) ->
         accountTitleToAccount[memo]?.let {
             val (successCount, skippedCount) = insertTransactions(
-                it, currencyUnit, transactions, autofill, skipExisting, mappedFields
+                it, if (useAccountCurrency) currencyContext[it.currency] else currencyUnit,
+                transactions, autofill, skipExisting, mappedFields
             )
             publishProgress(
                 getQuantityString(
