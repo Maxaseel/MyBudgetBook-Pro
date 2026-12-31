@@ -270,6 +270,51 @@ class BankStatementImportTest : BaseTestWithRepository() {
         }
     }
 
+    @Test
+    fun importsMessageBasedRecipientAndTelecomServiceWithTheirExpectedNames() = runBlocking {
+        val account = insertAccount("Statement target")
+        val recipient = "محمد صالح علي صالح العرشي"
+        val transfer = "عليكم الى حساب $recipient 2/بحسب الرساله"
+        val payment = "تسديد خدمة : 13- يمن فورجي باقات للرقم: 101069123"
+        val telecom = "عليكم الى حساب فورتك موبايل لخدمات الاتصالات مقابل $payment"
+        val file = File.createTempFile("statement-service-", ".csv", application.cacheDir)
+        try {
+            file.writeText(
+                "$header\n50\t0\t0\t \tقبض\t0010\t2026-12-23\t$transfer\n" +
+                    "100\t0\t0\t \tقبض\t0011\t2026-12-23\t$telecom"
+            )
+            val uri = Uri.fromFile(file)
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            assertThat(
+                await(model.parseFile(uri, ';', "UTF-8", "النقل", "Statement target", account, true))
+                    .isSuccess
+            ).isTrue()
+            val rows = model.dataFlow.value.drop(1)
+            assertThat(rows.map { it[1] }).containsExactly(recipient, payment).inOrder()
+            assertThat(rows.map { it[2] }).containsExactly("", "101069123").inOrder()
+            assertThat(rows.flatMap(BankStatementCsv::invalidColumns)).isEmpty()
+
+            val config = AccountConfiguration(account, currencyContext.homeCurrencyString, AccountType.BANK)
+            assertThat(await(model.importData(rows, mapping, QifDateFormat.EU, false, config, uri)).isSuccess)
+                .isTrue()
+            val saved = repository.loadTransactions(account).associateBy { it.comment }
+            assertThat(saved.keys).containsExactly("0010", "0011")
+            with(saved.getValue("0010")) {
+                assertThat(payeeName).isEqualTo(recipient)
+                assertThat(referenceNumber.orEmpty()).isEmpty()
+                assertThat(comment2).isEqualTo(transfer)
+            }
+            with(saved.getValue("0011")) {
+                assertThat(payeeName).isEqualTo(payment)
+                assertThat(referenceNumber).isEqualTo("101069123")
+                assertThat(comment2).isEqualTo(telecom)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     private fun assertImportedAmount(minorAmount: Long, expected: String) {
         val fractionDigits = currencyContext[currencyContext.homeCurrencyString].fractionDigits
         val amount = BigDecimal.valueOf(minorAmount).movePointLeft(fractionDigits)

@@ -164,6 +164,13 @@
                     android:id="@+id/AccountTable"
                     layout="@layout/import_account" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/csvCreateAccount"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/menu_create_account" />
+
                 <TextView
                     android:id="@+id/csvSettingsHint"
                     android:layout_width="match_parent"
@@ -204,6 +211,14 @@
                         android:text="@string/bank_statement_keep_notes" />
 
                 </TableLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/csvManageCategories"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/pref_manage_categories_title"
+                    android:visibility="gone" />
 
                 <CheckBox
                     android:id="@+id/ignoreExistingTransactions"

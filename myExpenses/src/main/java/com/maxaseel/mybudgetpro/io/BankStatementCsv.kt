@@ -34,22 +34,27 @@ internal object BankStatementCsv {
     private val namePattern = Regex(
         """(?<!\p{L})باسم\s+($NAME_WORD(?:\s+$NAME_WORD)*?)\s+(?:حوالة\s+)?من(?:\s|$)"""
     )
+    private const val ACCOUNT_PREFIX = """(?<!\p{L})[اإ]لى\s+حساب\s+"""
+    private const val ACCOUNT_NAME = """$NAME_WORD(?:\s+$NAME_WORD)*"""
+    private const val ACCOUNT_SUFFIX = """(?:\s+[0-9٠-٩۰-۹]+)?"""
     private val accountNamePattern = Regex(
-        """(?<!\p{L})[اإ]لى\s+حساب\s+($NAME_WORD(?:\s+$NAME_WORD)*(?:\s+[0-9٠-٩۰-۹]+)?)""" +
-            """\s*/\s*حسب\s+الرسال[ةه](?:\s|$)"""
+        """$ACCOUNT_PREFIX($ACCOUNT_NAME$ACCOUNT_SUFFIX)\s*/\s*حسب\s+الرسال[ةه](?:\s|$)"""
+    )
+    private val accountNameWithMessageSuffix = Regex(
+        """$ACCOUNT_PREFIX($ACCOUNT_NAME)$ACCOUNT_SUFFIX\s*/\s*بحسب\s+الرسال[ةه](?:\s|$)"""
     )
     private val jeebDepositNamePattern = Regex(
         """(?<!\p{L})[اإ]لى\s+حساب\s+محفظة\s+جيب\s+مقابل\s+[اإ]يداع\s+نقدي""" +
             """(?=\s|\().*?(?<!\p{L})باسم\s*[:：]\s*""" +
             """($NAME_WORD(?:(?:\s+|\s*[-–—]\s*)$NAME_WORD)*)\s+المبلغ\s*[:：]"""
     )
-    private val namesWithoutReference = listOf(accountNamePattern, jeebDepositNamePattern)
+    private val namesWithoutReference =
+        listOf(accountNamePattern, accountNameWithMessageSuffix, jeebDepositNamePattern)
     private const val RECHARGE_DESCRIPTION =
         """شحن\s+الرصيد\s+مقابل\s+تسديد\s+خدمة\s*[:：]\s*[^:：]+?"""
     private val rechargeName = Regex(
         """(?<!\p{L})($RECHARGE_DESCRIPTION)\s+للرقم(?![\p{L}\p{M}])"""
     )
-    private val namePatterns = listOf(namePattern, rechargeName) + namesWithoutReference
     private const val EXPRESS = """(?:ال)?[اأإآ]?كس(?:برس|بريس)"""
     private const val REFERENCE = """\s*[:：#-]?\s*([0-9٠-٩۰-۹]+)(?![\p{L}\p{N}])"""
     private val explicitReference = Regex(
@@ -63,12 +68,19 @@ internal object BankStatementCsv {
     private val rechargeReference = Regex(
         """(?<!\p{L})$RECHARGE_DESCRIPTION\s+للرقم$REFERENCE"""
     )
+    // cleanNotes normalizes spaces; leave "شحن الرصيد مقابل" to the recharge patterns.
+    private const val SERVICE_PAYMENT_PREFIX = """$ACCOUNT_PREFIX[^:/：]+?(?<!شحن الرصيد)\s+مقابل\s+"""
+    private const val SERVICE_PAYMENT = """تسديد\s+خدمة\s*[:：]\s*[^:/：]+?\s+للرقم"""
+    private val servicePaymentName = Regex("""$SERVICE_PAYMENT_PREFIX($SERVICE_PAYMENT$REFERENCE)""")
+    private val servicePaymentReference = Regex("""$SERVICE_PAYMENT_PREFIX$SERVICE_PAYMENT$REFERENCE""")
+    private val namePatterns = listOf(namePattern, rechargeName, servicePaymentName) + namesWithoutReference
     private val referencePatterns = listOf(
         explicitReference,
         supplementaryExpress,
         bareExpress,
         remittanceNumber,
-        rechargeReference
+        rechargeReference,
+        servicePaymentReference
     )
     private val referenceDigits = Regex("[0-9٠-٩۰-۹]+")
     private const val REFERENCE_COLUMN = 2

@@ -3,6 +3,7 @@
 
 package com.maxaseel.mybudgetpro.io
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
@@ -23,7 +24,16 @@ import androidx.viewpager2.widget.ViewPager2
 import com.google.common.truth.Truth.assertThat
 import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.activity.AccountEdit
+import com.maxaseel.mybudgetpro.activity.Action
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
+import com.maxaseel.mybudgetpro.activity.ManageCategories
+import com.maxaseel.mybudgetpro.databinding.ImportCsvParseBinding
+import com.maxaseel.mybudgetpro.db2.saveCategory
+import com.maxaseel.mybudgetpro.fragment.CsvImportParseFragment
+import com.maxaseel.mybudgetpro.model2.Category
+import com.maxaseel.mybudgetpro.provider.KEY_LABEL
+import com.maxaseel.mybudgetpro.provider.KEY_ROWID
 import com.maxaseel.mybudgetpro.viewmodel.CsvImportViewModel
 import java.io.File
 import org.junit.Test
@@ -78,6 +88,73 @@ class BankStatementPreviewTest : BaseTestWithRepository() {
                 layout()
                 assertThat(visibleBounds()).isEqualTo(initial)
             }
+        }
+    }
+
+    @Test
+    fun importSetupSelectsNewAccountAndUsesCreatedSubcategoryWithoutChangingFile() {
+        val file = File.createTempFile("statement-setup-", ".csv", application.cacheDir)
+        file.writeText("المدين\tالدائن\tالرصيد\tحالته\tالمستند\tالرقم\tالتاريخ\tملاحظات\n")
+        val uri = Uri.fromFile(file)
+        try {
+            ActivityScenario.launch<CsvImportActivity>(
+                Intent(application, CsvImportActivity::class.java)
+            ).use { scenario ->
+                fun setup(activity: CsvImportActivity): ImportCsvParseBinding =
+                    ImportCsvParseBinding.bind(activity.findViewById<View>(R.id.csvSetupScroll).parent as View)
+
+                fun awaitCondition(condition: (CsvImportActivity) -> Boolean) {
+                    val deadline = System.currentTimeMillis() + 5000
+                    var met = false
+                    while (!met && System.currentTimeMillis() < deadline) {
+                        shadowOf(Looper.getMainLooper()).idle()
+                        scenario.onActivity { met = condition(it) }
+                        if (!met) Thread.sleep(10)
+                    }
+                    assertThat(met).isTrue()
+                }
+
+                scenario.onActivity { activity ->
+                    val fragment = activity.supportFragmentManager.findFragmentByTag("f0") as CsvImportParseFragment
+                    fragment.uri = uri
+                    setup(activity).csvSetupContinue.performClick()
+                }
+                awaitCondition { setup(it).Table.visibility == View.VISIBLE }
+                scenario.onActivity { activity ->
+                    setup(activity).csvCreateAccount.performClick()
+                    val shadow = shadowOf(activity)
+                    val request = shadow.nextStartedActivityForResult.intent
+                    assertThat(request.component?.className).isEqualTo(AccountEdit::class.java.name)
+                    val accountId = insertAccount("New import account")
+                    shadow.receiveResult(request, Activity.RESULT_OK, Intent().putExtra(KEY_ROWID, accountId))
+                }
+                awaitCondition {
+                    (it.supportFragmentManager.findFragmentByTag("f0") as CsvImportParseFragment)
+                        .selectedAccountLabel == "New import account"
+                }
+                scenario.onActivity { activity ->
+                    setup(activity).bankStatementChooseCategory.performClick()
+                    val shadow = shadowOf(activity)
+                    val request = shadow.nextStartedActivityForResult.intent
+                    assertThat(request.component?.className).isEqualTo(ManageCategories::class.java.name)
+                    assertThat(request.action).isEqualTo(Action.SELECT_MAPPING.name)
+                    val parent = checkNotNull(repository.saveCategory(Category(label = "Services")))
+                    val child = checkNotNull(repository.saveCategory(Category(label = "Telecom", parentId = parent)))
+                    shadow.receiveResult(
+                        request, Activity.RESULT_OK,
+                        Intent().putExtra(KEY_ROWID, child).putExtra(KEY_LABEL, "Services > Telecom")
+                    )
+                }
+                awaitCondition { setup(it).bankStatementCategory.text.toString() == "Services > Telecom" }
+                scenario.onActivity { activity ->
+                    val fragment = activity.supportFragmentManager.findFragmentByTag("f0") as CsvImportParseFragment
+                    assertThat(fragment.uri).isEqualTo(uri)
+                    assertThat(fragment.selectedAccountLabel).isEqualTo("New import account")
+                    assertThat(fragment.getSelectedAccountId()).isGreaterThan(0)
+                }
+            }
+        } finally {
+            file.delete()
         }
     }
 

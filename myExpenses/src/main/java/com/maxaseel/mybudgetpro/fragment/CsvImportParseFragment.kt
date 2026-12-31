@@ -28,7 +28,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.activity.AccountEdit
+import com.maxaseel.mybudgetpro.activity.Action
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
+import com.maxaseel.mybudgetpro.activity.ManageCategories
 import com.maxaseel.mybudgetpro.activity.PickCategoryContract
 import com.maxaseel.mybudgetpro.activity.ProtectedFragmentActivity
 import com.maxaseel.mybudgetpro.adapter.CurrencyAdapter
@@ -49,6 +52,7 @@ import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
 import com.maxaseel.mybudgetpro.io.BankStatementCsv
 import com.maxaseel.mybudgetpro.model.AccountType
+import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.provider.KEY_CURRENCY
@@ -97,6 +101,12 @@ class CsvImportParseFragment :
         }
     private val currencyViewModel: CurrencyViewModel by viewModels()
     private val viewModel: ImportConfigurationViewModel by viewModels()
+    private var pendingAccountId: Long?
+        get() = viewModel.savedStateHandle["csv_pending_account"]
+        set(value) {
+            viewModel.savedStateHandle["csv_pending_account"] = value
+        }
+
 
     @Inject
     lateinit var prefHandler: PrefHandler
@@ -156,6 +166,7 @@ class CsvImportParseFragment :
             getString(type.label)
         )
         current.csvStatementOptions.isVisible = type == CsvType.Bank
+        current.csvManageCategories.isVisible = type != CsvType.Bank
         current.csvSettingsHint.setText(when {
             type == CsvType.Bank -> R.string.bank_statement_select_account
             getSelectedAccountId() == 0L && !hasCurrencyForNewAccount -> R.string.csv_choose_currency
@@ -237,8 +248,23 @@ class CsvImportParseFragment :
     fun onImportBusyChanged() = renderSetupStep()
 
 
+    private val createImportAccount =
+        registerForActivityResult(AccountEdit.Companion.CreateContract()) { result ->
+            result?.takeIf { it > 0L }?.let { id ->
+                pendingAccountId = id
+                if (_binding != null) selectPendingAccount()
+            }
+        }
+
+    private fun selectPendingAccount() {
+        val id = pendingAccountId ?: return
+        val position = accountsAdapter.getPosition(id)
+        if (position >= 0) binding.AccountTable.Account.setSelection(position)
+        renderSetupStep()
+    }
+
     private val chooseStatementCategory =
-        registerForActivityResult(PickCategoryContract()) { result ->
+        registerForActivityResult(PickCategoryContract(allowCreation = true)) { result ->
             val category = result as? CategoryCriterion
             if (category != null && _binding != null) {
                 val categoryId = category.values.singleOrNull()?.takeIf { it > 0 }
@@ -531,9 +557,13 @@ class CsvImportParseFragment :
                 viewModel.accounts.collect {
                     accountsAdapter.clear()
                     accountsAdapter.addAll(it)
-                    binding.AccountTable.Account.setSelection(
-                        accountsAdapter.getPosition(viewModel.accountId)
-                    )
+                    if (pendingAccountId != null) {
+                        selectPendingAccount()
+                    } else {
+                        binding.AccountTable.Account.setSelection(
+                            accountsAdapter.getPosition(viewModel.accountId)
+                        )
+                    }
                 }
             }
         }
@@ -591,6 +621,20 @@ class CsvImportParseFragment :
         binding.csvSaveProfile.setOnClickListener { saveProfile() }
         fileNameBinding.btnBrowse.setOnClickListener(this)
         binding.browseCsvFolder.setOnClickListener { chooseFolder.launch(folderUri) }
+        binding.csvCreateAccount.setOnClickListener {
+            val host = requireActivity() as CsvImportActivity
+            host.licenceHandler.updateNewAccountEnabled()
+            if (prefHandler.getBoolean(PrefKey.NEW_ACCOUNT_ENABLED, true)) {
+                createImportAccount.launch(Unit)
+            } else {
+                host.showContribDialog(ContribFeature.ACCOUNTS_UNLIMITED)
+            }
+        }
+        binding.csvManageCategories.setOnClickListener {
+            startActivity(Intent(requireContext(), ManageCategories::class.java).apply {
+                action = Action.MANAGE.name
+            })
+        }
         binding.bankStatementChooseCategory.setOnClickListener {
             chooseStatementCategory.launch(null to null)
         }
@@ -725,7 +769,8 @@ class CsvImportParseFragment :
         get() {
             val currentBinding = _binding ?: return false
             val id = currentBinding.AccountTable.Account.selectedItemId
-            return uri != null && csvType != null && id != AdapterView.INVALID_ROW_ID &&
+            return uri != null && csvType != null && pendingAccountId == null &&
+                id != AdapterView.INVALID_ROW_ID &&
                 currentBinding.AccountTable.Currency.selectedItem is Currency &&
                 currentBinding.AccountTable.AccountType.selectedItem is SpinnerItem.Item<*> &&
                 (id != 0L || (csvType != CsvType.Bank && hasCurrencyForNewAccount &&
@@ -763,6 +808,7 @@ class CsvImportParseFragment :
             else -> {
                 val selected = accountsAdapter.getItem(position) ?: return
                 viewModel.accountId = selected.id
+                if (pendingAccountId == selected.id) pendingAccountId = null
 
                 binding.AccountTable.Account.checkNewAccountLimitation(
                     prefHandler,

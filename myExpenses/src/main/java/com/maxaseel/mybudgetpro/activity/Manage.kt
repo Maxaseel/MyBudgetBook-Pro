@@ -69,8 +69,13 @@ abstract class PickObjectContract :
         }
 }
 
-class PickCategoryContract : PickObjectContract() {
+class PickCategoryContract(private val allowCreation: Boolean = false) : PickObjectContract() {
     override val activityClass = ManageCategories::class.java
+
+    override fun createIntent(context: Context, input: Pair<PageAccount?, IdCriterion?>) =
+        super.createIntent(context, input).apply {
+            if (allowCreation) action = Action.SELECT_MAPPING.name
+        }
 
     override fun parseResult(resultCode: Int, intent: Intent?) = intent?.extras?.let {
         val (label, catIds) = extractObjects(resultCode, it)
