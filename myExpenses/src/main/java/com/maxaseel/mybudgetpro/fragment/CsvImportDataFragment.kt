@@ -2,7 +2,9 @@ package com.maxaseel.mybudgetpro.fragment
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.SparseBooleanArray
@@ -19,6 +21,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatSpinner
 import androidx.appcompat.widget.AppCompatTextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -439,6 +442,19 @@ class CsvImportDataFragment : Fragment() {
             val isHeader = position == viewModel.headerLine
             holder.itemView.isActivated = !isSelected && !isHeader
             val record = dataSet[position]
+            val activeCell = viewModel.activeCell
+            val activeRow = activeCell?.first == position
+            val highlightColor = MaterialColors.getColor(
+                holder.itemView, androidx.appcompat.R.attr.colorPrimary
+            )
+            val density = resources.displayMetrics.density
+            holder.itemView.foreground = if (activeRow) GradientDrawable().apply {
+                setColor(ColorUtils.setAlphaComponent(highlightColor, 28))
+                setStroke(
+                    (density + 0.5f).toInt().coerceAtLeast(1),
+                    ColorUtils.setAlphaComponent(highlightColor, 150)
+                )
+            } else null
             val invalid = if (viewModel.bankStatement &&
                 !isHeader
             ) {
@@ -449,6 +465,10 @@ class CsvImportDataFragment : Fragment() {
             for (i in 0 until record.size()) {
                 val cell = holder.itemBinding.root.getChildAt(i + 1) as TextView
                 cell.text = record[i]
+                cell.foreground = if (activeRow && activeCell?.second == i) GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    setStroke((2 * density + 0.5f).toInt().coerceAtLeast(1), highlightColor)
+                } else null
                 if (viewModel.bankStatement && !isHeader) {
                     cell.setTextColor(
                         MaterialColors.getColor(
@@ -462,12 +482,22 @@ class CsvImportDataFragment : Fragment() {
                     )
                 }
                 cell.setOnClickListener {
+                    val previousRow = viewModel.activeCell?.first
+                    viewModel.activateCell(position, i)
+                    previousRow?.takeIf { it != position }?.let(::notifyItemChanged)
+                    notifyItemChanged(position)
                     if (viewModel.bankStatement && !isHeader) {
                         showStatementCell(record, position, i)
                     } else {
                         (requireActivity() as ProtectedFragmentActivity).showSnackBar(cell.text)
                     }
                 }
+            }
+            for (i in record.size() until nrOfColumns) {
+                val cell = holder.itemBinding.root.getChildAt(i + 1) as TextView
+                cell.text = ""
+                cell.foreground = null
+                cell.setOnClickListener(null)
             }
             with(holder.itemBinding.checkBox) {
                 tag = position

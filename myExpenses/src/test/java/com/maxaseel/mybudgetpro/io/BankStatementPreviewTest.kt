@@ -229,6 +229,7 @@ class BankStatementPreviewTest : BaseTestWithRepository() {
                     val name = (holder.itemView as ViewGroup).getChildAt(2) as TextView
                     assertThat(name.text.toString()).isEmpty()
                     name.performClick()
+                    assertThat(model.activeCell).isEqualTo(1 to 1)
                     val dialog = ShadowDialog.getLatestDialog() as AlertDialog
                     fun findInput(view: View): EditText? = when (view) {
                         is EditText -> view
@@ -245,6 +246,12 @@ class BankStatementPreviewTest : BaseTestWithRepository() {
                     shadowOf(Looper.getMainLooper()).idle()
                     assertThat(model.dataFlow.value[1][1]).isEqualTo("يوسف سلمان")
                     assertThat(BankStatementCsv.invalidColumns(model.dataFlow.value[1])).isEmpty()
+                    assertThat(model.activeCell).isEqualTo(1 to 1)
+                    val updatedAdapter = recycler.adapter as RecyclerView.Adapter<RecyclerView.ViewHolder>
+                    val updatedHolder = updatedAdapter.createViewHolder(recycler, updatedAdapter.getItemViewType(1))
+                    updatedAdapter.bindViewHolder(updatedHolder, 1)
+                    assertThat(updatedHolder.itemView.foreground).isNotNull()
+                    assertThat((updatedHolder.itemView as ViewGroup).getChildAt(2).foreground).isNotNull()
                 }
             }
         } finally {

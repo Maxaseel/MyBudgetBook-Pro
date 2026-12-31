@@ -47,6 +47,7 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         const val KEY_MAPPING = "MAPPING"
         private const val KEY_STATEMENT_EDITS = "BANK_STATEMENT_EDITS"
         private const val KEY_STATEMENT_SOURCE = "BANK_STATEMENT_SOURCE"
+        private const val KEY_ACTIVE_CELL = "CSV_ACTIVE_CELL"
     }
 
     override val format = "CSV"
@@ -56,6 +57,7 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
 
     private fun setDataInternal(data: List<CSVRecord>, fromProcessDeath: Boolean) {
         if (!fromProcessDeath) {
+            savedStateHandle.remove<IntArray>(KEY_ACTIVE_CELL)
             selectedRows = BooleanArray(data.size) { true }
             headerLine = -1
             mapping = null
@@ -74,6 +76,15 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
     }
 
     fun isSelected(position: Int) = selectedRows[position]
+
+    val activeCell: Pair<Int, Int>?
+        get() = savedStateHandle.get<IntArray>(KEY_ACTIVE_CELL)?.takeIf { it.size == 2 }
+            ?.let { it[0] to it[1] }
+
+    fun activateCell(row: Int, column: Int) {
+        require(row in _dataFlow.value.indices && column in 0 until _dataFlow.value[row].size())
+        savedStateHandle[KEY_ACTIVE_CELL] = intArrayOf(row, column)
+    }
 
     init {
         if (uri != null) {
@@ -251,6 +262,7 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
     }
 
     private fun clearStatementReview(rowCount: Int, header: Int) {
+        savedStateHandle.remove<IntArray>(KEY_ACTIVE_CELL)
         savedStateHandle[KEY_STATEMENT_EDITS] = Bundle()
         savedStateHandle[KEY_SELECTED_ROWS] = BooleanArray(rowCount).saveSelection()
         savedStateHandle[KEY_HEADER_LINE_POSITION] = header
