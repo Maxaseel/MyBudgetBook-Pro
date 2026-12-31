@@ -121,12 +121,18 @@ class BankStatementImportTest : BaseTestWithRepository() {
         val account = insertAccount("Statement reference")
         val original = "باسم أحمد سالم من اصيل اكسبرس 111 /الرقم العام 00042"
         val transferNote = "عليكم الى حساب محمد صالح أحمد سالم/حسب الرساله"
+        val branchDeposit = "عليكم الى حساب محفظة جيب مقابل ايداع نقدي(محفظة جيب ) " +
+            "رقم السند 12345 باسم :محلمة رشيد قعيش - الروضة المبلغ: 6000 " +
+            "رقم المرجع: 123456789 المودع: أحمد سالم ملاحظات:"
         val file = File.createTempFile("statement-reference-", ".csv", application.cacheDir)
         try {
             val row = listOf("100", "0", "0", "", "قبض", "0007", "2026-12-23", original)
             val transfer = listOf("0", "-200", "0", "", "قبض", "0008", "2026-12-23", transferNote)
             val deposit = listOf("0", "8000", "0", "", "قبض", "0009", "2026-12-23", walletDeposit)
-            val lines = listOf(row, transfer, deposit).joinToString("\n") { it.joinToString("\t") }
+            val branch = listOf("0", "6000", "0", "", "قبض", "0010", "2026-12-23", branchDeposit)
+            val lines = listOf(row, transfer, deposit, branch).joinToString("\n") {
+                it.joinToString("\t")
+            }
             file.writeText("$header\n$lines")
             val uri = Uri.fromFile(file)
             val model = CsvImportViewModel(application, SavedStateHandle())
@@ -171,6 +177,11 @@ class BankStatementImportTest : BaseTestWithRepository() {
             assertThat(savedDeposit.payeeName).isEqualTo("عبدالله أحمد محمد سالم")
             assertThat(savedDeposit.referenceNumber.orEmpty()).isEmpty()
             assertThat(savedDeposit.comment2).isEqualTo(walletDeposit)
+            val savedBranch = transactions.single { it.comment == "0010" }
+            assertImportedAmount(savedBranch.amount, "6000")
+            assertThat(savedBranch.payeeName).isEqualTo("محلمة رشيد قعيش - الروضة")
+            assertThat(savedBranch.referenceNumber.orEmpty()).isEmpty()
+            assertThat(savedBranch.comment2).isEqualTo(branchDeposit)
         } finally {
             file.delete()
         }

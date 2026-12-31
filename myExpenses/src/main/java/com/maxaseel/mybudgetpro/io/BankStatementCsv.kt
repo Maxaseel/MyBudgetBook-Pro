@@ -41,7 +41,7 @@ internal object BankStatementCsv {
     private val jeebDepositNamePattern = Regex(
         """(?<!\p{L})[اإ]لى\s+حساب\s+محفظة\s+جيب\s+مقابل\s+[اإ]يداع\s+نقدي""" +
             """(?=\s|\().*?(?<!\p{L})باسم\s*[:：]\s*""" +
-            """($NAME_WORD(?:\s+$NAME_WORD)*)\s+المبلغ\s*[:：]"""
+            """($NAME_WORD(?:(?:\s+|\s*[-–—]\s*)$NAME_WORD)*)\s+المبلغ\s*[:：]"""
     )
     private val namesWithoutReference = listOf(accountNamePattern, jeebDepositNamePattern)
     private const val RECHARGE_DESCRIPTION =
