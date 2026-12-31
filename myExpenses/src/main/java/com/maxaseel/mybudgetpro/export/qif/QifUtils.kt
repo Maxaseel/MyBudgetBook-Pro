@@ -24,41 +24,51 @@ object QifUtils {
     private val WHITESPACE_PATTERN = Pattern.compile("([\\s,])+")
     private val HOUR_DELIMITER_PATTERN = Pattern.compile(":")
     private val MONEY_PREFIX_PATTERN = Pattern.compile("\\D")
+    private val CSV_DIRECTION_MARKS = Regex("[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]")
+    private val CSV_TIME_PATTERN = Regex("""\d{1,2}:\d{2}(?::\d{2})?""")
     private val ISO_T_PATTERN = Regex("(\\d)T(\\d)")
 
     @JvmStatic
     fun trimFirstChar(s: String): String = if (s.length > 1) s.substring(1) else ""
 
     @JvmStatic
-    fun parseDate(sDateTime: String, format: QifDateFormat): Date {
+    fun parseDate(sDateTime: String, format: QifDateFormat): Date =
+        parseDateOrNull(sDateTime, format, strict = false) ?: Date()
+
+    internal fun parseCsvDate(sDateTime: String, format: QifDateFormat): Date? =
+        parseDateOrNull(sDateTime.replace(CSV_DIRECTION_MARKS, ""), format, strict = true)
+
+    private fun parseDateOrNull(sDateTime: String, format: QifDateFormat, strict: Boolean): Date? {
         val s = sDateTime.trim().replace(ISO_T_PATTERN, "$1 $2")
         return try {
-            parseDateInternal(s, format).time
+            parseDateInternal(s, format, strict).time
         } catch (_: IllegalArgumentException) {
             val dateTimeChunks = WHITESPACE_PATTERN.split(s).let {
                 if (isWeekday(it[0])) it.drop(1).toTypedArray() else it
             }
             // If we have at least 3 chunks, they might be the D, M, and Y parts
-            if (dateTimeChunks.size >= 3) {
+            if (dateTimeChunks.size >= 3 && (!strict || dateTimeChunks.size <= 4)) {
                 try {
                     // Join them back with a standard delimiter to reuse parseDateInternal logic
                     val datePart = dateTimeChunks.slice(0..2).joinToString("/")
-                    val cal = parseDateInternal(datePart, format)
+                    val cal = parseDateInternal(datePart, format, strict)
                     // If there's a 4th chunk, it's likely the time
                     if (dateTimeChunks.size > 3) {
+                        if (strict) require(CSV_TIME_PATTERN.matches(dateTimeChunks[3]))
                         val timeChunks = HOUR_DELIMITER_PATTERN.split(dateTimeChunks[3])
                         cal[Calendar.HOUR_OF_DAY] = parseInt(timeChunks, 0)
                         cal[Calendar.MINUTE] = parseInt(timeChunks, 1)
-                        cal[Calendar.SECOND] = parseInt(timeChunks, 2)
+                        cal[Calendar.SECOND] = if (strict && timeChunks.size == 2) 0 else parseInt(timeChunks, 2)
                     }
                     return cal.time
                 } catch (_: IllegalArgumentException) {
                 }
             }
             // Fallback for "DATE TIME" where DATE has no internal spaces
-            if (dateTimeChunks.size > 1) {
+            if (dateTimeChunks.size > 1 && (!strict || dateTimeChunks.size == 2)) {
                 try {
-                    val cal = parseDateInternal(dateTimeChunks[0], format)
+                    val cal = parseDateInternal(dateTimeChunks[0], format, strict)
+                    if (strict) require(CSV_TIME_PATTERN.matches(dateTimeChunks[1]))
                     val timeChunks = HOUR_DELIMITER_PATTERN.split(dateTimeChunks[1])
                     cal[Calendar.HOUR_OF_DAY] = parseIntSafe(timeChunks, 0)
                     cal[Calendar.MINUTE] = parseIntSafe(timeChunks, 1)
@@ -67,16 +77,19 @@ object QifUtils {
                 } catch (_: IllegalArgumentException) {
                 }
             }
-            Date()
+            null
         }
     }
 
-    fun parseDateInternal(sDateTime: String, format: QifDateFormat): Calendar {
+    fun parseDateInternal(sDateTime: String, format: QifDateFormat): Calendar =
+        parseDateInternal(sDateTime, format, strict = false)
+
+    private fun parseDateInternal(sDateTime: String, format: QifDateFormat, strict: Boolean): Calendar {
         val s = sDateTime.trim().trim('"') // Also trim quotes for CSV
 
         // 2. Handle pure numeric YYYYMMDD
         if (s.length == 8 && s.all { it.isDigit() }) {
-            val cal = Calendar.getInstance(Locale.US)
+            val cal = Calendar.getInstance(Locale.US).apply { isLenient = !strict }
             val y = s.substring(0, 4).toInt()
             val m = s.substring(4, 6).toInt()
             val d = s.substring(6, 8).toInt()
@@ -85,11 +98,12 @@ object QifUtils {
             return cal
         }
 
-        val cal = Calendar.getInstance()
+        val cal = Calendar.getInstance().apply { isLenient = !strict }
         var month: Int
         var day: Int
         var year: Int
         val dateChunks = DATE_DELIMITER_PATTERN.split(s)
+        if (strict) require(dateChunks.size == 3)
         when (format) {
             QifDateFormat.US -> {
                 month = parseMonth(dateChunks, 0)

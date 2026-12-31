@@ -1268,7 +1268,7 @@
     <string name="dashboard_calendar_error">Could not load calendar data</string>
     <string name="dashboard_overview_error">Could not load overview data</string>
     <string name="csv_ignore_existing_transactions">Allow importing duplicates</string>
-    <string name="csv_duplicates_skipped">Existing transactions skipped: %1$d</string>
+    <string name="csv_duplicates_skipped">Duplicates skipped (not imported): %1$d</string>
     <string name="dashboard_calendar_retry">Retry</string>
     <string name="dashboard_category_summary">Category summary</string>
     <string name="export_pdf_summary">PDF + category summary</string>

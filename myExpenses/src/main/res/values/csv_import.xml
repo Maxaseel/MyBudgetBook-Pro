@@ -57,4 +57,7 @@
     <string name="csv_skip_subcategory_message">Some rows have a subcategory without a main category. Those subcategory values will be ignored if you continue. Map a main category or edit the file to keep them.</string>
     <string name="csv_skip_subcategory">Ignore values and continue</string>
     <string name="csv_edit_mapping">Edit mapping</string>
+    <string name="csv_all_duplicates_title">No new transactions to import</string>
+    <string name="csv_some_duplicates_title">Duplicate transactions skipped</string>
+    <string name="csv_invalid_date">Invalid or missing date in CSV record %1$d, field “%2$s”. No transactions were imported. Check the date format or correct the file, then try again.</string>
 </resources>

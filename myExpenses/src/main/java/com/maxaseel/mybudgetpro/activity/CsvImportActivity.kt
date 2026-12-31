@@ -16,6 +16,7 @@ import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.fragment.CsvImportDataFragment
 import com.maxaseel.mybudgetpro.fragment.CsvImportParseFragment
 import com.maxaseel.mybudgetpro.injector
+import com.maxaseel.mybudgetpro.io.CsvInvalidDateException
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.model.ContribFeatureNotAvailableException
@@ -198,34 +199,32 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
                         recordUsage(ContribFeature.CSV_IMPORT)
                         mUsageRecorded = true
                     }
-                    val msg = StringBuilder()
-                    if (discardedRows > 0) {
-                        msg.append(
-                            " ${
-                                getString(
-                                    R.string.csv_import_records_discarded,
-                                    discardedRows
-                                )
-                            }"
-                        )
-                    }
-                    msg.append(
-                        resultList.joinToString(" ") {
-                            resources.getQuantityString(
-                                R.plurals.import_transactions_result,
-                                it.successCount,
-                                it.successCount,
-                                it.label
-                            )
-                        }
-                    )
                     val skipped = resultList.sumOf { it.skippedCount }
-                    if (skipped > 0) {
-                        msg.append("\n").append(getString(R.string.csv_duplicates_skipped, skipped))
+                    val allDuplicates = skipped > 0 && resultList.all { it.successCount == 0 }
+                    val lines = buildList {
+                        if (skipped > 0) add(getString(R.string.csv_duplicates_skipped, skipped))
+                        if (!allDuplicates) {
+                            resultList.filter { skipped == 0 || it.successCount > 0 }.forEach {
+                                add(resources.getQuantityString(
+                                    R.plurals.import_transactions_result,
+                                    it.successCount,
+                                    it.successCount,
+                                    it.label
+                                ))
+                            }
+                        }
+                        if (discardedRows > 0) {
+                            add(getString(R.string.csv_import_records_discarded, discardedRows))
+                        }
                     }
 
                     showMessage(
-                        msg,
+                        lines.joinToString("\n"),
+                        title = when {
+                            allDuplicates -> getString(R.string.csv_all_duplicates_title)
+                            skipped > 0 -> getString(R.string.csv_some_duplicates_title)
+                            else -> null
+                        },
                         neutral = MessageDialogFragment.nullButton(R.string.button_label_continue),
                         positive = MessageDialogFragment.Button(
                             R.string.button_label_close,
@@ -234,6 +233,12 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
                         )
                     )
                 }.onFailure {
+                    if (it is CsvInvalidDateException) {
+                        showMessage(
+                            getString(R.string.csv_invalid_date, it.recordNumber, getString(it.field))
+                        )
+                        return@observe
+                    }
                     if (it !is ContribFeatureNotAvailableException) {
                         CrashHandler.report(it)
                     }

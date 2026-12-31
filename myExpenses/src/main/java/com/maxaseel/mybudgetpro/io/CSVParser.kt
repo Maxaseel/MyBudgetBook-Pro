@@ -4,6 +4,7 @@ import android.content.Context
 import java.math.BigDecimal
 import java.time.LocalTime
 import java.util.Calendar
+import java.util.Date
 import org.apache.commons.csv.CSVRecord
 import org.apache.commons.text.StringTokenizer
 import org.apache.commons.text.matcher.StringMatcherFactory
@@ -63,6 +64,23 @@ class CSVParser(
             }
         }
         return amount
+    }
+
+    private fun parseMappedDate(
+        record: CSVRecord,
+        column: Int,
+        field: Int,
+        useStatementFormat: Boolean = false
+    ): Date {
+        val value = saveGetFromRecord(record, column)
+        return try {
+            if (useStatementFormat) ArabicStatementCsv.date(value)
+            else QifUtils.parseCsvDate(value, dateFormat)
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: java.time.DateTimeException) {
+            null
+        } ?: throw CsvInvalidDateException(record.recordNumber, field)
     }
 
     fun parse() {
@@ -158,32 +176,14 @@ class CSVParser(
                     }
                 }
             }
-            val dateRecord =
-                columnIndexDate.takeIf { it != -1 }?.let { saveGetFromRecord(record, it) }
-
-            val timeRecord =
-                columnIndexTime.takeIf { it != -1 }?.let { saveGetFromRecord(record, it) }
-            if (dateRecord != null && timeRecord == null) {
-                transaction.date(
-                    if (arabicStatement) ArabicStatementCsv.date(dateRecord)
-                    else QifUtils.parseDate(dateRecord, dateFormat)
-                )
+            val date = columnIndexDate.takeIf { it != -1 }?.let {
+                parseMappedDate(record, it, columnToFieldMap[it], arabicStatement)
             }
-            if (timeRecord != null) {
-                val cal = dateRecord?.let {
-                    try {
-                        QifUtils.parseDateInternal(dateRecord, dateFormat)
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-                    ?: Calendar.getInstance()
+            if (columnIndexTime != -1) {
+                val cal = Calendar.getInstance().apply { date?.let { time = it } }
                 try {
-                    LocalTime.parse(
-                        timeRecord,
-                        context.timeFormatter
-                    )
-                } catch (_: Exception) {
+                    LocalTime.parse(saveGetFromRecord(record, columnIndexTime), context.timeFormatter)
+                } catch (_: java.time.DateTimeException) {
                     null
                 }?.let {
                     cal[Calendar.HOUR_OF_DAY] = it.hour
@@ -191,17 +191,11 @@ class CSVParser(
                     cal[Calendar.SECOND] = it.second
                 }
                 transaction.date(cal.time)
+            } else {
+                date?.let(transaction::date)
             }
-            if (columnIndexValueDate != -1) {
-                transaction.valueDate(
-                    QifUtils.parseDate(
-                        saveGetFromRecord(
-                            record,
-                            columnIndexValueDate
-                        ),
-                        dateFormat
-                    )
-                )
+            if (columnIndexValueDate != -1 && saveGetFromRecord(record, columnIndexValueDate).isNotBlank()) {
+                transaction.valueDate(parseMappedDate(record, columnIndexValueDate, R.string.value_date))
             }
             if (columnIndexPayee != -1) {
                 saveGetFromRecord(record, columnIndexPayee).takeIf { it.isNotEmpty() }?.let {
@@ -259,3 +253,5 @@ class CSVParser(
         }
     }
 }
+
+internal class CsvInvalidDateException(val recordNumber: Long, val field: Int) : IllegalArgumentException()

@@ -6,6 +6,7 @@ import com.maxaseel.mybudgetpro.db2.Repository
 import com.maxaseel.mybudgetpro.db2.RepositoryTransaction
 import com.maxaseel.mybudgetpro.db2.entities.Transaction
 import com.maxaseel.mybudgetpro.db2.loadTransaction
+import com.maxaseel.mybudgetpro.io.ImportTransaction
 import com.maxaseel.mybudgetpro.provider.DataBaseAccount.Companion.uriBuilderForTransactionList
 import com.maxaseel.mybudgetpro.provider.KEY_PARENTID
 import com.maxaseel.mybudgetpro.provider.KEY_ROWID
@@ -43,14 +44,18 @@ internal class CsvDuplicateIndex(
             .add(transaction)
     }
 
-    fun contains(transaction: RepositoryTransaction, tagIds: List<Long>): Boolean =
+    fun contains(
+        transaction: RepositoryTransaction,
+        tagIds: List<Long>,
+        source: ImportTransaction
+    ): Boolean =
         candidates[epoch2LocalDate(transaction.data.date) to transaction.data.amount].orEmpty().any { existing ->
-            matches(existing, transaction.data) &&
+            matches(existing, transaction.data, source.category) &&
                 (R.string.tags !in mappedFields || existing.tagList.toSet() == tagIds.toSet()) &&
-                matchingDetails(existing, transaction)
+                matchingDetails(existing, transaction, source)
         }
 
-    private fun matches(existing: Transaction, incoming: Transaction): Boolean =
+    private fun matches(existing: Transaction, incoming: Transaction, sourceCategory: String?): Boolean =
         existing.accountId == incoming.accountId &&
             existing.amount == incoming.amount &&
             epoch2LocalDate(existing.date) == epoch2LocalDate(incoming.date) &&
@@ -64,16 +69,23 @@ internal class CsvDuplicateIndex(
             (R.string.reference_number !in mappedFields ||
                 existing.referenceNumber.orEmpty() == incoming.referenceNumber.orEmpty()) &&
             (R.string.method !in mappedFields || existing.methodId == incoming.methodId) &&
-            (R.string.category !in mappedFields || existing.categoryId == incoming.categoryId)
+            // A blank CSV category does not conflict with a later manual classification.
+            (R.string.category !in mappedFields || sourceCategory.isNullOrBlank() ||
+                existing.categoryId == incoming.categoryId)
 
-    private fun matchingDetails(existing: Transaction, incoming: RepositoryTransaction): Boolean {
+    private fun matchingDetails(
+        existing: Transaction,
+        incoming: RepositoryTransaction,
+        source: ImportTransaction
+    ): Boolean {
         if (incoming.splitParts == null && incoming.transferPeer == null) return true
         val full = repository.loadTransaction(existing.id)
         if (incoming.transferPeer != null && full.transferPeer?.amount != incoming.transferPeer.amount) return false
         if (incoming.splitParts != null) {
             val remaining = full.splitParts?.toMutableList() ?: return false
-            for (part in incoming.splitParts) {
-                val index = remaining.indexOfFirst { matches(it.data, part.data) }
+            for ((position, part) in incoming.splitParts.withIndex()) {
+                val sourceCategory = source.splits?.get(position)?.category
+                val index = remaining.indexOfFirst { matches(it.data, part.data, sourceCategory) }
                 if (index < 0) return false
                 remaining.removeAt(index)
             }

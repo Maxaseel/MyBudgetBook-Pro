@@ -743,9 +743,14 @@ class CsvImportDataFragment : Fragment() {
         val records = positions.map(rows::get)
         val headerCount = if (viewModel.headerLine in rows.indices || viewModel.bankStatement) 1 else 0
         val skipped = rows.size - headerCount - records.size
+        val host = activity as? CsvImportActivity ?: return
+        val duplicatePolicy = getString(
+            if (host.reviewAllowsDuplicates) R.string.csv_duplicate_policy_allow
+            else R.string.csv_duplicate_policy_skip
+        )
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.menu_import)
-            .setMessage(getString(R.string.csv_confirm_reviewed_import, records.size, skipped))
+            .setMessage(getString(R.string.csv_confirm_reviewed_import, records.size, skipped) + "\n\n" + duplicatePolicy)
             .setPositiveButton(R.string.menu_import) { _, _ ->
                 if (dataSet === rows) {
                     prefHandler.putString(

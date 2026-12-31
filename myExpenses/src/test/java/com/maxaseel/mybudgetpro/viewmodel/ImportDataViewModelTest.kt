@@ -20,6 +20,7 @@ import com.maxaseel.mybudgetpro.db2.findCategory
 import com.maxaseel.mybudgetpro.db2.findParty
 import com.maxaseel.mybudgetpro.db2.loadTransaction
 import com.maxaseel.mybudgetpro.db2.loadTransactions
+import com.maxaseel.mybudgetpro.db2.updateTransaction
 import com.maxaseel.mybudgetpro.export.CategoryInfo
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.io.CSVParser
@@ -119,6 +120,63 @@ class ImportDataViewModelTest : BaseViewModelTest() {
         assertThat(allowed.sumOf { it.skippedCount }).isEqualTo(0)
         assertThat(repository.loadTransactions(accountA, limit = null)).hasSize(4)
         assertThat(repository.loadTransactions(accountB, limit = null)).hasSize(2)
+    }
+
+    @Test
+    fun reimportWithBlankCategoryPreservesManuallyClassifiedTransaction() {
+        val account = insertAccount("Classified CSV", currency = testCurrency.code)
+        val model = CsvImportViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val mapping = intArrayOf(
+            R.string.date, R.string.payer_or_payee, R.string.reference_number,
+            R.string.amount, R.string.category, R.string.subcategory
+        )
+        val config = AccountConfiguration(account, testCurrency.code, AccountType.BANK)
+        fun import(category: String = "", subcategory: String = ""): ImportResult {
+            val rows = CSVFormat.DEFAULT.withDelimiter(';')
+                .parse("08/12/2026;Ali;001;-5.00;$category;$subcategory".reader()).records
+            return model.importData(rows, mapping, QifDateFormat.EU, false, config, uri)
+                .getOrAwaitValue(time = 15).getOrThrow().single()
+        }
+        assertThat(import()).isEqualTo(ImportResult("Classified CSV", 1, 0))
+        viewModel.insertCategories(setOf(CategoryInfo("Food > Bakery")), false, " > ")
+        val parent = checkNotNull(repository.findCategory("Food"))
+        val child = checkNotNull(repository.findCategory("Bakery", parent))
+        val saved = runBlocking { repository.loadTransactions(account).single() }
+        repository.updateTransaction(saved.copy(categoryId = child))
+
+        assertThat(import()).isEqualTo(ImportResult("Classified CSV", 0, 1))
+        val after = runBlocking { repository.loadTransactions(account).single() }
+        assertThat(after.id).isEqualTo(saved.id)
+        assertThat(after.categoryId).isEqualTo(child)
+        assertThat(import("Food", "Bakery")).isEqualTo(ImportResult("Classified CSV", 0, 1))
+        assertThat(import("Transport", "Bus")).isEqualTo(ImportResult("Classified CSV", 1, 0))
+    }
+
+    @Test
+    fun csvKeepsDatesWithDirectionMarksAndAbortsBeforeSavingInvalidDates() {
+        val account = insertAccount("CSV dates", currency = testCurrency.code)
+        val model = CsvImportViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val config = AccountConfiguration(account, testCurrency.code, AccountType.BANK)
+        val mapping = intArrayOf(R.string.date, R.string.amount)
+        fun import(text: String): Result<List<ImportResult>> {
+            val rows = CSVFormat.DEFAULT.withDelimiter(';').parse(text.reader()).records.drop(1)
+            return model.importData(rows, mapping, QifDateFormat.EU, false, config, uri)
+                .getOrAwaitValue(time = 15)
+        }
+        val marked = "Date;Amount\n23\u200f/12\u200f/2026;-5\n30\u200f/12\u200f/2026;-6"
+        for (badDate in listOf("not a date", "", "31/02/2026")) {
+            val error = import("$marked\n$badDate;-7").exceptionOrNull()
+                as com.maxaseel.mybudgetpro.io.CsvInvalidDateException
+            assertThat(error.recordNumber).isEqualTo(4L)
+            assertThat(error.field).isEqualTo(R.string.date)
+            assertThat(runBlocking { repository.loadTransactions(account) }).isEmpty()
+        }
+
+        assertThat(import(marked).getOrThrow().single().successCount).isEqualTo(2)
+        val dates = runBlocking { repository.loadTransactions(account) }.map { epoch2LocalDate(it.date) }
+        assertThat(dates).containsExactly(LocalDate.of(2026, 12, 23), LocalDate.of(2026, 12, 30))
     }
 
     @Before

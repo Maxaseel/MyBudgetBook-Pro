@@ -57,4 +57,7 @@
     <string name="csv_skip_subcategory_message">تحتوي بعض الصفوف على فئة فرعية دون فئة رئيسية. ستُتجاهل الفئات الفرعية لهذه الصفوف عند المتابعة. اربط الفئة الرئيسية أو عدّل الملف للاحتفاظ بها.</string>
     <string name="csv_skip_subcategory">تجاهل القيم والمتابعة</string>
     <string name="csv_edit_mapping">تعديل الربط</string>
+    <string name="csv_all_duplicates_title">لا توجد معاملات جديدة للاستيراد</string>
+    <string name="csv_some_duplicates_title">تم تخطّي معاملات مكررة</string>
+    <string name="csv_invalid_date">تعذّرت قراءة التاريخ أو أنه فارغ في سجل CSV رقم %1$d، في حقل «%2$s». لم تُستورد أي معاملات. راجع صيغة التاريخ أو صحّح الملف ثم أعد المحاولة.</string>
 </resources>

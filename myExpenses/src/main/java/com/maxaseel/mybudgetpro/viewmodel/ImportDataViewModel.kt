@@ -241,7 +241,7 @@ abstract class ImportDataViewModel(application: Application) :
             }
             val toInsert = transaction.toTransaction(account, currencyUnit, autofill)
             val tagIds = transaction.tags.orEmpty().mapNotNull { tag -> tagToId[tag] }
-            if (existing?.contains(toInsert, tagIds) == true) {
+            if (existing?.contains(toInsert, tagIds, transaction) == true) {
                 skipped++
                 continue
             }

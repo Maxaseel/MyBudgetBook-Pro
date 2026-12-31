@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.Spinner
 import androidx.appcompat.app.AlertDialog
+import androidx.fragment.app.DialogFragment
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.viewpager2.widget.ViewPager2
@@ -48,6 +49,7 @@ class CsvImportFileAccountTest : BaseTestWithRepository() {
         file.writeText(
             "التاريخ;الاسم;رقم الحوالة;الفئة الرئيسية;فئة فرعية;الحساب;المبلغ;ملاحظات\n" +
                 "23/12/2026;New payee;;;;New file account;$newAmount;First\n" +
+                "23/12/2026;Existing payee;;;;Existing file account;$existingAmount;Second\n" +
                 "23/12/2026;Existing payee;;;;Existing file account;$existingAmount;Second\n"
         )
         try {
@@ -141,6 +143,28 @@ class CsvImportFileAccountTest : BaseTestWithRepository() {
                         repository.loadTransactions(created).size == 1 && repository.loadTransactions(existing).size == 1
                     }
                 }
+                fun awaitDuplicateSummary(title: Int, skipped: Int) {
+                    awaitCondition { activity ->
+                        val result = activity.supportFragmentManager.findFragmentByTag("MESSAGE") as? DialogFragment
+                        result?.dialog?.isShowing == true
+                    }
+                    scenario.onActivity { activity ->
+                        val result = activity.supportFragmentManager.findFragmentByTag("MESSAGE") as DialogFragment
+                        assertThat(result.requireArguments().getCharSequence("message").toString())
+                            .contains(activity.getString(R.string.csv_duplicates_skipped, skipped))
+                        assertThat(result.requireArguments().getCharSequence("title").toString())
+                            .isEqualTo(activity.getString(title))
+                        (result.requireDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+                    }
+                    awaitCondition { it.supportFragmentManager.findFragmentByTag("MESSAGE") == null }
+                }
+                awaitDuplicateSummary(R.string.csv_some_duplicates_title, 1)
+                scenario.onActivity { it.findViewById<View>(R.id.csvReviewImport).performClick() }
+                scenario.onActivity {
+                    (ShadowDialog.getLatestDialog() as AlertDialog)
+                        .getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                }
+                awaitDuplicateSummary(R.string.csv_all_duplicates_title, 3)
                 assertThat(repository.loadAccount(created)!!.currency).isEqualTo(currency)
                 assertThat(repository.findAnyOpenByLabel("Existing file account")).isEqualTo(existing)
                 runBlocking {
