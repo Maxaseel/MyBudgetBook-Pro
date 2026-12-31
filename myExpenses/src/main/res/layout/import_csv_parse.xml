@@ -13,147 +13,254 @@
   You should have received a copy of the GNU General Public License
   along with My Expenses.  If not, see <http://www.gnu.org/licenses/>.
 -->
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:layout_weight="1">
+    android:orientation="vertical">
 
-    <TableLayout
-        android:id="@+id/Table"
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/csvSetupScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/padding_form">
+
+            <LinearLayout
+                android:id="@+id/csvFileStep"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:paddingVertical="8dp"
+                    android:text="@string/csv_step_file"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
+
+                <TextView
+                    android:id="@+id/csvSelectedFile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="middle"
+                    android:maxLines="1"
+                    android:paddingVertical="4dp"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/csvChooseFile"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/csv_choose_file" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/browseCsvFolder"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/csv_browse_folder" />
+
+                <EditText
+                    android:id="@+id/csvFileSearch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/csv_search_files"
+                    android:inputType="text"
+                    android:singleLine="true"
+                    android:visibility="gone" />
+
+                <TableLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone">
+
+                    <include layout="@layout/filename" />
+                </TableLayout>
+
+                <LinearLayout
+                    android:id="@+id/csvFolderControls"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/csvFileCount"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/csvSortFiles"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/csv_sort_by_name" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/csvRefreshFiles"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/csv_refresh_files" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/csvFolderEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingVertical="12dp"
+                    android:text="@string/csv_folder_empty"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/csvFolderFiles"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+            </LinearLayout>
+
+            <TableLayout
+                android:id="@+id/Table"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:shrinkColumns="*"
+                android:stretchColumns="*"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:paddingVertical="8dp"
+                    android:text="@string/csv_step_settings"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
+
+                <TextView
+                    android:id="@+id/csvSourceType"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingVertical="8dp"
+                    android:text="@string/csv_type_generic"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/csvChangeFile"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/csv_change_file" />
+
+                <include
+                    android:id="@+id/AccountTable"
+                    layout="@layout/import_account" />
+
+                <TextView
+                    android:id="@+id/csvSettingsHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingVertical="8dp"
+                    android:text="@string/csv_account_help"
+                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+                <TableLayout
+                    android:id="@+id/csvStatementOptions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingTop="8dp"
+                        android:text="@string/bank_statement_options" />
+
+                    <EditText
+                        android:id="@+id/bankStatementCategory"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/bank_statement_category"
+                        android:inputType="textCapSentences"
+                        android:singleLine="true" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/bankStatementChooseCategory"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/bank_statement_choose_category" />
+
+                    <CheckBox
+                        android:id="@+id/bankStatementKeepNotes"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/bank_statement_keep_notes" />
+
+                </TableLayout>
+
+                <CheckBox
+                    android:id="@+id/ignoreExistingTransactions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="false"
+                    android:text="@string/csv_ignore_existing_transactions" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/csvApplyProfile"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/csv_apply_profile" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/csvSaveProfile"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/csv_save_profile" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/csvAdvancedToggle"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/csv_import_options" />
+
+                <TableLayout
+                    android:id="@+id/csvAdvancedOptions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:shrinkColumns="*"
+                    android:stretchColumns="*"
+                    android:visibility="gone">
+
+                    <include android:id="@+id/EncodingTable" layout="@layout/encoding" />
+
+                    <TableRow>
+                        <TextView style="@style/FormLabel" android:text="@string/pref_csv_import_delimiter" />
+                        <Spinner android:id="@+id/Delimiter" style="@style/FormField"
+                            android:entries="@array/pref_csv_import_delimiter_entries" />
+                    </TableRow>
+
+                    <include android:id="@+id/DateFormatTable" layout="@layout/date_format" />
+                    <include android:id="@+id/AutoFillTable" layout="@layout/import_auto_fill" />
+                </TableLayout>
+
+            </TableLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/csvSetupContinue"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="@dimen/padding_form"
-        android:shrinkColumns="*"
-        android:stretchColumns="*">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/browseCsvFolder"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="start|center_vertical"
-            android:text="@string/csv_browse_folder" />
-
-        <include
-            android:id="@+id/AccountTable"
-            layout="@layout/import_account" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="8dp"
-            android:text="@string/bank_statement_options" />
-
-        <EditText
-            android:id="@+id/bankStatementCategory"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/bank_statement_category"
-            android:inputType="textCapSentences"
-            android:singleLine="true" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/bankStatementChooseCategory"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/bank_statement_choose_category" />
-
-        <CheckBox
-            android:id="@+id/bankStatementKeepNotes"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/bank_statement_keep_notes" />
-
-        <CheckBox
-            android:id="@+id/ignoreExistingTransactions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:checked="false"
-            android:text="@string/csv_ignore_existing_transactions" />
-
-        <TextView
-            android:id="@+id/csvSelectedFile"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="middle"
-            android:maxLines="1"
-            android:paddingVertical="4dp"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-            android:visibility="gone" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/csvAdvancedToggle"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/csv_import_options" />
-
-        <TableLayout
-            android:id="@+id/csvAdvancedOptions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:shrinkColumns="*"
-            android:stretchColumns="*"
-            android:visibility="gone">
-
-            <include layout="@layout/filename" />
-
-            <include android:id="@+id/EncodingTable" layout="@layout/encoding" />
-
-            <TableRow>
-                <TextView style="@style/FormLabel" android:text="@string/pref_csv_import_delimiter" />
-                <Spinner android:id="@+id/Delimiter" style="@style/FormField"
-                    android:entries="@array/pref_csv_import_delimiter_entries" />
-            </TableRow>
-
-            <include android:id="@+id/DateFormatTable" layout="@layout/date_format" />
-            <include android:id="@+id/AutoFillTable" layout="@layout/import_auto_fill" />
-        </TableLayout>
-
-        <LinearLayout
-            android:id="@+id/csvFolderControls"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/csvFileCount"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/csvSortFiles"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/csv_sort_by_name" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/csvRefreshFiles"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/csv_refresh_files" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/csvFolderEmpty"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="12dp"
-            android:text="@string/csv_folder_empty"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:id="@+id/csvFolderFiles"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-
-    </TableLayout>
-</androidx.core.widget.NestedScrollView>
+        android:layout_marginHorizontal="@dimen/padding_form"
+        android:text="@string/csv_analyze_file" />
+</LinearLayout>

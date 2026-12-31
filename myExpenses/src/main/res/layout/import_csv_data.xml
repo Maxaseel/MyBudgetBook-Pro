@@ -9,55 +9,133 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:text="@string/no_data" />
+        android:padding="@dimen/padding_form"
+        android:text="@string/csv_review_empty" />
 
-    <com.maxaseel.mybudgetpro.ui.NestedScrollableHost
+    <LinearLayout
+        android:id="@+id/csvReviewPanel"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <HorizontalScrollView
-            android:id="@+id/scrollHorizontal"
+        <TextView
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:fillViewport="true">
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            android:paddingHorizontal="@dimen/padding_form"
+            android:paddingTop="8dp"
+            android:text="@string/csv_step_review"
+            android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
 
-            <LinearLayout
-                android:id="@+id/scroll_view_container"
-                android:layout_width="wrap_content"
+        <TextView
+            android:id="@+id/csvReviewSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/padding_form"
+            android:paddingVertical="4dp" />
+        <TextView
+            android:id="@+id/csvDuplicatePolicy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/padding_form"
+            android:paddingVertical="4dp" />
+        <TextView
+            android:id="@+id/bankStatementPreviewHelp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/padding_form"
+            android:paddingVertical="4dp" />
+        <LinearLayout
+            android:id="@+id/csvReviewControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/csvReviewIssues"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/csv_show_issues" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/csvReviewToggle"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/csv_show_table" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/csvCards"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical">
+                android:visibility="gone"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
-                <TextView
-                    android:id="@+id/bankStatementPreviewHelp"
+            <TextView
+                android:id="@+id/csvIssuesEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/padding_form"
+                android:text="@string/csv_no_issues"
+                android:visibility="gone" />
+
+            <com.maxaseel.mybudgetpro.ui.NestedScrollableHost
+                android:id="@+id/csvTablePreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <HorizontalScrollView
+                    android:id="@+id/scrollHorizontal"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:padding="8dp"
-                    android:text="@string/bank_statement_preview_help"
-                    android:visibility="gone" />
-
-                <LinearLayout
-                    android:id="@+id/header_line"
-                    android:layout_width="match_parent"
-                    android:layout_height="64sp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="@dimen/csv_import_checkbox_column_width"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:gravity="center"
-                        android:text="@string/select"
-                        android:textSize="@dimen/csv_import_header_text_size" />
-                </LinearLayout>
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/my_recycler_view"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:clipToPadding="false"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
-            </LinearLayout>
-        </HorizontalScrollView>
-    </com.maxaseel.mybudgetpro.ui.NestedScrollableHost>
+                    android:fillViewport="true">
+
+                    <LinearLayout
+                        android:id="@+id/scroll_view_container"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/header_line"
+                            android:layout_width="match_parent"
+                            android:layout_height="64sp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="@dimen/csv_import_checkbox_column_width"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="center"
+                                android:gravity="center"
+                                android:text="@string/select"
+                                android:textSize="@dimen/csv_import_header_text_size" />
+                        </LinearLayout>
+
+                        <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/my_recycler_view"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:clipToPadding="false"
+                            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+                    </LinearLayout>
+                </HorizontalScrollView>
+            </com.maxaseel.mybudgetpro.ui.NestedScrollableHost>
+        </FrameLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/csvReviewImport"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/padding_form"
+            android:text="@string/menu_import" />
+    </LinearLayout>
 </ViewSwitcher>

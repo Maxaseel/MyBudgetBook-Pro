@@ -56,7 +56,7 @@
     <string name="csv_browse_folder">اختر مجلد CSV</string>
     <string name="csv_selected_folder">المجلد: %1$s</string>
     <string name="csv_selected_file">الملف المختار: %1$s</string>
-    <string name="csv_import_options">خيارات الاستيراد واختيار ملف</string>
+    <string name="csv_import_options">إعدادات متقدمة</string>
     <string name="csv_refresh_files">تحديث</string>
     <string name="csv_folder_permission_error">تعذّر حفظ صلاحية الوصول إلى المجلد. اختره مجددًا.</string>
     <string name="csv_folder_unavailable">تعذّر فتح هذا المجلد أو الملف.</string>

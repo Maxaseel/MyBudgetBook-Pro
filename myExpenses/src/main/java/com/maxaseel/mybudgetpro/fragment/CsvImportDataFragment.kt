@@ -8,9 +8,6 @@ import android.text.TextUtils
 import android.util.SparseBooleanArray
 import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
@@ -25,7 +22,6 @@ import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
-import androidx.core.view.updatePadding
 import androidx.core.widget.TextViewCompat
 import androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_UNIFORM
 import androidx.fragment.app.Fragment
@@ -40,11 +36,13 @@ import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.CsvImportActivity
 import com.maxaseel.mybudgetpro.activity.ProtectedFragmentActivity
+import com.maxaseel.mybudgetpro.databinding.CsvStatementReviewCardBinding
 import com.maxaseel.mybudgetpro.databinding.ImportCsvDataBinding
 import com.maxaseel.mybudgetpro.databinding.ImportCsvDataRowBinding
 import com.maxaseel.mybudgetpro.dialog.ConfirmationDialogFragment
 import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
 import com.maxaseel.mybudgetpro.io.BankStatementCsv
+import com.maxaseel.mybudgetpro.io.CsvImportReview
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.util.Utils
@@ -97,6 +95,16 @@ class CsvImportDataFragment : Fragment() {
     private var checkboxColumnWidth = 0
     private var cellMargin = 0
     private var spinnerRightPadding = 0
+    private var showTable = false
+    private var showIssues = false
+    private val emptyReview = CsvImportReview(emptyList(), emptyMap())
+    private var review = emptyReview
+
+    private val statementFields = listOf(
+        R.string.date, R.string.payer_or_payee, R.string.reference_number, R.string.category,
+        R.string.subcategory, R.string.account, R.string.amount, R.string.notes, R.string.notes_2,
+        R.string.csv_original_text
+    )
 
     @Inject
     lateinit var prefHandler: PrefHandler
@@ -107,7 +115,6 @@ class CsvImportDataFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         (requireActivity().application as MyApplication).appComponent.inject(this)
-        setHasOptionsMenu(true)
         cellMinWidth = resources.getDimensionPixelSize(R.dimen.csv_import_header_text_size) * 8
         checkboxColumnWidth =
             resources.getDimensionPixelSize(R.dimen.csv_import_checkbox_column_width)
@@ -115,13 +122,7 @@ class CsvImportDataFragment : Fragment() {
         spinnerRightPadding =
             resources.getDimensionPixelSize(R.dimen.csv_import_spinner_right_padding)
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.dataFlow.collect {
-                    setData(it)
-                }
-            }
-        }
+
     }
 
     override fun onCreateView(
@@ -145,6 +146,20 @@ class CsvImportDataFragment : Fragment() {
         // in content do not change the layout size of the RecyclerView
         // http://www.vogella.com/tutorials/AndroidRecyclerView/article.html
         binding.myRecyclerView.setHasFixedSize(true)
+        binding.csvCards.adapter = StatementCardsAdapter()
+        showTable = savedInstanceState?.getBoolean("csv_review_table") == true
+        showIssues = savedInstanceState?.getBoolean("csv_review_issues") == true
+        binding.csvReviewToggle.setOnClickListener {
+            showTable = !showTable
+            if (showTable) showIssues = false
+            renderReview()
+        }
+        binding.csvReviewIssues.setOnClickListener {
+            showIssues = !showIssues
+            showTable = false
+            renderReview()
+        }
+        binding.csvReviewImport.setOnClickListener { requestImport() }
 
         return binding.root
     }
@@ -156,30 +171,29 @@ class CsvImportDataFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.scrollViewContainer) { v, insets ->
-            val systemBarsAndCutouts = insets.getInsets(
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val safe = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-
-            v.updatePadding(
-                left = systemBarsAndCutouts.left,
-                right = systemBarsAndCutouts.right
-            )
-
-            insets
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(binding.myRecyclerView) { v, insets ->
-            val navigationInsets = insets.getInsets(
-                WindowInsetsCompat.Type.navigationBars()
-            )
-
-            v.updatePadding(
-                bottom = navigationInsets.bottom
-            )
-
+            v.setPadding(safe.left, 0, safe.right, safe.bottom)
             WindowInsetsCompat.CONSUMED
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.dataFlow.collect(::setData)
+            }
+        }
     }
+
+    override fun onResume() {
+        super.onResume()
+        if (dataSet.isNotEmpty()) renderReview()
+    }
+
+    fun onImportBusyChanged() {
+        if (_binding != null && dataSet.isNotEmpty()) renderReview()
+    }
+
 
     private fun createFieldAdapter(): ArrayAdapter<Pair<Int, String?>> {
         return object : ArrayAdapter<Pair<Int, String?>>(
@@ -216,10 +230,11 @@ class CsvImportDataFragment : Fragment() {
                 if (viewModel.bankSourceUnavailable) {
                     R.string.bank_statement_source_unavailable
                 } else {
-                    R.string.no_data
+                    R.string.csv_review_empty
                 }
             )
             binding.switcher.displayedChild = 0
+            review = emptyReview
             return
         }
         binding.switcher.displayedChild = 1
@@ -265,6 +280,10 @@ class CsvImportDataFragment : Fragment() {
                 setHeader(it)
             }
         }
+        review = CsvImportReview.build(
+            data, viewModel.headerLine, viewModel.bankStatement, viewModel::isSelected
+        )
+        renderReview()
     }
 
     private fun availableFields(): List<Pair<Int, String?>> {
@@ -336,6 +355,7 @@ class CsvImportDataFragment : Fragment() {
                 (binding.headerLine.getChildAt(j + 1) as Spinner).setSelection(position)
             }
         }
+        updateSelectedRows()
     }
 
     private inner class MyAdapter :
@@ -387,6 +407,7 @@ class CsvImportDataFragment : Fragment() {
                 viewModel.unselectRow(position)
             }
             notifyItemChanged(position)
+            updateSelectedRows()
         }
 
         inner class ViewHolder(val itemBinding: ImportCsvDataRowBinding) :
@@ -463,29 +484,152 @@ class CsvImportDataFragment : Fragment() {
         override fun getItemViewType(position: Int) = if (position == viewModel.headerLine) 0 else 1
     }
 
-    private fun showStatementCell(record: CSVRecord, position: Int, column: Int) {
-        val title = dataSet.first().get(column)
-        val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(title)
-        when {
-            BankStatementCsv.isEditableColumn(column) -> {
-                val input = EditText(requireContext()).apply {
-                    setText(record[column])
-                    setSelection(text.length)
+    private fun updateSelectedRows() {
+        review = review.copy(selected = dataSet.indices.filter { position ->
+            position != viewModel.headerLine && (!viewModel.bankStatement || position > 0) &&
+                viewModel.isSelected(position)
+        })
+        renderReview()
+    }
+
+    private fun renderReview() {
+        if (dataSet.isEmpty()) return
+        val statement = viewModel.bankStatement
+        val cards = statement && !showTable
+        binding.csvReviewControls.isVisible = statement
+        binding.csvCards.isVisible = cards
+        binding.csvTablePreview.isVisible = !cards
+        val totalRows = dataSet.size - if (viewModel.headerLine in dataSet.indices || statement) 1 else 0
+        binding.csvReviewSummary.text = if (statement) {
+            getString(
+                R.string.csv_statement_review_summary,
+                review.selectedReady.size,
+                review.selectedIssues.size,
+                totalRows - review.selected.size
+            )
+        } else getString(R.string.csv_selected_summary, review.selected.size, totalRows)
+        val host = activity as? CsvImportActivity
+        binding.csvDuplicatePolicy.setText(
+            if (host?.reviewAllowsDuplicates == true) R.string.csv_duplicate_policy_allow
+            else R.string.csv_duplicate_policy_skip
+        )
+        binding.csvReviewToggle.setText(if (cards) R.string.csv_show_table else R.string.csv_show_cards)
+        binding.csvReviewIssues.setText(if (showIssues) R.string.csv_show_all_rows else R.string.csv_show_issues)
+        binding.csvReviewImport.isEnabled = review.selected.isNotEmpty() && host?.idle == true
+        binding.csvReviewImport.setText(
+            if (review.selectedIssues.isNotEmpty()) R.string.csv_review_selected_issues
+            else R.string.menu_import
+        )
+        if (statement && !viewModel.bankSourceChanged) {
+            binding.bankStatementPreviewHelp.setText(
+                if (cards) R.string.csv_card_review_help else R.string.bank_statement_preview_help
+            )
+        }
+        val adapter = binding.csvCards.adapter as StatementCardsAdapter
+        if (cards) {
+            adapter.submit(
+                dataSet.indices.drop(1).filter { !showIssues || review.issues.containsKey(it) }
+            )
+        }
+        binding.csvIssuesEmpty.isVisible = cards && showIssues && adapter.itemCount == 0
+    }
+
+    private inner class StatementCardsAdapter : RecyclerView.Adapter<StatementCardsAdapter.Holder>() {
+        private var positions = emptyList<Int>()
+
+        inner class Holder(val card: CsvStatementReviewCardBinding) : RecyclerView.ViewHolder(card.root)
+
+        @Suppress("NotifyDataSetChanged")
+        fun submit(next: List<Int>) {
+            positions = next
+            notifyDataSetChanged()
+        }
+
+        override fun getItemCount() = positions.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
+            CsvStatementReviewCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        )
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val index = positions[position]
+            val record = dataSet[index]
+            val issues = review.issues[index].orEmpty()
+            val editableIssue = issues.firstOrNull(BankStatementCsv::isEditableColumn)
+            with(holder.card) {
+                csvCardSelection.setOnCheckedChangeListener(null)
+                csvCardSelection.text = record[1].ifBlank { getString(R.string.csv_missing_name) }
+                csvCardSelection.isChecked = viewModel.isSelected(index)
+                csvCardSelection.setOnCheckedChangeListener { _, checked ->
+                    if (checked) viewModel.selectRow(index) else viewModel.unselectRow(index)
+                    binding.myRecyclerView.adapter?.notifyItemChanged(index)
+                    updateSelectedRows()
                 }
-                dialog.setView(input)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                csvCardDetails.text = getString(R.string.csv_card_details, record[0], record[6])
+                csvCardStatus.text = if (issues.isEmpty()) {
+                    getString(R.string.csv_card_ready, index + 1)
+                } else {
+                    getString(R.string.csv_card_needs_review, index + 1, issueNames(issues))
+                }
+                csvCardStatus.setTextColor(MaterialColors.getColor(
+                    csvCardStatus,
+                    if (issues.isEmpty()) com.google.android.material.R.attr.colorOnSurface
+                    else androidx.appcompat.R.attr.colorError
+                ))
+                csvCardCorrect.isVisible = editableIssue != null
+                csvCardCorrect.setOnClickListener {
+                    editableIssue?.let { showStatementCell(record, index, it) }
+                }
+                csvCardEdit.setOnClickListener { showStatementFields(record, index) }
+            }
+        }
+    }
+
+    private fun issueNames(issues: Set<Int>) =
+        issues.joinToString(getString(R.string.csv_list_separator)) { getString(statementFields[it]) }
+
+    private fun showStatementFields(record: CSVRecord, position: Int) {
+        val options = statementFields.mapIndexed { index, label ->
+            getString(R.string.csv_field_value, getString(label), record[index].ifBlank { "—" })
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.csv_review_row_number, position + 1))
+            .setItems(options) { _, column -> showStatementCell(record, position, column) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showStatementCell(record: CSVRecord, position: Int, column: Int) {
+        val title = getString(statementFields[column])
+        val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(title)
+        if (BankStatementCsv.isEditableColumn(column)) {
+            val input = EditText(requireContext()).apply {
+                hint = title
+                setText(record[column])
+                setSelection(text.length)
+            }
+            val original = TextView(requireContext()).apply {
+                text = getString(R.string.csv_original_text_with_value, record[BankStatementCsv.ORIGINAL_NOTES_COLUMN])
+            }
+            val content = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                val margin = resources.getDimensionPixelSize(R.dimen.padding_form)
+                setPaddingRelative(margin, 0, margin, margin)
+                addView(input)
+                addView(original)
+            }
+            val scroll = android.widget.ScrollView(requireContext()).apply { addView(content) }
+            dialog.setView(scroll)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    if (dataSet.getOrNull(position) == record) {
                         viewModel.mapping = currentColumnPositions()
                         viewModel.editStatementCell(position, column, input.text.toString())
                     }
-                    .setNegativeButton(android.R.string.cancel, null).show()
-            }
-
-            column == BankStatementCsv.ORIGINAL_NOTES_COLUMN ->
-                dialog.setMessage(record[column])
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
-
-            else -> (requireActivity() as ProtectedFragmentActivity).showSnackBar(record[column])
+                }
+                .setNegativeButton(android.R.string.cancel, null).show()
+        } else {
+            dialog.setMessage(record[column].ifBlank { getString(R.string.bank_statement_select_account) })
+                .setPositiveButton(android.R.string.ok, null).show()
         }
     }
 
@@ -495,51 +639,60 @@ class CsvImportDataFragment : Fragment() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        viewModel.mapping = currentColumnPositions()
+        if (dataSet.isNotEmpty()) viewModel.mapping = currentColumnPositions()
+        outState.putBoolean("csv_review_table", showTable)
+        outState.putBoolean("csv_review_issues", showIssues)
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        inflater.inflate(R.menu.csv_import, menu)
-    }
-
-    @Deprecated("Deprecated in Java")
-    // Return early when preview validation blocks the import action.
-    @Suppress("ReturnCount")
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.IMPORT_COMMAND) {
-            if (dataSet.isEmpty()) {
-                (requireActivity() as ProtectedFragmentActivity).showSnackBar(R.string.no_data)
-                return true
+    private fun requestImport() {
+        if (dataSet.isEmpty() || review.selected.isEmpty()) return
+        val mapping = selectedFieldMapping()
+        if (!validateMapping(mapping)) return
+        val selectedIssues = review.selectedIssues
+        if (selectedIssues.isEmpty()) {
+            confirmImport(review.selected, mapping)
+            return
+        }
+        val first = selectedIssues.first()
+        val fields = review.issues.getValue(first)
+        val ready = review.selectedReady
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.csv_review_selected_issues)
+            .setMessage(getString(R.string.csv_review_issue_message, first + 1, issueNames(fields)))
+            .setPositiveButton(R.string.csv_correct_field) { _, _ ->
+                val record = dataSet.getOrNull(first) ?: return@setPositiveButton
+                val column = fields.firstOrNull(BankStatementCsv::isEditableColumn)
+                if (column == null) showStatementFields(record, first)
+                else showStatementCell(record, first, column)
             }
-            val columnToFieldMap = selectedFieldMapping()
-            if (validateMapping(columnToFieldMap)) {
-                if (viewModel.bankStatement) {
-                    val invalid = dataSet.indices.firstOrNull { index ->
-                        viewModel.isSelected(index) &&
-                            BankStatementCsv.invalidColumn(dataSet[index]) != null
-                    }
-                    if (invalid != null) {
-                        (requireActivity() as ProtectedFragmentActivity).showSnackBar(
-                            getString(R.string.bank_statement_invalid_row, invalid + 1)
-                        )
-                        binding.myRecyclerView.scrollToPosition(invalid)
-                        return true
-                    }
-                }
-                prefHandler.putString(
-                    PrefKey.CSV_IMPORT_HEADER_TO_FIELD_MAP,
-                    header2FieldMap.toString()
-                )
-                val selectedData = dataSet.filterIndexed { index, _ -> viewModel.isSelected(index) }
-                (activity as? CsvImportActivity)?.importData(
-                    selectedData,
-                    columnToFieldMap,
-                    dataSet.size - selectedData.size
-                )
+            .setNegativeButton(android.R.string.cancel, null)
+        if (ready.isNotEmpty()) {
+            dialog.setNeutralButton(R.string.csv_import_ready_only) { _, _ ->
+                confirmImport(ready, mapping)
             }
         }
-        return super.onOptionsItemSelected(item)
+        dialog.show()
+    }
+
+    private fun confirmImport(positions: List<Int>, mapping: IntArray) {
+        val rows = dataSet
+        val records = positions.map(rows::get)
+        val headerCount = if (viewModel.headerLine in rows.indices || viewModel.bankStatement) 1 else 0
+        val skipped = rows.size - headerCount - records.size
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.menu_import)
+            .setMessage(getString(R.string.csv_confirm_reviewed_import, records.size, skipped))
+            .setPositiveButton(R.string.menu_import) { _, _ ->
+                if (dataSet === rows) {
+                    prefHandler.putString(
+                        PrefKey.CSV_IMPORT_HEADER_TO_FIELD_MAP,
+                        header2FieldMap.toString()
+                    )
+                    (activity as? CsvImportActivity)?.importData(records, mapping, skipped)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun selectedFieldMapping(): IntArray {

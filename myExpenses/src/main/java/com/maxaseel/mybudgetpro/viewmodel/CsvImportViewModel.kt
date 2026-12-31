@@ -147,6 +147,13 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
             savedStateHandle.set(KEY_MAPPING, value)
         }
 
+    // The review screen must not save against a different file or destination.
+    var reviewSettings: ArrayList<String>?
+        get() = savedStateHandle.get<ArrayList<String>>("CSV_REVIEW_SETTINGS")
+        set(value) {
+            savedStateHandle["CSV_REVIEW_SETTINGS"] = value
+        }
+
     var uri: Uri?
         get() = savedStateHandle.get<Uri>("uri")
         set(value) {

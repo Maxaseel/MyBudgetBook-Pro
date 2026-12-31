@@ -2,8 +2,6 @@ package com.maxaseel.mybudgetpro.activity
 
 import android.net.Uri
 import android.os.Bundle
-import android.view.Menu
-import android.widget.AdapterView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.viewpager2.widget.ViewPager2
@@ -61,20 +59,13 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
             }
         }
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
+        binding.viewPager.isUserInputEnabled = false
         binding.viewPager.registerOnPageChangeCallback(object :
             ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 onBackPressedCallback.isEnabled = position > 0
             }
         })
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        val allowed = parseFragment?.isReady == true && idle
-        menu.findItem(R.id.PARSE_COMMAND)?.isEnabled = allowed
-        menu.findItem(R.id.IMPORT_COMMAND)?.isEnabled = allowed
-        super.onPrepareOptionsMenu(menu)
-        return true
     }
 
     override fun dispatchCommand(command: Int, tag: Any?) = when {
@@ -105,8 +96,8 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
     override fun getItemCount() = 2
 
     override fun getTitle(position: Int) = when (position) {
-        0 -> getString(R.string.menu_parse)
-        1 -> getString(R.string.preview)
+        0 -> getString(R.string.csv_setup_tab)
+        1 -> getString(R.string.csv_review_tab)
         else -> throw IllegalArgumentException()
     }
 
@@ -122,17 +113,22 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
     private fun showProgress() {
         showProgressSnackBar(getString(R.string.pref_import_title, "CSV"))
         idle = false
-        invalidateOptionsMenu()
+        parseFragment?.onImportBusyChanged()
+        dataFragment?.onImportBusyChanged()
     }
 
     private fun hideProgress() {
         dismissSnackBar()
         idle = true
-        invalidateOptionsMenu()
+        parseFragment?.onImportBusyChanged()
+        dataFragment?.onImportBusyChanged()
     }
 
     fun parseFile(uri: Uri, delimiter: Char, encoding: String) {
         val source = parseFragment ?: return
+        val settings = source.previewSettings() ?: return
+        if (!idle) return
+        csvImportViewModel.reviewSettings = null
         showProgress()
         csvImportViewModel.withAccountColumn = accountId == 0L
         csvImportViewModel.parseFile(
@@ -146,7 +142,12 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
         ).observe(this) { result ->
             hideProgress()
             result.onSuccess {
-                binding.viewPager.currentItem = 1
+                csvImportViewModel.reviewSettings = settings
+                if (source.previewSettings() == settings) {
+                    binding.viewPager.currentItem = 1
+                } else {
+                    showSnackBar(R.string.csv_review_settings_changed)
+                }
             }.onFailure {
                 showSnackBar(
                     when (it) {
@@ -165,16 +166,28 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
     // Keep the existing import dialog lifecycle and callbacks together.
     @Suppress("LongMethod")
     fun importData(dataSet: List<CSVRecord>, columnToFieldMap: IntArray, discardedRows: Int) {
-        accountId.takeIf { it != AdapterView.INVALID_ROW_ID }?.also { accountId ->
+        if (!idle || dataSet.isEmpty()) return
+        val source = parseFragment ?: return
+        val settings = source.previewSettings()
+        val uri = source.uri
+        if (settings == null || settings != csvImportViewModel.reviewSettings ||
+            uri == null || uri != csvImportViewModel.uri
+        ) {
+            binding.viewPager.currentItem = 0
+            showSnackBar(R.string.csv_review_settings_changed)
+            return
+        }
+        val accountId = source.getSelectedAccountId()
+        run {
             showProgress()
             csvImportViewModel.importData(
                 dataSet,
                 columnToFieldMap,
-                dateFormat,
-                parseFragment!!.autoFillCategories,
-                AccountConfiguration(accountId, currency, accountType),
-                parseFragment!!.uri!!,
-                parseFragment!!.ignoreExistingTransactions
+                source.dateFormat,
+                source.autoFillCategories,
+                AccountConfiguration(accountId, source.getSelectedCurrency(), source.accountType),
+                uri,
+                source.ignoreExistingTransactions
             ).observe(this) { result ->
                 hideProgress()
                 result.onSuccess { resultList ->
@@ -224,12 +237,11 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
                     showSnackBar(it.message ?: it.javaClass.simpleName)
                 }
             }
-        } ?: kotlin.run {
-            val exception = Exception("No account selected")
-            CrashHandler.report(exception)
-            showSnackBar(exception.message!!)
         }
     }
+
+    val reviewAllowsDuplicates: Boolean
+        get() = csvImportViewModel.reviewSettings?.lastOrNull()?.toBoolean() == true
 
     private val dataFragment: CsvImportDataFragment?
         get() = supportFragmentManager.findFragmentByTag(

@@ -117,6 +117,41 @@ class BankStatementImportTest : BaseTestWithRepository() {
         "رقم المرجع: 17944886955253 المودع: عاصم يحيى أحمد ملاحظات:"
 
     @Test
+    fun reviewImportsOnlySelectedReadyRowsAndKeepsOriginalRecordPositions() = runBlocking {
+        val account = insertAccount("Review target")
+        val file = File.createTempFile("statement-review-", ".csv", application.cacheDir)
+        try {
+            val source = listOf(
+                "0\t8000\t0\t \tقبض\t0007\t2026-12-23\t$walletDeposit",
+                "0\t50\t0\t \tقبض\t0008\t2026-12-23\tوصف بلا اسم أو رقم",
+                "0\t300\t0\t \tقبض\t0009\t2026-12-23\tباسم أحمد سالم من علي رقم الحوالة 22"
+            )
+            file.writeText((listOf(header) + source).joinToString("\n"))
+            val uri = Uri.fromFile(file)
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            assertThat(await(
+                model.parseFile(uri, ';', "UTF-8", "النقل", "Review target", account, true)
+            ).isSuccess).isTrue()
+            val rows = model.dataFlow.value
+            model.unselectRow(3)
+            val review = CsvImportReview.build(rows, 0, true, model::isSelected)
+            assertThat(review.selectedReady).containsExactly(1)
+            assertThat(review.selectedIssues).containsExactly(2)
+            assertThat(review.issues.getValue(2)).containsExactly(1, 2)
+            val config = AccountConfiguration(account, currencyContext.homeCurrencyString, AccountType.BANK)
+            assertThat(await(
+                model.importData(review.selectedReady.map(rows::get), mapping, QifDateFormat.EU, false, config, uri)
+            ).isSuccess).isTrue()
+            val imported = repository.loadTransactions(account).single()
+            assertThat(imported.comment).isEqualTo("0007")
+            assertThat(imported.comment2).isEqualTo(walletDeposit)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun importsNamedStatementRowsWithAndWithoutRemittanceNumbers() = runBlocking {
         val account = insertAccount("Statement reference")
         val original = "باسم أحمد سالم من اصيل اكسبرس 111 /الرقم العام 00042"

@@ -56,7 +56,7 @@
     <string name="csv_browse_folder">Choose CSV folder</string>
     <string name="csv_selected_folder">Folder: %1$s</string>
     <string name="csv_selected_file">Selected file: %1$s</string>
-    <string name="csv_import_options">Import options and individual file</string>
+    <string name="csv_import_options">Advanced settings</string>
     <string name="csv_refresh_files">Refresh</string>
     <string name="csv_folder_permission_error">Could not retain access to this folder. Choose it again.</string>
     <string name="csv_folder_unavailable">Unable to open this folder or file.</string>

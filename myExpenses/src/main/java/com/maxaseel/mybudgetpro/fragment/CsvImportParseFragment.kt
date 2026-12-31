@@ -9,9 +9,6 @@ import android.text.TextUtils
 import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
@@ -22,6 +19,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -47,6 +46,8 @@ import com.maxaseel.mybudgetpro.dialog.configureDateFormat
 import com.maxaseel.mybudgetpro.dialog.configureTypeSpinner
 import com.maxaseel.mybudgetpro.dialog.getDisplayName
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
+import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
+import com.maxaseel.mybudgetpro.io.BankStatementCsv
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.preference.PrefKey
@@ -64,8 +65,11 @@ import com.maxaseel.mybudgetpro.viewmodel.ImportConfigurationViewModel
 import com.maxaseel.mybudgetpro.viewmodel.data.AccountMinimal
 import com.maxaseel.mybudgetpro.viewmodel.data.Currency
 import com.maxaseel.mybudgetpro.viewmodel.data.Currency.Companion.create
+import java.io.FileNotFoundException
+import java.io.PushbackInputStream
 import java.text.DateFormat
 import java.util.Date
+import org.json.JSONObject
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -87,8 +91,9 @@ class CsvImportParseFragment :
         get() = _fileNameBinding!!
     override var uri: Uri? = null
         set(value) {
+            if (field != value) csvType = null
             field = value
-            requireActivity().invalidateOptionsMenu()
+            renderSetupStep()
         }
     private val currencyViewModel: CurrencyViewModel by viewModels()
     private val viewModel: ImportConfigurationViewModel by viewModels()
@@ -122,6 +127,115 @@ class CsvImportParseFragment :
     private var folderLoad: Job? = null
     private var statementCategoryLoad: Job? = null
     private var sortByName = false
+    private var headerCheck: Job? = null
+    private var csvType: CsvType? = null
+    private enum class CsvType(val label: Int) {
+        Bank(R.string.csv_type_bank),
+        Exported(R.string.csv_type_exported),
+        Generic(R.string.csv_type_generic)
+    }
+
+    private val profileKey get() = csvType?.let { "csv_profile_${it.name}" }
+
+    private fun renderSetupStep() {
+        val current = _binding ?: return
+        val type = csvType
+        current.Table.isVisible = type != null
+        current.csvFileStep.isVisible = type == null
+        current.csvSetupContinue.setText(
+            if (type == null) R.string.csv_analyze_file else R.string.csv_review_action
+        )
+        current.csvSetupContinue.isEnabled =
+            uri != null && headerCheck?.isActive != true && (activity as? CsvImportActivity)?.idle == true &&
+                (type == null || isReady)
+        current.csvChooseFile.setText(if (uri == null) R.string.csv_choose_file else R.string.csv_change_file)
+        if (type == null) return
+        current.csvSourceType.text = getString(
+            R.string.csv_source_summary,
+            fileNameBinding.Filename.text,
+            getString(type.label)
+        )
+        current.csvStatementOptions.isVisible = type == CsvType.Bank
+        current.csvSettingsHint.setText(when {
+            type == CsvType.Bank -> R.string.bank_statement_select_account
+            getSelectedAccountId() == 0L && !hasCurrencyForNewAccount -> R.string.csv_choose_currency
+            else -> R.string.csv_account_help
+        })
+        current.csvApplyProfile.isVisible = profileKey?.let { prefHandler.getString(it, null) } != null
+        current.csvSaveProfile.isEnabled = isReady && getSelectedAccountId() > 0L
+    }
+
+    private fun advanceSetup() {
+        val selected = uri ?: return
+        if (headerCheck?.isActive == true || (activity as? CsvImportActivity)?.idle != true) return
+        val encoding = binding.EncodingTable.Encoding.selectedItem as? String ?: return
+        val previous = csvType
+        val resolver = requireContext().contentResolver
+        binding.csvSetupContinue.isEnabled = false
+        headerCheck = viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    resolver.openInputStream(selected)?.use { stream ->
+                        val input = PushbackInputStream(stream, ArabicStatementCsv.MAX_HEADER_BYTES)
+                        when {
+                            BankStatementCsv.detectAndRewind(input, encoding) != null -> CsvType.Bank
+                            ArabicStatementCsv.detectAndRewind(input) -> CsvType.Exported
+                            else -> CsvType.Generic
+                        }
+                    } ?: throw FileNotFoundException()
+                }
+            }
+            headerCheck = null
+            if (uri != selected || previous != csvType ||
+                encoding != binding.EncodingTable.Encoding.selectedItem
+            ) {
+                renderSetupStep()
+                return@launch
+            }
+            result.onSuccess { detected ->
+                csvType = detected
+                renderSetupStep()
+                if (previous == detected && isReady) {
+                    parseSelectedFile()
+                } else if (previous != detected) {
+                    binding.csvSetupScroll.scrollTo(0, 0)
+                }
+            }.onFailure {
+                renderSetupStep()
+                (activity as? CsvImportActivity)?.showSnackBar(R.string.csv_cannot_read_file)
+            }
+        }
+    }
+
+    private fun saveProfile() {
+        val key = profileKey ?: return
+        if (!isReady || getSelectedAccountId() <= 0L) return
+        val profile = JSONObject().apply {
+            put("account", getSelectedAccountId())
+            put("category", statementCategory)
+            put("keepNotes", keepStatementNotes)
+        }
+        prefHandler.putString(key, profile.toString())
+        renderSetupStep()
+        (activity as? CsvImportActivity)?.showSnackBar(R.string.csv_profile_saved)
+    }
+
+    private fun applyProfile() {
+        val stored = profileKey?.let { prefHandler.getString(it, null) } ?: return
+        val profile = runCatching { JSONObject(stored) }.getOrNull() ?: return
+        val account = profile.optLong("account")
+        val position = accountsAdapter.getPosition(account)
+        if (account <= 0L || position < 0 || accountsAdapter.getItem(position)?.id != account) {
+            (activity as? CsvImportActivity)?.showSnackBar(R.string.csv_profile_account_unavailable)
+            return
+        }
+        binding.AccountTable.Account.setSelection(position)
+        binding.bankStatementCategory.setText(profile.optString("category"))
+        binding.bankStatementKeepNotes.isChecked = profile.optBoolean("keepNotes")
+    }
+
+    fun onImportBusyChanged() = renderSetupStep()
+
 
     private val chooseStatementCategory =
         registerForActivityResult(PickCategoryContract()) { result ->
@@ -247,7 +361,8 @@ class CsvImportParseFragment :
                 folderFiles = files
                 binding.browseCsvFolder.text = getString(
                     R.string.csv_selected_folder,
-                    DocumentsContract.getTreeDocumentId(tree)
+                    DocumentsContract.getTreeDocumentId(tree).substringAfter(':').trimEnd('/')
+                        .substringAfterLast('/').ifBlank { getString(R.string.csv_storage_root) }
                 )
                 showFolderFiles()
                 if (uri == null && CsvImportFolder.savedFileIsInFolder(context)) {
@@ -274,7 +389,14 @@ class CsvImportParseFragment :
     @Suppress("LongMethod")
     private fun showFolderFiles() {
         val context = requireContext()
-        val ordered = CsvImportFolder.sorted(folderFiles, sortByName)
+        val query = binding.csvFileSearch.text.toString().trim()
+        val ordered = CsvImportFolder.sorted(folderFiles, sortByName).filter {
+            it.name.contains(query, ignoreCase = true)
+        }
+        binding.csvFileSearch.isVisible = folderFiles.isNotEmpty()
+        binding.csvFolderEmpty.setText(
+            if (query.isEmpty()) R.string.csv_folder_empty else R.string.csv_no_file_match
+        )
         val dateFormat = DateFormat.getDateTimeInstance(
             DateFormat.MEDIUM,
             DateFormat.SHORT,
@@ -329,11 +451,6 @@ class CsvImportParseFragment :
                 if (selectFile(file.uri)) {
                     CsvImportFolder.rememberFile(context, file.uri)
                     showFolderFiles()
-                    if (isReady &&
-                        (activity as? CsvImportActivity)?.idle == true
-                    ) {
-                        parseSelectedFile()
-                    }
                 }
             }
             binding.csvFolderFiles.addView(row)
@@ -400,7 +517,9 @@ class CsvImportParseFragment :
                     currencyAdapter.addAll(currencies)
                     binding.AccountTable.Currency.setSelection(
                         currencyAdapter.getPosition(
-                            currencyViewModel.default
+                            (binding.AccountTable.Account.selectedItem as? AccountMinimal)
+                                ?.takeIf { it.id > 0L }?.let { create(it.currency, requireContext()) }
+                                ?: currency?.let { create(it, requireContext()) } ?: currencyViewModel.default
                         )
                     )
                 }
@@ -460,6 +579,16 @@ class CsvImportParseFragment :
             showFolderFiles()
         }
         binding.csvRefreshFiles.setOnClickListener { folderUri?.let { loadFolder(it) } }
+        binding.csvChooseFile.setOnClickListener(this)
+        binding.csvFileSearch.doAfterTextChanged { showFolderFiles() }
+        binding.csvSetupContinue.setOnClickListener { advanceSetup() }
+        binding.csvChangeFile.setOnClickListener {
+            csvType = null
+            renderSetupStep()
+            binding.csvSetupScroll.scrollTo(0, 0)
+        }
+        binding.csvApplyProfile.setOnClickListener { applyProfile() }
+        binding.csvSaveProfile.setOnClickListener { saveProfile() }
         fileNameBinding.btnBrowse.setOnClickListener(this)
         binding.browseCsvFolder.setOnClickListener { chooseFolder.launch(folderUri) }
         binding.bankStatementChooseCategory.setOnClickListener {
@@ -467,6 +596,7 @@ class CsvImportParseFragment :
         }
         linkInputsWithLabels(binding.Table)
         linkInputsWithLabels(binding.csvAdvancedOptions)
+        renderSetupStep()
         return binding.root
     }
 
@@ -492,13 +622,14 @@ class CsvImportParseFragment :
         super.onDestroyView()
         folderLoad?.cancel()
         folderLoad = null
+        headerCheck?.cancel()
+        headerCheck = null
         _binding = null
         _fileNameBinding = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setHasOptionsMenu(true)
         with((requireActivity().application as MyApplication).appComponent) {
             inject(this@CsvImportParseFragment)
             inject(currencyViewModel)
@@ -529,6 +660,7 @@ class CsvImportParseFragment :
             outState.putString(prefKey, uri.toString())
         }
         outState.putString(KEY_CURRENCY, currency)
+        outState.putString("csv_detected_type", csvType?.name)
         outState.putBoolean("csv_sort_by_name", sortByName)
         outState.putBoolean(
             "csv_advanced_open",
@@ -544,7 +676,10 @@ class CsvImportParseFragment :
                 requireActivity().contentResolver.getDisplayName(it)
             }.onSuccess { displayName ->
                 uri = it
+                csvType = savedInstanceState.getString("csv_detected_type")
+                    ?.let { name -> CsvType.entries.find { type -> type.name == name } }
                 fileNameBinding.Filename.setText(displayName)
+                renderSetupStep()
                 binding.csvSelectedFile.text = getString(R.string.csv_selected_file, displayName)
                 binding.csvSelectedFile.visibility = View.VISIBLE
             }
@@ -569,21 +704,8 @@ class CsvImportParseFragment :
 
     override val typeName = "CSV"
 
-    @Deprecated("Deprecated in Java")
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        inflater.inflate(R.menu.csv_parse, menu)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onOptionsItemSelected(item: MenuItem) = if (item.itemId == R.id.PARSE_COMMAND) {
-        parseSelectedFile()
-        true
-    } else {
-        super.onOptionsItemSelected(item)
-    }
-
     private fun parseSelectedFile() {
-        val selected = uri ?: return
+        val selected = uri?.takeIf { isReady } ?: return
         val format = binding.DateFormatTable.DateFormat.selectedItem as QifDateFormat
         val encoding = binding.EncodingTable.Encoding.selectedItem as String
         val delimiter =
@@ -602,13 +724,18 @@ class CsvImportParseFragment :
     val isReady: Boolean
         get() {
             val currentBinding = _binding ?: return false
-            return uri != null &&
-                currentBinding.AccountTable.Account.selectedItemId != AdapterView.INVALID_ROW_ID &&
-                (
-                    prefHandler.getBoolean(PrefKey.NEW_ACCOUNT_ENABLED, true) ||
-                        currentBinding.AccountTable.Account.selectedItemId != 0L
-                    )
+            val id = currentBinding.AccountTable.Account.selectedItemId
+            return uri != null && csvType != null && id != AdapterView.INVALID_ROW_ID &&
+                currentBinding.AccountTable.Currency.selectedItem is Currency &&
+                currentBinding.AccountTable.AccountType.selectedItem is SpinnerItem.Item<*> &&
+                (id != 0L || (csvType != CsvType.Bank && hasCurrencyForNewAccount &&
+                    prefHandler.getBoolean(PrefKey.NEW_ACCOUNT_ENABLED, true)))
         }
+
+    private val hasCurrencyForNewAccount: Boolean
+        get() = (binding.AccountTable.Currency.selectedItem as? Currency)?.code?.let {
+            it.isNotBlank() && it != "XXX"
+        } == true
 
     override fun onItemSelected(
         parent: AdapterView<*>,
@@ -619,8 +746,9 @@ class CsvImportParseFragment :
         when (parent.id) {
             R.id.Currency -> {
                 if (viewModel.accountId == 0L) {
-                    currency = (parent.selectedItem as Currency).code
+                    currency = (parent.selectedItem as? Currency)?.code
                 }
+                renderSetupStep()
                 return
             }
 
@@ -628,12 +756,12 @@ class CsvImportParseFragment :
                 if (viewModel.accountId == 0L) {
                     type = (parent.selectedItem as? SpinnerItem.Item<AccountType>)?.data
                 }
+                renderSetupStep()
                 return
             }
 
             else -> {
-                requireActivity().invalidateOptionsMenu()
-                val selected = accountsAdapter.getItem(position)!!
+                val selected = accountsAdapter.getItem(position) ?: return
                 viewModel.accountId = selected.id
 
                 binding.AccountTable.Account.checkNewAccountLimitation(
@@ -663,6 +791,7 @@ class CsvImportParseFragment :
                     }
                     isEnabled = position == 0
                 }
+                renderSetupStep()
             }
         }
     }
@@ -696,6 +825,17 @@ class CsvImportParseFragment :
 
     val ignoreExistingTransactions: Boolean
         get() = binding.ignoreExistingTransactions.isChecked
+
+    fun previewSettings(): ArrayList<String>? {
+        if (!isReady) return null
+        return arrayListOf(
+            uri.toString(), getSelectedAccountId().toString(), getSelectedCurrency(), accountType.name,
+            statementCategory, selectedAccountLabel, keepStatementNotes.toString(),
+            binding.EncodingTable.Encoding.selectedItem.toString(),
+            binding.Delimiter.selectedItemPosition.toString(),
+            dateFormat.name, autoFillCategories.toString(), ignoreExistingTransactions.toString()
+        )
+    }
 
     companion object {
         const val PREF_KEY_IMPORT_CSV_DATE_FORMAT = "import_csv_date_format"
