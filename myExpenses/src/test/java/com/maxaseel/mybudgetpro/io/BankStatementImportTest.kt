@@ -12,6 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.db2.findAnyOpenByLabel
+import com.maxaseel.mybudgetpro.db2.loadSplitParts
 import com.maxaseel.mybudgetpro.db2.loadTransactions
 import com.maxaseel.mybudgetpro.db2.saveCategory
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
@@ -86,6 +87,134 @@ class BankStatementImportTest : BaseTestWithRepository() {
             val created = checkNotNull(repository.findAnyOpenByLabel("New euro account"))
             assertThat(repository.loadTransactions(created).single().amount).isEqualTo(1250L)
             assertThat(repository.loadTransactions(existing).single().amount).isEqualTo(3L)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun currencylessImportRejectsUnrepresentableAmountsBeforeCreatingAccounts() = runBlocking {
+        insertAccount("Precision control", currency = "JPY")
+        assertThat(currencyContext["XXX"].fractionDigits).isEqualTo(8)
+        val file = File.createTempFile("no-currency-precision-", ".csv", application.cacheDir)
+        try {
+            val examples = listOf(
+                "Date;Account;Amount\n12/12/2026;Precise account;1.123456789" to "Precise account",
+                "Date;Account;Amount\n12/12/2026;Large account;10000000000" to "Large account",
+                ("التاريخ;الاسم;رقم الحوالة;الفئة الرئيسية;فئة فرعية;الحساب;المبلغ;ملاحظات\n" +
+                    "12/12/2026;Person;;;;Arabic account;1,123456789;Note") to "Arabic account"
+            )
+            examples.forEach { (contents, accountName) ->
+                file.writeText(contents)
+                val model = CsvImportViewModel(application, SavedStateHandle())
+                application.appComponent.inject(model)
+                val uri = Uri.fromFile(file)
+                assertThat(await(model.parseFile(uri, ';', "UTF-8")).isSuccess).isTrue()
+                val columns = if (model.arabicStatement) {
+                    intArrayOf(
+                        R.string.date, R.string.payer_or_payee, R.string.reference_number,
+                        R.string.category, R.string.subcategory, R.string.account, R.string.amount, R.string.notes
+                    )
+                } else intArrayOf(R.string.date, R.string.account, R.string.amount)
+                val result = await(
+                    model.importData(
+                        model.dataFlow.value.drop(1), columns, QifDateFormat.EU, false,
+                        AccountConfiguration(0L, "XXX", AccountType.CASH), uri
+                    )
+                )
+                assertThat(result.isFailure).isTrue()
+                assertThat(repository.findAnyOpenByLabel(accountName)).isNull()
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun currencylessImportRejectsOversizedExistingAccountAmountBeforeAnyWrites() = runBlocking {
+        val existing = insertAccount("Existing oversized yen", currency = "JPY")
+        val file = File.createTempFile("no-currency-mixed-", ".csv", application.cacheDir)
+        file.writeText(
+            "Date;Account;Amount\n" +
+                "12/12/2026;New account before failure;25\n" +
+                "12/12/2026;Existing oversized yen;1000000000000000000"
+        )
+        try {
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            val uri = Uri.fromFile(file)
+            assertThat(await(model.parseFile(uri, ';', "UTF-8")).isSuccess).isTrue()
+            val result = await(
+                model.importData(
+                    model.dataFlow.value.drop(1),
+                    intArrayOf(R.string.date, R.string.account, R.string.amount),
+                    QifDateFormat.EU, false, AccountConfiguration(0L, "XXX", AccountType.CASH), uri
+                )
+            )
+            assertThat(result.isFailure).isTrue()
+            assertThat(repository.findAnyOpenByLabel("New account before failure")).isNull()
+            assertThat(repository.loadTransactions(existing)).isEmpty()
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun currencylessImportUsesExistingAccountCurrencyForSplitParts(): Unit = runBlocking {
+        val existing = insertAccount("Existing split yen", currency = "JPY")
+        val file = File.createTempFile("no-currency-split-", ".csv", application.cacheDir)
+        file.writeText(
+            "Date;Account;Amount;Split;Category\n" +
+                "12/12/2026;Existing split yen;10000000000;*;\n" +
+                "12/12/2026;;6000000000;-;Food\n" +
+                "12/12/2026;;4000000000;-;Housing"
+        )
+        try {
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            val uri = Uri.fromFile(file)
+            assertThat(await(model.parseFile(uri, ';', "UTF-8")).isSuccess).isTrue()
+            val result = await(
+                model.importData(
+                    model.dataFlow.value.drop(1),
+                    intArrayOf(R.string.date, R.string.account, R.string.amount, R.string.split_transaction, R.string.category),
+                    QifDateFormat.EU, false, AccountConfiguration(0L, "XXX", AccountType.CASH), uri
+                )
+            )
+            assertThat(result.isSuccess).isTrue()
+            val parent = repository.loadTransactions(existing).single()
+            assertThat(parent.amount).isEqualTo(10000000000L)
+            assertThat(repository.loadSplitParts(parent.id).map { it.amount })
+                .containsExactly(6000000000L, 4000000000L)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun currencylessSplitRejectsExcessPrecisionBeforeCreatingAccount() = runBlocking {
+        insertAccount("Split precision control", currency = "JPY")
+        val file = File.createTempFile("no-currency-split-precision-", ".csv", application.cacheDir)
+        file.writeText(
+            "Date;Account;Amount;Split\n" +
+                "12/12/2026;New split account;1;*\n" +
+                "12/12/2026;;0.500000001;-\n" +
+                "12/12/2026;;0.499999999;-"
+        )
+        try {
+            val model = CsvImportViewModel(application, SavedStateHandle())
+            application.appComponent.inject(model)
+            val uri = Uri.fromFile(file)
+            assertThat(await(model.parseFile(uri, ';', "UTF-8")).isSuccess).isTrue()
+            val result = await(
+                model.importData(
+                    model.dataFlow.value.drop(1),
+                    intArrayOf(R.string.date, R.string.account, R.string.amount, R.string.split_transaction),
+                    QifDateFormat.EU, false, AccountConfiguration(0L, "XXX", AccountType.CASH), uri
+                )
+            )
+            assertThat(result.isFailure).isTrue()
+            assertThat(repository.findAnyOpenByLabel("New split account")).isNull()
         } finally {
             file.delete()
         }

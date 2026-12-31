@@ -25,7 +25,8 @@ class CSVParser(
     private val currency: CurrencyUnit,
     private val type: AccountType,
     private val categorySeparator: String = ":",
-    private val arabicStatement: Boolean = false
+    private val arabicStatement: Boolean = false,
+    private val currencyForAccount: ((String) -> CurrencyUnit)? = null
 ) {
 
     private val accountBuilders: MutableSet<ImportAccount.Builder> = mutableSetOf()
@@ -48,13 +49,21 @@ class CSVParser(
     private fun saveGetFromRecord(record: CSVRecord, index: Int) =
         if (record.size() > index) record[index].trim() else ""
 
-    private fun parseAmount(value: String): BigDecimal = if (arabicStatement) {
-        ArabicStatementCsv.amount(value).also {
-            require(it.precision() - it.scale() <= 18 - currency.fractionDigits) {
-                "Statement amount exceeds supported size"
+    private fun parseAmount(value: String, currency: CurrencyUnit): BigDecimal {
+        val amount = if (arabicStatement) {
+            ArabicStatementCsv.amount(value).also {
+                require(it.precision() - it.scale() <= 18 - currency.fractionDigits) {
+                    "Statement amount exceeds supported size"
+                }
+            }
+        } else QifUtils.parseMoney(value, currency)
+        if (currency.code == "XXX") {
+            require(amount.stripTrailingZeros().scale() <= currency.fractionDigits) {
+                context.getString(R.string.csv_no_currency_precision, currency.fractionDigits)
             }
         }
-    } else QifUtils.parseMoney(value, currency)
+        return amount
+    }
 
     fun parse() {
         val columnIndexAccount = columnToFieldMap.indexOf(R.string.account)
@@ -80,6 +89,7 @@ class CSVParser(
         var isSplitParent = false
         var isSplitPart = false
         var splitParent: ImportTransaction.Builder? = null
+        var splitParentCurrency: CurrencyUnit? = null
         for (record in data) {
             val transaction = ImportTransaction.Builder()
             if (columnIndexSplit != -1) {
@@ -87,28 +97,34 @@ class CSVParser(
                 isSplitPart = split == CSV_PART_INDICATOR
                 isSplitParent = split == CSV_INDICATOR
             }
+            val rowCurrency = if (isSplitPart && splitParent != null) {
+                splitParentCurrency ?: currency
+            } else if (columnIndexAccount >= 0 && currencyForAccount != null) {
+                currencyForAccount.invoke(saveGetFromRecord(record, columnIndexAccount))
+            } else currency
+            if (isSplitParent) splitParentCurrency = rowCurrency
 
             transaction.amount(
                 try {
                     if (columnIndexAmount != -1) {
-                        parseAmount(saveGetFromRecord(record, columnIndexAmount))
+                        parseAmount(saveGetFromRecord(record, columnIndexAmount), rowCurrency)
                     } else {
                         val income = if (columnIndexIncome != -1) {
                             saveGetFromRecord(record, columnIndexIncome).takeIf { it.isNotEmpty() }
-                                ?.let(::parseAmount)?.abs() ?: BigDecimal.ZERO
+                                ?.let { parseAmount(it, rowCurrency) }?.abs() ?: BigDecimal.ZERO
                         } else {
                             BigDecimal(0)
                         }
                         val expense = if (columnIndexExpense != -1) {
                             saveGetFromRecord(record, columnIndexExpense).takeIf { it.isNotEmpty() }
-                                ?.let(::parseAmount)?.abs() ?: BigDecimal.ZERO
+                                ?.let { parseAmount(it, rowCurrency) }?.abs() ?: BigDecimal.ZERO
                         } else {
                             BigDecimal(0)
                         }
                         income.subtract(expense)
                     }
                 } catch (error: IllegalArgumentException) {
-                    if (arabicStatement) throw error
+                    if (arabicStatement || currency.code == "XXX") throw error
                     BigDecimal.ZERO
                 }
             )

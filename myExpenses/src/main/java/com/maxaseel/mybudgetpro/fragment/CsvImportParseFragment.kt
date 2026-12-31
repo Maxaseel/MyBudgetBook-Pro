@@ -26,7 +26,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.maxaseel.mybudgetpro.MyApplication
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.activity.AccountEdit
@@ -170,7 +169,9 @@ class CsvImportParseFragment :
         current.csvManageCategories.isVisible = type != CsvType.Bank
         current.csvSettingsHint.setText(when {
             type == CsvType.Bank -> R.string.bank_statement_select_account
-            getSelectedAccountId() == 0L && !hasCurrencyForNewAccount -> R.string.csv_choose_currency
+            getSelectedAccountId() == 0L &&
+                (current.AccountTable.Currency.selectedItem as? Currency)?.code == "XXX" ->
+                R.string.csv_no_currency_hint
             else -> R.string.csv_account_help
         })
         current.csvApplyProfile.isVisible = profileKey?.let { prefHandler.getString(it, null) } != null
@@ -541,7 +542,9 @@ class CsvImportParseFragment :
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 currencyViewModel.currencies.collect { currencies: List<Currency?> ->
-                    currencyAdapter.addAll(currencies)
+                    currencyAdapter.addAll(currencies.map {
+                        if (it?.code == "XXX") it.copy(displayName = getString(R.string.csv_no_currency)) else it
+                    })
                     binding.AccountTable.Currency.setSelection(
                         currencyAdapter.getPosition(
                             (binding.AccountTable.Account.selectedItem as? AccountMinimal)
@@ -613,11 +616,7 @@ class CsvImportParseFragment :
         binding.csvChooseFile.setOnClickListener(this)
         binding.csvFileSearch.doAfterTextChanged { showFolderFiles() }
         binding.csvSetupContinue.setOnClickListener { advanceSetup() }
-        binding.csvChangeFile.setOnClickListener {
-            csvType = null
-            renderSetupStep()
-            binding.csvSetupScroll.scrollTo(0, 0)
-        }
+        binding.csvChangeFile.setOnClickListener { returnToFileSelection() }
         binding.csvApplyProfile.setOnClickListener { applyProfile() }
         binding.csvSaveProfile.setOnClickListener { saveProfile() }
         fileNameBinding.btnBrowse.setOnClickListener(this)
@@ -773,6 +772,17 @@ class CsvImportParseFragment :
         (activity as? CsvImportActivity)?.parseFile(selected, delimiter[0], encoding)
     }
 
+    fun returnToFileSelection(): Boolean {
+        val current = _binding ?: return false
+        if (csvType == null) return false
+        headerCheck?.cancel()
+        headerCheck = null
+        csvType = null
+        renderSetupStep()
+        current.csvSetupScroll.scrollTo(0, 0)
+        return true
+    }
+
     val isReady: Boolean
         get() {
             val currentBinding = _binding ?: return false
@@ -784,39 +794,6 @@ class CsvImportParseFragment :
                 (id != 0L || (csvType != CsvType.Bank &&
                     prefHandler.getBoolean(PrefKey.NEW_ACCOUNT_ENABLED, true)))
         }
-
-    val needsImportCurrency: Boolean
-        get() = getSelectedAccountId() == 0L && !hasCurrencyForNewAccount
-
-    fun chooseImportCurrency(onChosen: (String) -> Unit) {
-        val options = (0 until currencyAdapter.count).mapNotNull { index ->
-            currencyAdapter.getItem(index)?.takeIf { it.code.isNotBlank() && it.code != "XXX" }
-                ?.let { index to it }
-        }
-        if (options.isEmpty()) {
-            (activity as? CsvImportActivity)?.showSnackBar(R.string.csv_no_import_currency)
-            return
-        }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.csv_choose_currency_title)
-            .setItems(options.map { it.second.toString() }.toTypedArray()) { _, choice ->
-                if (_binding != null) {
-                    val (index, selected) = options[choice]
-                    val spinner = binding.AccountTable.Currency
-                    spinner.setSelection(index)
-                    spinner.post {
-                        if (_binding != null) onChosen(selected.code)
-                    }
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private val hasCurrencyForNewAccount: Boolean
-        get() = (binding.AccountTable.Currency.selectedItem as? Currency)?.code?.let {
-            it.isNotBlank() && it != "XXX"
-        } == true
 
     override fun onItemSelected(
         parent: AdapterView<*>,

@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.core.view.updateLayoutParams
-import androidx.viewpager2.widget.ViewPager2
 import com.evernote.android.state.State
 import com.google.android.material.appbar.AppBarLayout
 import com.maxaseel.mybudgetpro.R
@@ -52,24 +51,20 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
             inject(csvImportViewModel)
             inject(this@CsvImportActivity)
         }
-        onBackPressedCallback = object : OnBackPressedCallback(false) {
+        onBackPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val currentItem = binding.viewPager.currentItem
-                if (currentItem > 0) {
-                    binding.viewPager.currentItem = currentItem - 1
-                } else {
-                    onBackPressedDispatcher.onBackPressed()
+                if (!navigateBackInImport()) {
+                    isEnabled = false
+                    try {
+                        onBackPressedDispatcher.onBackPressed()
+                    } finally {
+                        isEnabled = true
+                    }
                 }
             }
         }
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
         binding.viewPager.isUserInputEnabled = false
-        binding.viewPager.registerOnPageChangeCallback(object :
-            ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                onBackPressedCallback.isEnabled = position > 0
-            }
-        })
     }
 
     override fun dispatchCommand(command: Int, tag: Any?) = when {
@@ -84,11 +79,15 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
     }
 
     override fun doHome() {
-        if (binding.viewPager.currentItem == 1) {
+        if (!navigateBackInImport()) super.doHome()
+    }
+
+    private fun navigateBackInImport(): Boolean {
+        if (binding.viewPager.currentItem > 0) {
             binding.viewPager.currentItem = 0
-        } else {
-            super.doHome()
+            return true
         }
+        return parseFragment?.returnToFileSelection() == true
     }
 
     override fun createFragment(position: Int) = when (position) {
@@ -182,24 +181,6 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
             return
         }
         val accountId = source.getSelectedAccountId()
-        if (source.needsImportCurrency) {
-            val reviewed = csvImportViewModel.dataFlow.value
-            source.chooseImportCurrency { selected ->
-                val updated = source.previewSettings()
-                val unchanged = updated != null && updated.size == settings.size &&
-                    updated.indices.all { it == 2 || updated[it] == settings[it] } &&
-                    updated[2] == selected && !source.needsImportCurrency &&
-                    csvImportViewModel.dataFlow.value === reviewed && idle
-                if (unchanged) {
-                    csvImportViewModel.reviewSettings = updated
-                    importData(dataSet, columnToFieldMap, discardedRows)
-                } else if (!isFinishing && !isDestroyed) {
-                    binding.viewPager.currentItem = 0
-                    showSnackBar(R.string.csv_review_settings_changed)
-                }
-            }
-            return
-        }
         run {
             showProgress()
             csvImportViewModel.importData(

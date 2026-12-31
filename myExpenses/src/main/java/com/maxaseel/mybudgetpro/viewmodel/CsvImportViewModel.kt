@@ -9,12 +9,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.liveData
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.db2.extractTagIds
+import com.maxaseel.mybudgetpro.db2.findAnyOpenByLabel
 import com.maxaseel.mybudgetpro.db2.loadAccount
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
 import com.maxaseel.mybudgetpro.io.BankStatementCsv
 import com.maxaseel.mybudgetpro.io.CSVParser
 import com.maxaseel.mybudgetpro.model.AccountType
+import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.model2.Account
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.provider.TransactionProvider
@@ -334,10 +336,24 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                     )
                 }
                 val currencyUnit = currencyContext[accountConfiguration.currency]
+                require(currencyUnit.code != "XXX" || currencyUnit.fractionDigits >= 0) {
+                    getApplication<Application>().getString(R.string.csv_no_currency_unavailable)
+                }
                 val categorySeparator = prefHandler.requireString(
                     PrefKey.CSV_EXPORT_CATEGORY_SEPARATOR,
                     " > "
                 )
+                val accountCurrencies = mutableMapOf<String, CurrencyUnit>()
+                val currencyForAccount: ((String) -> CurrencyUnit)? =
+                    if (currencyUnit.code == "XXX" && columnToFieldMap.contains(R.string.account)) {
+                        { label ->
+                            accountCurrencies.getOrPut(label) {
+                                label.takeIf { it.isNotEmpty() }?.let(repository::findAnyOpenByLabel)
+                                    ?.let(repository::loadAccount)
+                                    ?.let { currencyContext[it.currency] } ?: currencyUnit
+                            }
+                        }
+                    } else null
                 val parser = CSVParser(
                     localizedContext,
                     data,
@@ -346,7 +362,8 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                     currencyUnit,
                     accountConfiguration.type,
                     categorySeparator,
-                    arabicStatement
+                    arabicStatement,
+                    currencyForAccount
                 )
                 parser.parse()
                 val accounts = parser.accounts

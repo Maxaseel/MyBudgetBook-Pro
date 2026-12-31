@@ -20,8 +20,10 @@ import com.maxaseel.mybudgetpro.db2.findAnyOpenByLabel
 import com.maxaseel.mybudgetpro.db2.loadAccount
 import com.maxaseel.mybudgetpro.db2.loadTransactions
 import com.maxaseel.mybudgetpro.fragment.CsvImportParseFragment
+import com.maxaseel.mybudgetpro.model.Money
 import com.maxaseel.mybudgetpro.viewmodel.data.Currency
 import java.io.File
+import java.math.BigDecimal
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,15 +33,22 @@ import org.robolectric.shadows.ShadowDialog
 @RunWith(AndroidJUnit4::class)
 class CsvImportFileAccountTest : BaseTestWithRepository() {
     @Test
+    fun importsAccountsWithoutCurrency() = importFileAccounts("XXX")
+
+    @Test
+    fun importsAccountsWithChosenCurrency() = importFileAccounts("EUR")
+
     @Suppress("LongMethod")
-    fun previewsFileAccountsAndPromptsForCurrencyBeforeCreatingThem() {
+    private fun importFileAccounts(currency: String) {
         val existing = insertAccount("Existing file account", currency = "JPY")
         insertAccount("Euro currency source", currency = "EUR")
         val file = File.createTempFile("accounts-from-file-", ".csv", application.cacheDir)
+        val newAmount = if (currency == "XXX") "12,34567890" else "12,50"
+        val existingAmount = if (currency == "XXX") "10000000000" else "3,00"
         file.writeText(
             "التاريخ;الاسم;رقم الحوالة;الفئة الرئيسية;فئة فرعية;الحساب;المبلغ;ملاحظات\n" +
-                "23/12/2026;New payee;;;;New file account;12,50;First\n" +
-                "23/12/2026;Existing payee;;;;Existing file account;3,00;Second\n"
+                "23/12/2026;New payee;;;;New file account;$newAmount;First\n" +
+                "23/12/2026;Existing payee;;;;Existing file account;$existingAmount;Second\n"
         )
         try {
             ActivityScenario.launch<CsvImportActivity>(
@@ -85,13 +94,21 @@ class CsvImportFileAccountTest : BaseTestWithRepository() {
                 scenario.onActivity { activity ->
                     val ui = setup(activity)
                     val currencies = ui.AccountTable.Currency.adapter as CurrencyAdapter
-                    val unknown = Currency.create("XXX", activity)
-                    if (currencies.getPosition(unknown) < 0) currencies.add(unknown)
-                    ui.AccountTable.Currency.setSelection(currencies.getPosition(unknown))
+                    val selection = Currency.create(currency, activity)
+                    assertThat(currencies.getPosition(selection)).isAtLeast(0)
+                    ui.AccountTable.Currency.setSelection(currencies.getPosition(selection))
                 }
                 awaitCondition {
                     val fragment = it.supportFragmentManager.findFragmentByTag("f0") as CsvImportParseFragment
-                    fragment.needsImportCurrency && fragment.isReady && setup(it).csvSetupContinue.isEnabled
+                    fragment.getSelectedCurrency() == currency && fragment.isReady && setup(it).csvSetupContinue.isEnabled
+                }
+                if (currency == "XXX") {
+                    scenario.onActivity { activity ->
+                        assertThat(setup(activity).AccountTable.Currency.selectedItem.toString())
+                            .isEqualTo(activity.getString(R.string.csv_no_currency))
+                        assertThat(setup(activity).csvSettingsHint.text.toString())
+                            .isEqualTo(activity.getString(R.string.csv_no_currency_hint))
+                    }
                 }
                 scenario.onActivity { setup(it).csvSetupContinue.performClick() }
                 awaitCondition {
@@ -105,36 +122,17 @@ class CsvImportFileAccountTest : BaseTestWithRepository() {
                     assertThat(repository.findAnyOpenByLabel("New file account")).isNull()
                     activity.findViewById<View>(R.id.csvReviewImport).performClick()
                 }
-                scenario.onActivity {
-                    (ShadowDialog.getLatestDialog() as AlertDialog)
-                        .getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-                }
-                awaitCondition {
-                    (ShadowDialog.getLatestDialog() as? AlertDialog)?.let { it.isShowing && it.listView != null } == true
-                }
                 var cancelled: AlertDialog? = null
                 scenario.onActivity {
                     cancelled = ShadowDialog.getLatestDialog() as AlertDialog
                     cancelled.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
                 }
                 awaitCondition { cancelled?.isShowing == false }
-                scenario.onActivity { activity ->
-                    assertThat(repository.findAnyOpenByLabel("New file account")).isNull()
-                    activity.findViewById<View>(R.id.csvReviewImport).performClick()
-                }
+                assertThat(repository.findAnyOpenByLabel("New file account")).isNull()
+                scenario.onActivity { it.findViewById<View>(R.id.csvReviewImport).performClick() }
                 scenario.onActivity {
                     (ShadowDialog.getLatestDialog() as AlertDialog)
                         .getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-                }
-                awaitCondition {
-                    (ShadowDialog.getLatestDialog() as? AlertDialog)?.let { it.isShowing && it.listView != null } == true
-                }
-                scenario.onActivity { activity ->
-                    val picker = ShadowDialog.getLatestDialog() as AlertDialog
-                    val list = picker.listView
-                    val euro = Currency.create("EUR", activity).toString()
-                    val position = (0 until list.count).first { list.adapter.getItem(it) == euro }
-                    list.performItemClick(list.getChildAt(position), position, list.adapter.getItemId(position))
                 }
                 awaitCondition { repository.findAnyOpenByLabel("New file account") != null }
                 val created = checkNotNull(repository.findAnyOpenByLabel("New file account"))
@@ -143,15 +141,17 @@ class CsvImportFileAccountTest : BaseTestWithRepository() {
                         repository.loadTransactions(created).size == 1 && repository.loadTransactions(existing).size == 1
                     }
                 }
-                assertThat(repository.loadAccount(created)!!.currency).isEqualTo("EUR")
+                assertThat(repository.loadAccount(created)!!.currency).isEqualTo(currency)
                 assertThat(repository.findAnyOpenByLabel("Existing file account")).isEqualTo(existing)
                 runBlocking {
                     val newTransaction = repository.loadTransactions(created).single()
                     val existingTransaction = repository.loadTransactions(existing).single()
                     assertThat(newTransaction.comment).isEqualTo("First")
-                    assertThat(newTransaction.amount).isEqualTo(1250L)
+                    val expected = if (currency == "XXX") BigDecimal("12.34567890") else BigDecimal("12.50")
+                    assertThat(Money(currencyContext[currency], newTransaction.amount).amountMajor)
+                        .isEquivalentAccordingToCompareTo(expected)
                     assertThat(existingTransaction.comment).isEqualTo("Second")
-                    assertThat(existingTransaction.amount).isEqualTo(3L)
+                    assertThat(existingTransaction.amount).isEqualTo(if (currency == "XXX") 10000000000L else 3L)
                 }
             }
         } finally {

@@ -16,7 +16,10 @@
     <string name="csv_type_exported">Arabic transaction export</string>
     <string name="csv_type_generic">CSV file</string>
     <string name="csv_source_summary">%1$s · %2$s</string>
-    <string name="csv_choose_currency">Choose a currency for new accounts before importing. You can review the file first.</string>
+    <string name="csv_no_currency">No currency</string>
+    <string name="csv_no_currency_hint">New accounts will be created without a currency.</string>
+    <string name="csv_no_currency_precision">An amount exceeds the %1$d decimal places supported without a currency.</string>
+    <string name="csv_no_currency_unavailable">The no-currency setting is unavailable. Reopen the app and try again.</string>
     <string name="csv_account_help">Choose the account that will receive these transactions.</string>
     <string name="csv_cannot_read_file">The selected file could not be read. Choose it again or select another file.</string>
     <string name="csv_review_settings_changed">The file or settings changed. Generate a new review before importing.</string>
@@ -50,8 +53,6 @@
     <string name="csv_review_issue_message">Preview row %1$d needs review: %2$s. Correct these fields or choose to import only the ready rows.</string>
     <string name="csv_import_ready_only">Import ready rows only</string>
     <string name="csv_confirm_reviewed_import">Rows to submit: %1$d\nRows left out: %2$d</string>
-    <string name="csv_choose_currency_title">Choose a currency for new accounts from the file</string>
-    <string name="csv_no_import_currency">Add a currency in settings before importing.</string>
     <string name="csv_optional_category_title">Category is optional</string>
     <string name="csv_skip_subcategory_message">Some rows have a subcategory without a main category. Those subcategory values will be ignored if you continue. Map a main category or edit the file to keep them.</string>
     <string name="csv_skip_subcategory">Ignore values and continue</string>
