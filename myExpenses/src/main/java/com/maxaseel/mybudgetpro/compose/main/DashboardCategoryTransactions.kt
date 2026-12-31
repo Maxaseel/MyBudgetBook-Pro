@@ -2,7 +2,6 @@ package com.maxaseel.mybudgetpro.compose.main
 
 import android.os.Parcelable
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,8 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -147,7 +144,7 @@ internal fun DashboardCategoryTransactions(
     val total = counted.sumOf { it.amount }
     val surface = MaterialTheme.colorScheme.surfaceContainer
     val unassigned = stringResource(R.string.unmapped)
-    val actions = rememberCategoryActions(viewModel, visible, accounts)
+    val actions = rememberDashboardTransactionActions(viewModel, visible, accounts)
     LaunchedEffect(kind) {
         if (lastKind != kind) actions.clear()
         lastKind = kind
@@ -159,7 +156,7 @@ internal fun DashboardCategoryTransactions(
         topBar = {
             Column {
                 if (actions.selected.isNotEmpty()) {
-                    CategorySelectionBar(actions, format, onSelectionAction)
+                    DashboardSelectionBar(actions, format, onSelectionAction)
                 } else {
                     TopAppBar(
                         navigationIcon = {
@@ -342,19 +339,10 @@ internal fun DashboardCategoryTransactions(
                                 }
                             ) {
                                 Row(
-                                    Modifier.fillMaxWidth().semantics { this.selected = selected }
-                                        .combinedClickable(
-                                            onClick = {
-                                                if (actions.isActive) {
-                                                    actions.toggle(entry)
-                                                } else {
-                                                    onTransaction(entry)
-                                                }
-                                            },
-                                            onLongClick = viewModel?.let {
-                                                { actions.toggle(entry) }
-                                            }
-                                        ).padding(12.dp),
+                                    with(actions) {
+                                        Modifier.fillMaxWidth()
+                                            .transactionSelection(entry) { onTransaction(entry) }
+                                    }.padding(12.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Column(Modifier.weight(1f)) {

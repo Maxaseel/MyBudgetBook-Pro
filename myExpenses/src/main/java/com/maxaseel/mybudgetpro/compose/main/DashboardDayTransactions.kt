@@ -1,6 +1,6 @@
 package com.maxaseel.mybudgetpro.compose.main
 
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,14 +22,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,9 +53,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.compose.LocalColors
+import com.maxaseel.mybudgetpro.compose.transactions.SelectionAction
 import com.maxaseel.mybudgetpro.provider.STATUS_ARCHIVE
 import com.maxaseel.mybudgetpro.viewmodel.CalendarDay
 import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
+import com.maxaseel.mybudgetpro.viewmodel.MyExpensesViewModel
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import java.time.Instant
 import java.time.LocalDate
@@ -94,14 +95,16 @@ internal fun DashboardDayTransactions(
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     onTransaction: (DashboardEntry) -> Unit,
-    onDelete: (DashboardEntry) -> Unit,
-    onAdd: (LocalDate) -> Unit
+    onAdd: (LocalDate) -> Unit,
+    viewModel: MyExpensesViewModel? = null,
+    onSelectionAction: (SelectionAction) -> Unit = {}
 ) {
     val colors = LocalColors.current
     val accountNames = remember(accounts) { accounts.associate { it.id to it.label } }
     val rows = remember(result, day.date, aggregate) {
         result?.getOrNull()?.let { dayTransactionRows(it, day.date, aggregate) }
     }
+    val actions = rememberDashboardTransactionActions(viewModel, rows.orEmpty(), accounts)
     val dateFormat = remember(locale) {
         DateTimeFormatter.ofPattern("EEEE, uuuu/M/d", locale).withDecimalStyle(DecimalStyle.of(locale))
     }
@@ -109,9 +112,10 @@ internal fun DashboardDayTransactions(
     val unassigned = stringResource(R.string.unmapped)
 
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val dismissOrClear = if (actions.isActive) actions.clear else onDismiss
+    Dialog(onDismissRequest = dismissOrClear, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Spacer(Modifier.fillMaxWidth().fillMaxHeight(.1f).align(Alignment.TopCenter).clickable(onClick = onDismiss))
+            Spacer(Modifier.fillMaxWidth().fillMaxHeight(.1f).align(Alignment.TopCenter).clickable(onClick = dismissOrClear))
             Surface(
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(.9f).testTag("calendar_day_detail"),
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -119,7 +123,9 @@ internal fun DashboardDayTransactions(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (actions.selected.isNotEmpty()) {
+                            DashboardSelectionBar(actions, format, onSelectionAction)
+                        } else Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { onDate(day.date.minusDays(1)) }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.dashboard_previous_day))
                             }
@@ -155,11 +161,14 @@ internal fun DashboardDayTransactions(
                                     shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                                     LazyColumn(Modifier.testTag("calendar_day_transactions"), contentPadding = PaddingValues(vertical = 4.dp)) {
                                         items(rows, key = { it.transactionId }) { entry ->
-                                            var showActions by remember(entry.transactionId) { mutableStateOf(false) }
-                                            Box {
-                                            Row(Modifier.fillMaxWidth().combinedClickable(
-                                                onClick = { onTransaction(entry) },
-                                                onLongClick = if (entry.parentId == null) ({ showActions = true }) else null
+                                            val row = with(actions) {
+                                                Modifier.fillMaxWidth()
+                                                    .transactionSelection(entry) { onTransaction(entry) }
+                                            }
+                                            Row(row.then(
+                                                if (actions.isSelected(entry)) {
+                                                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                                                } else Modifier
                                             ).padding(horizontal = 12.dp, vertical = 8.dp),
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Column(Modifier.weight(1f)) {
@@ -182,13 +191,6 @@ internal fun DashboardDayTransactions(
                                                         else if (entry.amount < 0) colors.expense else colors.income, fontWeight = FontWeight.Bold)
                                                 }
                                             }
-                                            DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
-                                                DropdownMenuItem(text = { Text(stringResource(R.string.menu_delete)) }, onClick = {
-                                                    showActions = false
-                                                    onDelete(entry)
-                                                })
-                                            }
-                                            }
                                         }
                                     }
                                 }
@@ -202,6 +204,7 @@ internal fun DashboardDayTransactions(
                     }
                 }
             }
+            SnackbarHost(actions.messages, Modifier.align(Alignment.BottomCenter))
         }
     }
     if (showDatePicker) {

@@ -14,6 +14,7 @@ import com.maxaseel.mybudgetpro.viewmodel.dashboardMonthFor
 import com.maxaseel.mybudgetpro.viewmodel.dashboardMonthRange
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +88,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -506,7 +508,9 @@ fun BudgetDashboard(
                 onAdd = {
                     viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
                     onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1))
-                }
+                },
+                viewModel = viewModel,
+                onSelectionAction = { onAppEvent(AppEvent.ContextMenuItemClicked(it)) }
             )
         }
         return
@@ -528,6 +532,14 @@ fun BudgetDashboard(
         )
         return
     }
+
+    val recentEntries = remember(transactions, weekStart, last) {
+        transactions.filter { it.date in weekStart..last }.sortedByDescending { it.date }.take(7)
+    }
+    val recentActions = if (tab == DashboardTab.Home && DashboardCard.Recent.name in enabledCardNames) {
+        rememberDashboardTransactionActions(viewModel, recentEntries, accounts)
+    } else null
+    BackHandler(enabled = recentActions?.isActive == true) { recentActions?.clear?.invoke() }
 
     BackHandler(enabled = preferences.confirmExit && !drawer.isOpen && viewModel.selectionState.value.isEmpty()) {
         showExitConfirmation = true
@@ -619,11 +631,16 @@ fun BudgetDashboard(
     ) {
         Scaffold(
             modifier = if (preferences.scrollToolbar) Modifier.nestedScroll(toolbarScroll.nestedScrollConnection) else Modifier,
+            snackbarHost = { recentActions?.let { SnackbarHost(it.messages) } },
             topBar = {
                 Column {
                     val topBarHeight = 56.dp + 28.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
                     val selection = viewModel.selectionState.value
-                    if (tab == DashboardTab.Transactions && currentPageAccount != null && selection.isNotEmpty()) {
+                    if (recentActions != null && recentActions.selected.isNotEmpty()) {
+                        DashboardSelectionBar(recentActions, ::format) {
+                            onAppEvent(AppEvent.ContextMenuItemClicked(it))
+                        }
+                    } else if (tab == DashboardTab.Transactions && currentPageAccount != null && selection.isNotEmpty()) {
                         BackHandler { viewModel.clearSelection() }
                         TopAppBar(
                             expandedHeight = topBarHeight,
@@ -1023,13 +1040,12 @@ fun BudgetDashboard(
                                 onDismiss = { selectedCalendarDate = null },
                                 onRetry = { dayRetry++ },
                                 onTransaction = { onAppEvent(AppEvent.ShowTransactionDetails(it.detailTransactionId)) },
-                                onDelete = {
-                                    onAppEvent(AppEvent.DeleteTransaction(it.transactionId, it.crStatus))
-                                },
                                 onAdd = { day ->
                                     viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)
                                     onAppEvent(AppEvent.CreateTransaction(Action.Expense, visibleAccounts.size > 1, day))
-                                }
+                                },
+                                viewModel = viewModel,
+                                onSelectionAction = { onAppEvent(AppEvent.ContextMenuItemClicked(it)) }
                             )
                         }
                     } else {
@@ -1066,11 +1082,19 @@ fun BudgetDashboard(
                                         }
                                     }
                                     DashboardCard.Recent -> {
-                                        val recent = transactions.filter { it.date in weekStart..last }
-                                            .sortedByDescending { it.date }.take(7)
-                                        if (recent.isEmpty()) Text(stringResource(R.string.dashboard_empty))
-                                        recent.forEach { item ->
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        if (recentEntries.isEmpty()) Text(stringResource(R.string.dashboard_empty))
+                                        recentEntries.forEach { item ->
+                                            val row = if (recentActions != null) with(recentActions) {
+                                                Modifier.fillMaxWidth().transactionSelection(item) {
+                                                    onAppEvent(AppEvent.ShowTransactionDetails(item.detailTransactionId))
+                                                }
+                                            } else Modifier.fillMaxWidth()
+                                            Row(
+                                                row.then(if (recentActions?.isSelected(item) == true) {
+                                                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                                                } else Modifier),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
                                                 Text(
                                                     item.title ?: item.category ?: stringResource(R.string.unmapped),
                                                     Modifier.weight(1f)

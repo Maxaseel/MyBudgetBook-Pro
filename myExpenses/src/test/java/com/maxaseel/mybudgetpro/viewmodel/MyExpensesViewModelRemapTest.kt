@@ -80,7 +80,7 @@ class MyExpensesViewModelRemapTest : BaseViewModelTest() {
             transactionId = expense.id,
             accountId = account.id
         )
-        val selected = viewModel.loadCategorySelection(listOf(row, row), mapOf(account.id to page))
+        val selected = viewModel.loadDashboardSelection(listOf(row, row), mapOf(account.id to page))
 
         assertThat(selected.map { it.id }).containsExactly(expense.id)
         assertThat(selected.single().amount.amountMinor).isEqualTo(-120L)

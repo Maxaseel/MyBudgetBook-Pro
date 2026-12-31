@@ -362,7 +362,7 @@ open class MyExpensesViewModel(
         selectionState.value = emptyList()
     }
 
-    internal suspend fun loadCategorySelection(
+    internal suspend fun loadDashboardSelection(
         entries: List<DashboardEntry>,
         accounts: Map<Long, PageAccount>
     ): List<SelectionInfo> = withContext(coroutineDispatcher) {

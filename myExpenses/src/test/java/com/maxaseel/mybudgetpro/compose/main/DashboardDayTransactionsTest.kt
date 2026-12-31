@@ -2,6 +2,7 @@ package com.maxaseel.mybudgetpro.compose.main
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.lifecycle.SavedStateHandle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,14 +19,19 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.compose.TestTags
+import com.maxaseel.mybudgetpro.compose.transactions.SelectionAction
+import com.maxaseel.mybudgetpro.db2.insertTransaction
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.provider.STATUS_ARCHIVE
 import com.maxaseel.mybudgetpro.viewmodel.CalendarGroup
 import com.maxaseel.mybudgetpro.viewmodel.CalendarDay
 import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
+import com.maxaseel.mybudgetpro.viewmodel.MyExpensesViewModel
 import com.maxaseel.mybudgetpro.viewmodel.calendarDay
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
+import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import java.time.LocalDate
 import java.util.Locale
 import org.junit.Rule
@@ -33,7 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class DashboardDayTransactionsTest {
+class DashboardDayTransactionsTest : BaseTestWithRepository() {
     @get:Rule val compose = createComposeRule()
 
     @Test fun calendarTapSelectsTheActualDay() {
@@ -52,13 +58,18 @@ class DashboardDayTransactionsTest {
     @Test fun detailsNavigateDaysAndOpenOrAddOnTheSelectedDate() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val day = LocalDate.of(2026, 12, 31)
+        val viewModel = MyExpensesViewModel(application, SavedStateHandle())
+        application.appComponent.inject(viewModel)
+        val accountId = insertAccount("Cash", currency = CurrencyUnit.DebugInstance.code)
+        val lunchId = repository.insertTransaction(accountId = accountId, amount = -100).id
+        val salaryId = repository.insertTransaction(accountId = accountId, amount = 250).id
         val entries = listOf(
-            DashboardEntry(day, -100, "Food", "Lunch", false, false, 1, 10, comment = "Note"),
-            DashboardEntry(day.plusDays(1), 250, "Pay", "Salary", false, false, 2, 10)
+            DashboardEntry(day, -100, "Food", "Lunch", false, false, lunchId, accountId, comment = "Note"),
+            DashboardEntry(day.plusDays(1), 250, "Pay", "Salary", false, false, salaryId, accountId)
         )
         val groups = listOf(CalendarGroup(day.minusDays(1), 300, 0, 20),
             CalendarGroup(day, 0, -100, 0), CalendarGroup(day.plusDays(1), 250, 0, 0))
-        val accounts = listOf(FullAccount(id = 10, label = "Cash", currencyUnit = CurrencyUnit.DebugInstance, type = AccountType.CASH))
+        val accounts = listOf(FullAccount(id = accountId, label = "Cash", currencyUnit = CurrencyUnit.DebugInstance, type = AccountType.CASH))
         var selected by mutableStateOf(day)
         var opened = 0L
         var deleted = 0L
@@ -67,11 +78,19 @@ class DashboardDayTransactionsTest {
             MaterialTheme {
                 DashboardDayTransactions(calendarDay(selected, 50, groups), Result.success(entries), accounts,
                     false, Locale.US, { it.toString() }, { selected = it }, {}, {},
-                    { opened = it.transactionId }, { deleted = it.transactionId }, { added = it })
+                    { opened = it.transactionId }, { added = it }, viewModel,
+                    onSelectionAction = { action ->
+                        if (action == SelectionAction.Delete) {
+                            deleted = viewModel.selectionState.value.single().id
+                            viewModel.clearSelection()
+                        }
+                    })
             }
         }
         compose.onNodeWithText("Lunch").assertIsDisplayed().performClick()
         compose.onNodeWithText("Lunch").performTouchInput { longClick() }
+        compose.waitUntil(5_000) { viewModel.selectionState.value.size == 1 }
+        compose.onNodeWithTag(TestTags.OVERFLOW_MENU).performClick()
         compose.onNodeWithText(context.getString(R.string.menu_delete)).performClick()
         compose.onNodeWithText("Food (Cash), Note").assertIsDisplayed()
         compose.onNodeWithText("Salary").assertDoesNotExist()
@@ -82,7 +101,7 @@ class DashboardDayTransactionsTest {
         compose.onNodeWithText("Lunch").assertDoesNotExist()
         compose.onNodeWithTag("day_balance").assertTextEquals("520")
         compose.onNodeWithContentDescription(context.getString(R.string.menu_create_transaction)).performClick()
-        compose.runOnIdle { assertThat(opened).isEqualTo(1L); assertThat(deleted).isEqualTo(1L); assertThat(added).isEqualTo(day.plusDays(1)) }
+        compose.runOnIdle { assertThat(opened).isEqualTo(lunchId); assertThat(deleted).isEqualTo(lunchId); assertThat(added).isEqualTo(day.plusDays(1)) }
         compose.onNodeWithContentDescription(context.getString(R.string.dashboard_previous_day)).performClick()
         compose.onNodeWithText("Lunch").assertIsDisplayed()
     }
@@ -112,7 +131,7 @@ class DashboardDayTransactionsTest {
         compose.setContent {
             MaterialTheme {
                 DashboardDayTransactions(CalendarDay(LocalDate.of(2026, 12, 1), 0, 0, 0), result,
-                    emptyList(), false, Locale.US, { it.toString() }, {}, {}, { retries++ }, {}, {}, {})
+                    emptyList(), false, Locale.US, { it.toString() }, {}, {}, { retries++ }, {}, {})
             }
         }
         compose.onNodeWithTag("calendar_day_detail").assertIsDisplayed()

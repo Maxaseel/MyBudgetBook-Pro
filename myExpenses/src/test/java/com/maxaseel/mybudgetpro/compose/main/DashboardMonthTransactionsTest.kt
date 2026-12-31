@@ -2,23 +2,39 @@ package com.maxaseel.mybudgetpro.compose.main
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.lifecycle.SavedStateHandle
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import com.maxaseel.mybudgetpro.R
+import com.maxaseel.mybudgetpro.compose.TestTags
+import com.maxaseel.mybudgetpro.compose.transactions.SelectionAction
+import com.maxaseel.mybudgetpro.db2.insertTransaction
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.viewmodel.CalendarGroup
 import com.maxaseel.mybudgetpro.viewmodel.DashboardEntry
+import com.maxaseel.mybudgetpro.viewmodel.MyExpensesViewModel
 import com.maxaseel.mybudgetpro.viewmodel.data.FullAccount
 import java.time.LocalDate
 import java.util.Locale
@@ -27,7 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class DashboardMonthTransactionsTest {
+class DashboardMonthTransactionsTest : BaseTestWithRepository() {
     @get:Rule val compose = createComposeRule()
 
     @Test fun tabsTotalsSortAndActionsUseSelectedPeriod() {
@@ -48,31 +64,97 @@ class DashboardMonthTransactionsTest {
         var added = false
         var closed = false
         compose.setContent {
-            MaterialTheme {
-                DashboardMonthTransactions(month, start, start.plusMonths(1), entries, accounts, "Accounts",
-                    listOf(CalendarGroup(start, 0, -100, 0), CalendarGroup(start.plusDays(1), 400, 0, 0)),
-                    50, Locale.US, { it.toString() }, { closed = true }, { opened = it.transactionId }, { added = true })
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme {
+                    DashboardMonthTransactions(month, start, start.plusMonths(1), entries, accounts, "Accounts",
+                        listOf(CalendarGroup(start, 0, -100, 0), CalendarGroup(start.plusDays(1), 400, 0, 0)),
+                        50, Locale.US, { it.toString() }, { closed = true }, { opened = it.transactionId }, { added = true })
+                }
             }
         }
-        compose.onNodeWithTag("month_transactions").performScrollToNode(hasText("Lunch"))
+        fun rowOnPage(text: String, page: Int) = compose.onNode(
+            hasText(text) and hasAnyAncestor(hasTestTag("month_transactions_$page"))
+        )
+        compose.onNodeWithTag("month_transactions_0").performScrollToNode(hasText("Lunch"))
         compose.onNodeWithText("Lunch").assertIsDisplayed()
         compose.onNodeWithText("Earlier").assertDoesNotExist()
         compose.onNodeWithText("Later").assertDoesNotExist()
         compose.onNodeWithTag("month_total").assertTextEquals("300")
         compose.onNodeWithText("350").assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.dashboard_category_expenses)).performClick()
-        compose.onNodeWithText("Salary").assertDoesNotExist()
+        val pager = compose.onNodeWithTag("month_transaction_pager")
+        pager.performTouchInput { swipeRight() }
+        compose.onNodeWithText(context.getString(R.string.dashboard_category_expenses)).assertIsSelected()
+        rowOnPage("Salary", 1).assertDoesNotExist()
         compose.onNodeWithTag("month_total").assertTextEquals("-100")
-        compose.onNodeWithText("Lunch").performClick()
+        rowOnPage("Lunch", 1).performClick()
         compose.runOnIdle { assertThat(opened).isEqualTo(1L) }
         compose.onNodeWithText(context.getString(R.string.dashboard_category_income)).performClick()
-        compose.onNodeWithText("Salary").assertIsDisplayed()
+        rowOnPage("Salary", 2).assertIsDisplayed()
         compose.onNodeWithTag("month_total").assertTextEquals("400")
+        pager.performTouchInput { swipeLeft() }
+        compose.onNodeWithText(context.getString(R.string.dashboard_category_expenses)).assertIsSelected()
+        compose.onNodeWithTag("month_total").assertTextEquals("-100")
         compose.onNodeWithContentDescription(context.getString(R.string.sort_order)).performClick()
         compose.onNodeWithText(context.getString(R.string.month_sort_date_flow_new)).performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.menu_create_transaction)).performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.menu_close)).performClick()
         compose.runOnIdle { assertThat(added).isTrue(); assertThat(closed).isTrue() }
+    }
+
+    @Test
+    fun selectsOnlyTransactionsInTheActiveTabAndDispatchesActions() {
+        val viewModel = MyExpensesViewModel(application, SavedStateHandle())
+        application.appComponent.inject(viewModel)
+        val id = insertAccount("Cash", currency = CurrencyUnit.DebugInstance.code)
+        val account = FullAccount(
+            id = id, label = "Cash", currencyUnit = CurrencyUnit.DebugInstance, type = AccountType.CASH
+        )
+        val day = LocalDate.of(2026, 11, 1)
+        fun entry(date: LocalDate, title: String, amount: Long) = DashboardEntry(
+            date, amount, null, title, false, false,
+            repository.insertTransaction(accountId = id, amount = amount).id, id
+        )
+        val lunch = entry(day, "Lunch", -100)
+        val dinner = entry(day, "Dinner", -200)
+        val groceries = entry(day, "Groceries", -300)
+        val refund = entry(day, "Refund", 50)
+        val outside = entry(day.minusDays(1), "Outside", -400)
+        var action: SelectionAction? = null
+        compose.setContent {
+            MaterialTheme {
+                DashboardMonthTransactions(
+                    day, day, day.plusMonths(1), listOf(lunch, dinner, groceries, refund, outside),
+                    listOf(account), account.label, emptyList(), 0, Locale.US, Long::toString,
+                    onClose = {}, onTransaction = { error("Selection tap opened the transaction") },
+                    onAdd = {}, viewModel = viewModel, onSelectionAction = { action = it }
+                )
+            }
+        }
+        fun tab(labelId: Int) = compose.onNodeWithText(application.getString(labelId))
+        fun expense(title: String) = compose.onNode(
+            hasText(title) and hasAnyAncestor(hasTestTag("month_transactions_1"))
+        )
+        tab(R.string.dashboard_category_expenses).performClick()
+        expense("Lunch").performTouchInput { longClick() }
+        compose.waitUntil(5_000) { viewModel.selectionState.value.size == 1 }
+        compose.onNodeWithTag(TestTags.CAB).assertIsDisplayed()
+        compose.onNodeWithContentDescription(application.getString(R.string.menu_clone_transaction)).performClick()
+        compose.runOnIdle { assertThat(action).isEqualTo(SelectionAction.Clone) }
+
+        expense("Dinner").performClick()
+        compose.waitUntil(5_000) { viewModel.selectionState.value.size == 2 }
+        compose.onNodeWithContentDescription(application.getString(R.string.selection_new_comment)).performClick()
+        compose.runOnIdle { assertThat(action).isEqualTo(SelectionAction.EditComment) }
+        compose.onNodeWithTag(TestTags.OVERFLOW_MENU).performClick()
+        tab(android.R.string.selectAll).performClick()
+        compose.waitUntil(5_000) { viewModel.selectionState.value.size == 3 }
+        compose.runOnIdle {
+            assertThat(viewModel.selectionState.value.map { it.id })
+                .containsExactly(lunch.transactionId, dinner.transactionId, groceries.transactionId)
+        }
+        tab(R.string.dashboard_category_income).performClick()
+        compose.onNodeWithTag(TestTags.CAB).assertDoesNotExist()
+        compose.runOnIdle { assertThat(viewModel.selectionState.value).isEmpty() }
     }
 
     @Test fun amountAndNameSortApplyAcrossAccounts() {

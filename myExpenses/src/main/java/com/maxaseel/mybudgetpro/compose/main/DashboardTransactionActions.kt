@@ -1,5 +1,6 @@
 package com.maxaseel.mybudgetpro.compose.main
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.maxaseel.mybudgetpro.R
@@ -46,7 +49,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-internal class CategoryActions(
+internal class DashboardTransactionActions(
+    private val canSelect: Boolean,
     val selected: List<MyExpensesViewModel.SelectionInfo>,
     val pending: Boolean,
     val entries: List<DashboardEntry>,
@@ -64,14 +68,20 @@ internal class CategoryActions(
     }
 
     fun isSelected(entry: DashboardEntry) = entry.detailTransactionId in selectedIds
+
+    fun Modifier.transactionSelection(entry: DashboardEntry, onOpen: () -> Unit): Modifier =
+        semantics { selected = isSelected(entry) }.combinedClickable(
+            onClick = { if (isActive) toggle(entry) else onOpen() },
+            onLongClick = if (canSelect) ({ toggle(entry) }) else null
+        )
 }
 
 @Composable
-internal fun rememberCategoryActions(
+internal fun rememberDashboardTransactionActions(
     viewModel: MyExpensesViewModel?,
     entries: List<DashboardEntry>,
     accounts: List<FullAccount>
-): CategoryActions {
+): DashboardTransactionActions {
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
     val failed = stringResource(R.string.selection_update_failed)
@@ -103,10 +113,10 @@ internal fun rememberCategoryActions(
         if (viewModel == null || request != null || rows.isEmpty()) return
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val loaded = runCatching { viewModel.loadCategorySelection(rows, pageAccounts) }
+                val loaded = runCatching { viewModel.loadDashboardSelection(rows, pageAccounts) }
                     .getOrElse { error ->
                         ensureActive()
-                        Timber.e(error, "Unable to load category transaction selection")
+                        Timber.e(error, "Unable to load dashboard transaction selection")
                         launch { messages.showSnackbar(failed) }
                         return@launch
                     }
@@ -122,7 +132,8 @@ internal fun rememberCategoryActions(
         job.start()
     }
 
-    return CategoryActions(
+    return DashboardTransactionActions(
+        viewModel != null,
         selected,
         request != null,
         entries,
@@ -130,7 +141,7 @@ internal fun rememberCategoryActions(
         messages,
         clear = ::clear,
         toggle = { row ->
-            viewModel?.takeIf { request == null }?.toggleCategoryRow(row) {
+            viewModel?.takeIf { request == null }?.toggleDashboardRow(row) {
                 load(listOf(row), replace = false)
             }
         },
@@ -138,7 +149,7 @@ internal fun rememberCategoryActions(
     )
 }
 
-private fun MyExpensesViewModel.toggleCategoryRow(row: DashboardEntry, onAdd: () -> Unit) {
+private fun MyExpensesViewModel.toggleDashboardRow(row: DashboardEntry, onAdd: () -> Unit) {
     val remaining = selectionState.value.filterNot { it.id == row.detailTransactionId }
     if (remaining.size == selectionState.value.size) {
         onAdd()
@@ -149,8 +160,8 @@ private fun MyExpensesViewModel.toggleCategoryRow(row: DashboardEntry, onAdd: ()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CategorySelectionBar(
-    selection: CategoryActions,
+internal fun DashboardSelectionBar(
+    selection: DashboardTransactionActions,
     format: (Long) -> String,
     onAction: (SelectionAction) -> Unit
 ) {
@@ -192,21 +203,21 @@ internal fun CategorySelectionBar(
         },
         actions = {
             if (items.size == 1) {
-                CategoryActionIcon(Icons.Default.ContentCopy, R.string.menu_clone_transaction) {
+                DashboardActionIcon(Icons.Default.ContentCopy, R.string.menu_clone_transaction) {
                     dispatch(SelectionAction.Clone)
                 }
-                CategoryActionIcon(
+                DashboardActionIcon(
                     Icons.Default.ContentPaste,
                     R.string.menu_create_template_from_transaction
                 ) { dispatch(SelectionAction.CreateTemplate) }
             } else {
                 if (items.none { it.isTransfer || it.isPortfolio }) {
-                    CategoryActionIcon(Icons.Default.Subject, R.string.selection_new_title) {
+                    DashboardActionIcon(Icons.Default.Subject, R.string.selection_new_title) {
                         dispatch(SelectionAction.RemapPayee)
                     }
                 }
                 if (items.canEditComment()) {
-                    CategoryActionIcon(Icons.Default.Comment, R.string.selection_new_comment) {
+                    DashboardActionIcon(Icons.Default.Comment, R.string.selection_new_comment) {
                         dispatch(SelectionAction.EditComment)
                     }
                 }
@@ -227,7 +238,7 @@ internal fun CategorySelectionBar(
 }
 
 @Composable
-private fun CategoryActionIcon(icon: ImageVector, label: Int, onClick: () -> Unit) {
+private fun DashboardActionIcon(icon: ImageVector, label: Int, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(icon, stringResource(label), Modifier.size(20.dp))
     }
