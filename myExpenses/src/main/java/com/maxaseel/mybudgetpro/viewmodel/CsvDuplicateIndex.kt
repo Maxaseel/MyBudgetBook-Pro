@@ -50,12 +50,17 @@ internal class CsvDuplicateIndex(
         source: ImportTransaction
     ): Boolean =
         candidates[epoch2LocalDate(transaction.data.date) to transaction.data.amount].orEmpty().any { existing ->
-            matches(existing, transaction.data, source.category) &&
+            matches(existing, transaction.data, source.category, allowReferenceCategoryChange = true) &&
                 (R.string.tags !in mappedFields || existing.tagList.toSet() == tagIds.toSet()) &&
                 matchingDetails(existing, transaction, source)
         }
 
-    private fun matches(existing: Transaction, incoming: Transaction, sourceCategory: String?): Boolean =
+    private fun matches(
+        existing: Transaction,
+        incoming: Transaction,
+        sourceCategory: String?,
+        allowReferenceCategoryChange: Boolean = false
+    ): Boolean =
         existing.accountId == incoming.accountId &&
             existing.amount == incoming.amount &&
             epoch2LocalDate(existing.date) == epoch2LocalDate(incoming.date) &&
@@ -69,9 +74,14 @@ internal class CsvDuplicateIndex(
             (R.string.reference_number !in mappedFields ||
                 existing.referenceNumber.orEmpty() == incoming.referenceNumber.orEmpty()) &&
             (R.string.method !in mappedFields || existing.methodId == incoming.methodId) &&
-            // A blank CSV category does not conflict with a later manual classification.
-            (R.string.category !in mappedFields || sourceCategory.isNullOrBlank() ||
-                existing.categoryId == incoming.categoryId)
+            (categoriesMatch(existing, incoming, sourceCategory) ||
+                // The mapped reference was already checked above. A classification can change after import.
+                (allowReferenceCategoryChange && R.string.reference_number in mappedFields &&
+                    !incoming.referenceNumber.isNullOrBlank()))
+
+    private fun categoriesMatch(existing: Transaction, incoming: Transaction, sourceCategory: String?) =
+        R.string.category !in mappedFields || sourceCategory.isNullOrBlank() ||
+            existing.categoryId == incoming.categoryId
 
     private fun matchingDetails(
         existing: Transaction,

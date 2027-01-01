@@ -157,9 +157,9 @@ class ImportDataViewModelTest : BaseViewModelTest() {
             R.string.amount, R.string.category, R.string.subcategory
         )
         val config = AccountConfiguration(account, testCurrency.code, AccountType.BANK)
-        fun import(category: String = "", subcategory: String = ""): ImportResult {
+        fun import(category: String = "", subcategory: String = "", reference: String = "001"): ImportResult {
             val rows = CSVFormat.DEFAULT.withDelimiter(';')
-                .parse("08/12/2026;Ali;001;-5.00;$category;$subcategory".reader()).records
+                .parse("08/12/2026;Ali;$reference;-5.00;$category;$subcategory".reader()).records
             return model.importData(rows, mapping, QifDateFormat.EU, false, config, uri)
                 .awaitCsv().getOrThrow().single()
         }
@@ -175,7 +175,11 @@ class ImportDataViewModelTest : BaseViewModelTest() {
         assertThat(after.id).isEqualTo(saved.id)
         assertThat(after.categoryId).isEqualTo(child)
         assertThat(import("Food", "Bakery")).isEqualTo(ImportResult("Classified CSV", 0, 1))
-        assertThat(import("Transport", "Bus")).isEqualTo(ImportResult("Classified CSV", 1, 0))
+        assertThat(import("Transport", "Bus")).isEqualTo(ImportResult("Classified CSV", 0, 1))
+        assertThat(runBlocking { repository.loadTransactions(account).single() }.categoryId).isEqualTo(child)
+        assertThat(import("Transport", "Bus", "002")).isEqualTo(ImportResult("Classified CSV", 1, 0))
+        assertThat(import("Food", "Bakery", "")).isEqualTo(ImportResult("Classified CSV", 1, 0))
+        assertThat(import("Transport", "Bus", "")).isEqualTo(ImportResult("Classified CSV", 1, 0))
     }
 
     @Test
