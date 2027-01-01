@@ -4,8 +4,15 @@ import android.content.Context
 import androidx.documentfile.provider.DocumentFile
 import java.time.format.DateTimeFormatter
 import java.nio.charset.Charset
+import java.math.BigDecimal
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.model.CurrencyContext
+import com.maxaseel.mybudgetpro.model.CurrencyUnit
+import com.maxaseel.mybudgetpro.util.AmountDisplay
+import com.maxaseel.mybudgetpro.util.amountDisplay
+import com.maxaseel.mybudgetpro.util.formatter
 import com.maxaseel.mybudgetpro.model.ExportFormat
 import com.maxaseel.mybudgetpro.model.TransactionDTO
 import com.maxaseel.mybudgetpro.model2.Account
@@ -58,6 +65,28 @@ class CsvExporter(
         encoding
     ) {
     private val csvEncoding = encoding
+    private val amountFormat = DecimalFormat().apply {
+        decimalFormatSymbols = DecimalFormatSymbols().apply {
+            this.decimalSeparator = decimalSeparator
+            groupingSeparator = if (decimalSeparator == ',') '.' else ','
+        }
+        isGroupingUsed = true
+        groupingSize = 3
+        minimumFractionDigits = 0
+        maximumFractionDigits = 340
+    }
+
+    private var display: AmountDisplay? = null
+    private var displayContext: Context? = null
+
+    private fun formatAmount(amount: BigDecimal, unit: CurrencyUnit = currencyUnit): String {
+        val configured = display?.formatter(unit, checkNotNull(displayContext)) ?: return amountFormat.format(amount)
+        // CSV can be imported again, so do not round away stored fractional digits.
+        configured.maximumFractionDigits = maxOf(
+            configured.maximumFractionDigits, amount.stripTrailingZeros().scale().coerceAtLeast(0)
+        )
+        return configured.format(amount)
+    }
     private val timeFormatter: DateTimeFormatter? =
         timeFormat?.let { DateTimeFormatter.ofPattern(it) }
 
@@ -68,6 +97,8 @@ class CsvExporter(
         outputStream: Lazy<Result<DocumentFile>>,
         append: Boolean
     ): Result<DocumentFile> {
+        display = context.amountDisplay()
+        displayContext = context
         val actualEncoding = if (csvEncoding == ENCODING_UTF_8_BOM) ENCODING_UTF_8 else csvEncoding
         if (!runCatching { Charset.forName(actualEncoding).newEncoder().canEncode('\u200F') }.getOrDefault(false)) {
             return Result.failure(IllegalArgumentException(context.getString(R.string.csv_export_unicode_required)))
@@ -185,12 +216,13 @@ class CsvExporter(
     private fun TransactionDTO.handleAmount(stringBuilder: StringBuilder) {
         with(stringBuilder) {
             if (splitAmount) {
-                val amountAbsCSV = nfFormat.format(amount.abs())
-                appendQ((if (amount.signum() == 1) amountAbsCSV else "0"))
+                val amountAbsCSV = formatAmount(amount.abs())
+                val zeroCSV = if (display == null) "0" else formatAmount(BigDecimal.ZERO)
+                appendQ((if (amount.signum() == 1) amountAbsCSV else zeroCSV))
                 append(delimiter)
-                appendQ((if (amount.signum() == -1) amountAbsCSV else "0"))
+                appendQ((if (amount.signum() == -1) amountAbsCSV else zeroCSV))
             } else {
-                appendQ(nfFormat.format(amount))
+                appendQ(formatAmount(amount))
             }
             append(delimiter)
         }
@@ -256,7 +288,7 @@ class CsvExporter(
                 append(delimiter)
                 if (originalCurrency != null) {
                     appendQ(
-                        nfFormats.getValue(currencyContext[originalCurrency]).format(originalAmount)
+                        formatAmount(originalAmount!!, currencyContext[originalCurrency])
                     )
                 }
                 append(delimiter)
@@ -267,7 +299,7 @@ class CsvExporter(
             if (withEquivalentAmountHeader) {
                 append(delimiter)
                 equivalentAmount?.let {
-                    appendQ(nfFormats.getValue(currencyContext.homeCurrencyUnit).format(it))
+                    appendQ(formatAmount(it, currencyContext.homeCurrencyUnit))
                 }
             }
 
@@ -306,8 +338,7 @@ class CsvExporter(
                     append(delimiter)
                     if (it.originalCurrency != null) {
                         appendQ(
-                            nfFormats.getValue(currencyContext[it.originalCurrency])
-                                .format(it.originalAmount)
+                            formatAmount(it.originalAmount!!, currencyContext[it.originalCurrency])
                         )
                     }
                     append(delimiter)
@@ -318,7 +349,7 @@ class CsvExporter(
                 if (withEquivalentAmountHeader) {
                     append(delimiter)
                     it.equivalentAmount?.let {
-                        appendQ(nfFormats.getValue(currencyContext.homeCurrencyUnit).format(it))
+                        appendQ(formatAmount(it, currencyContext.homeCurrencyUnit))
                     }
                 }
             }

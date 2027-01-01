@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.evernote.android.state.State
 import com.google.android.material.appbar.AppBarLayout
 import com.maxaseel.mybudgetpro.R
@@ -17,6 +19,12 @@ import com.maxaseel.mybudgetpro.fragment.CsvImportDataFragment
 import com.maxaseel.mybudgetpro.fragment.CsvImportParseFragment
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.io.CsvInvalidDateException
+import com.maxaseel.mybudgetpro.io.CsvImportHistory
+import com.maxaseel.mybudgetpro.io.csvAtomicOperation
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.model.ContribFeatureNotAvailableException
@@ -66,6 +74,64 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
         }
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
         binding.viewPager.isUserInputEnabled = false
+    }
+
+    fun showImportHistory() {
+        if (!idle) return
+        lifecycleScope.launch {
+            val result = runCatching { contentResolver.csvAtomicOperation { CsvImportHistory.batches(it) } }
+            result.onSuccess { batches ->
+                if (batches.isEmpty()) {
+                    MaterialAlertDialogBuilder(this@CsvImportActivity)
+                        .setTitle(R.string.csv_import_history)
+                        .setMessage(R.string.csv_history_empty)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                    return@onSuccess
+                }
+                val dateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                val labels = batches.map {
+                    getString(R.string.csv_history_row, it.file, dateFormat.format(Date(it.time)),
+                        it.added, it.skipped, if (it.undone) getString(R.string.csv_history_undone) else "")
+                }.toTypedArray()
+                MaterialAlertDialogBuilder(this@CsvImportActivity)
+                    .setTitle(R.string.csv_import_history)
+                    .setItems(labels) { _, index -> confirmHistoryUndo(batches[index]) }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }.onFailure { showSnackBar(getString(R.string.csv_history_failed, it.message)) }
+        }
+    }
+
+    private fun confirmHistoryUndo(batch: CsvImportHistory.Batch) {
+        if (batch.undone || batch.added == 0) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.csv_history_undo)
+            .setMessage(getString(R.string.csv_history_confirm) + "\n\n" + batch.file)
+            .setPositiveButton(R.string.csv_history_undo) { _, _ -> undoImport(batch.id) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun undoImport(id: Long) {
+        if (!idle) return
+        showProgress()
+        lifecycleScope.launch {
+            val result = runCatching {
+                contentResolver.call(TransactionProvider.DUAL_URI, TransactionProvider.METHOD_BULK_START, null, null)
+                try {
+                    contentResolver.csvAtomicOperation { db ->
+                        CsvImportHistory.undo(db, id) { repository.deleteTransaction(it, inBulk = true) }
+                    }
+                } finally {
+                    contentResolver.call(TransactionProvider.DUAL_URI, TransactionProvider.METHOD_BULK_END, null, null)
+                }
+            }
+            hideProgress()
+            result.onSuccess { undone ->
+                showSnackBar(if (undone) R.string.csv_history_undone_message else R.string.csv_history_conflict)
+            }.onFailure { showSnackBar(getString(R.string.csv_history_failed, it.message)) }
+        }
     }
 
     override fun dispatchCommand(command: Int, tag: Any?) = when {
@@ -191,7 +257,9 @@ class CsvImportActivity : TabbedActivity(), ConfirmationDialogListener {
                 source.autoFillCategories,
                 AccountConfiguration(accountId, source.getSelectedCurrency(), source.accountType),
                 uri,
-                source.ignoreExistingTransactions
+                source.ignoreExistingTransactions,
+                source.amountFormat,
+                discardedRows
             ).observe(this) { result ->
                 hideProgress()
                 result.onSuccess { resultList ->

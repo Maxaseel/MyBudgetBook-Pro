@@ -294,7 +294,16 @@ class ExportDialogFragment :
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.pref_export_format_title)
                 .setSingleChoiceItems(choices, formats.indexOf(selectedFormat)) { picker, index ->
+                    val wasCsv = selectedFormat == ExportFormat.CSV
                     selectedFormat = formats[index]
+                    if (wasCsv != (selectedFormat == ExportFormat.CSV)) {
+                        val separator = if (selectedFormat == ExportFormat.CSV) {
+                            prefHandler.getInt("csv_export_decimal_separator", ','.code).toChar()
+                        } else {
+                            prefHandler.getInt(KEY_DECIMAL_SEPARATOR, Utils.getDefaultDecimalSeparator().code).toChar()
+                        }
+                        binding.separator.check(if (separator == ',') R.id.comma else R.id.dot)
+                    }
                     updateFormatControls()
                     picker.dismiss()
                     if ((selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY) && !pdfColumnsConfirmed) {
@@ -483,8 +492,8 @@ class ExportDialogFragment :
                 }.setNegativeButton(android.R.string.cancel, null).show()
         }
         val separator = prefHandler.getInt(
-            KEY_DECIMAL_SEPARATOR,
-            Utils.getDefaultDecimalSeparator().code
+            if (selectedFormat == ExportFormat.CSV) "csv_export_decimal_separator" else KEY_DECIMAL_SEPARATOR,
+            (if (selectedFormat == ExportFormat.CSV) ',' else Utils.getDefaultDecimalSeparator()).code
         )
             .toChar()
         binding.separator.check(if (separator == ',') R.id.comma else R.id.dot)
@@ -667,7 +676,7 @@ class ExportDialogFragment :
                 putString(PREF_KEY_EXPORT_TIME_FORMAT, timeFormat)
             }
             putString(PREF_KEY_EXPORT_ENCODING, encoding)
-            putInt(KEY_DECIMAL_SEPARATOR, decimalSeparator.code)
+            putInt(if (format == ExportFormat.CSV) "csv_export_decimal_separator" else KEY_DECIMAL_SEPARATOR, decimalSeparator.code)
             putInt(KEY_DELIMITER, delimiter.code)
             putInt(KEY_EXPORT_HANDLE_DELETED, handleDeleted)
         }
@@ -788,7 +797,8 @@ class ExportDialogFragment :
         binding.DelimiterRow.isVisible = csv
         val isPdf = selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY
         binding.exportDecimalSeparatorRow.isVisible = selectedFormat != ExportFormat.XLSX &&
-            (!(isPdf || selectedFormat == ExportFormat.HTML) || AmountDisplay.read(prefHandler) == null)
+            (selectedFormat !in listOf(ExportFormat.CSV, ExportFormat.HTML, ExportFormat.PDF,
+                ExportFormat.PDF_SUMMARY) || AmountDisplay.read(prefHandler) == null)
         binding.exportPdfColumns.isVisible = isPdf
         binding.exportXlsxColumns.isVisible = selectedFormat == ExportFormat.XLSX
         binding.exportPdfHeaderColor.isVisible = isPdf

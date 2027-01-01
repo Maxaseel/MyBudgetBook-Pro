@@ -4,6 +4,7 @@ name: Code quality
 # baselines (detekt-baseline.xml, ktlint-baseline.xml) do not fail the build, new ones do.
 on:
   workflow_dispatch:
+  pull_request:
 
 concurrency:
   group: code-quality-${{ github.ref }}

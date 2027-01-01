@@ -23,6 +23,7 @@ import static com.maxaseel.mybudgetpro.model2.PaymentMethodKt.PAYMENT_METHOD_EXP
 import static com.maxaseel.mybudgetpro.model2.PaymentMethodKt.PAYMENT_METHOD_INCOME;
 import static com.maxaseel.mybudgetpro.model2.PaymentMethodKt.PAYMENT_METHOD_NEUTRAL;
 import static com.maxaseel.mybudgetpro.provider.BaseTransactionDatabaseKt.ACCOUNT_ATTRIBUTES_CREATE;
+import com.maxaseel.mybudgetpro.io.CsvImportHistory;
 import static com.maxaseel.mybudgetpro.provider.BaseTransactionDatabaseKt.ACCOUNT_FLAG_CREATE;
 import static com.maxaseel.mybudgetpro.provider.BaseTransactionDatabaseKt.ACCOUNT_REMAP_TRANSFER_TRIGGER_CREATE;
 import static com.maxaseel.mybudgetpro.provider.BaseTransactionDatabaseKt.ACCOUNT_TYPE_CREATE;
@@ -395,6 +396,8 @@ public class TransactionDatabase extends BaseTransactionDatabase {
   @Override
   public void onCreate(SupportSQLiteDatabase db) {
     db.execSQL(DATABASE_CREATE);
+    db.execSQL(CsvImportHistory.CREATE_BATCH);
+    db.execSQL(CsvImportHistory.CREATE_ITEM);
     db.execSQL(SPLIT_PART_CR_STATUS_TRIGGER_CREATE);
     db.execSQL(EQUIVALENT_AMOUNTS_CREATE);
     db.execSQL(ATTACHMENTS_CREATE);
@@ -2164,6 +2167,11 @@ public class TransactionDatabase extends BaseTransactionDatabase {
             db.execSQL("UPDATE transactions_fts SET comment = (SELECT COALESCE(comment,'') || ' ' || COALESCE(comment_2,'') || ' ' || COALESCE(comment_3,'') FROM transactions WHERE _id = transactions_fts.rowid)");
           }
         }
+      }
+
+      if (oldVersion < 195 && newVersion >= 195) {
+        db.execSQL(CsvImportHistory.CREATE_BATCH);
+        db.execSQL(CsvImportHistory.CREATE_ITEM);
       }
 
       TransactionProvider.resumeChangeTrigger(db);

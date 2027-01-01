@@ -1461,8 +1461,7 @@ fun AssetSelector(
                             Text("${account.label} (${account.currencyUnit.code})")
                             AmountText(
                                 amount = account.currentBalance,
-                                currency = account.currencyUnit,
-                                currencySymbol = ""
+                                currency = account.currencyUnit
                             )
                         }
                     },

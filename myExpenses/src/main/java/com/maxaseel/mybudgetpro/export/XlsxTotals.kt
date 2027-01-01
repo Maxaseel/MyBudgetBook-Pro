@@ -84,12 +84,13 @@ internal fun xlsxTotalRow(
     label: String,
     totals: Map<String, BigDecimal>,
     styledAmount: Boolean,
+    formatTotal: (String, BigDecimal) -> String = { _, total -> total.toPlainString() },
     textCell: (String) -> String
 ): String {
     val labelIndex = columns.indexOfFirst { it != XlsxColumn.AMOUNT }
     val value = if (totals.size > 1) {
         val values = totals.entries.joinToString(" | ") { (currency, total) ->
-            "$currency: ${total.toPlainString()}"
+            "$currency: ${formatTotal(currency, total)}"
         }
         textCell(values)
     } else {

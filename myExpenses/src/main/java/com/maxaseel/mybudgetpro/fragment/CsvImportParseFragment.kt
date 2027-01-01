@@ -51,6 +51,7 @@ import com.maxaseel.mybudgetpro.dialog.getDisplayName
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
 import com.maxaseel.mybudgetpro.io.BankStatementCsv
+import com.maxaseel.mybudgetpro.io.CsvAmountFormat
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.ContribFeature
 import com.maxaseel.mybudgetpro.preference.PrefHandler
@@ -95,7 +96,10 @@ class CsvImportParseFragment :
         get() = _fileNameBinding!!
     override var uri: Uri? = null
         set(value) {
-            if (field != value) csvType = null
+            if (field != value) {
+                csvType = null
+                _binding?.csvAmountFormat?.setSelection(0)
+            }
             field = value
             renderSetupStep()
         }
@@ -165,6 +169,7 @@ class CsvImportParseFragment :
             fileNameBinding.Filename.text,
             getString(type.label)
         )
+        current.csvAmountFormat.isEnabled = type != CsvType.Bank
         current.csvStatementOptions.isVisible = type == CsvType.Bank
         current.csvManageCategories.isVisible = type != CsvType.Bank
         current.csvSettingsHint.setText(when {
@@ -206,6 +211,9 @@ class CsvImportParseFragment :
                 return@launch
             }
             result.onSuccess { detected ->
+                if (previous != detected) {
+                    binding.csvAmountFormat.setSelection(if (detected == CsvType.Bank) 1 else 0)
+                }
                 csvType = detected
                 renderSetupStep()
                 if (previous == detected && isReady) {
@@ -600,6 +608,7 @@ class CsvImportParseFragment :
             } else {
                 View.GONE
             }
+        binding.csvImportHistory.setOnClickListener { (activity as? CsvImportActivity)?.showImportHistory() }
         binding.csvAdvancedToggle.setOnClickListener {
             binding.csvAdvancedOptions.visibility =
                 if (binding.csvAdvancedOptions.visibility == View.VISIBLE) {
@@ -882,6 +891,16 @@ class CsvImportParseFragment :
     val autoFillCategories: Boolean
         get() = binding.AutoFillTable.autofillCategories.isChecked
 
+    val amountFormat: CsvAmountFormat
+        get() = if (csvType == CsvType.Bank) {
+            CsvAmountFormat.DOT_GROUPING
+        } else when (binding.csvAmountFormat.selectedItemPosition) {
+            1 -> CsvAmountFormat.DOT_GROUPING
+            2 -> CsvAmountFormat.DOT_DECIMAL
+            3 -> CsvAmountFormat.CURRENCY_DISPLAY
+            else -> CsvAmountFormat.AUTOMATIC
+        }
+
     val ignoreExistingTransactions: Boolean
         get() = binding.ignoreExistingTransactions.isChecked
 
@@ -892,7 +911,11 @@ class CsvImportParseFragment :
             statementCategory, selectedAccountLabel, keepStatementNotes.toString(),
             binding.EncodingTable.Encoding.selectedItem.toString(),
             binding.Delimiter.selectedItemPosition.toString(),
-            dateFormat.name, autoFillCategories.toString(), ignoreExistingTransactions.toString()
+            dateFormat.name, autoFillCategories.toString(), ignoreExistingTransactions.toString(),
+            amountFormat.name,
+            if (amountFormat == CsvAmountFormat.CURRENCY_DISPLAY) {
+                prefHandler.getString(PrefKey.AMOUNT_DISPLAY).orEmpty()
+            } else ""
         )
     }
 

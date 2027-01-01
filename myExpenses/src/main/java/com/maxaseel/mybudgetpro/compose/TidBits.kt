@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.futured.donut.compose.DonutProgress
 import app.futured.donut.compose.data.DonutModel
-import java.text.DecimalFormat
 import kotlin.experimental.and
 import kotlin.experimental.inv
 import kotlin.experimental.or
@@ -248,18 +247,8 @@ fun SumDetails(
             text = "⊕ $incomeSumFormatted",
             color = LocalColors.current.income
         )
-        val configureExpenseSum: (DecimalFormat) -> Unit = remember {
-            {
-                it.negativePrefix = ""
-                it.negativeSuffix = ""
-                it.positivePrefix = "+"
-            }
-        }
         val expenseSumLabel = stringResource(R.string.sum_expenses)
-        val expenseSumFormatted = amountFormatter.formatMoney(
-            expenseSum,
-            configureExpenseSum
-        )
+        val expenseSumFormatted = amountFormatter.formatMoney(expenseSum)
         Text(
             modifier = Modifier
                 .amountSemantics(expenseSum)

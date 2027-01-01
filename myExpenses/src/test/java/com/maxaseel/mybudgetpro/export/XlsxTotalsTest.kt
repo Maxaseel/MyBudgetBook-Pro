@@ -68,6 +68,17 @@ class XlsxTotalsTest {
     }
 
     @Test
+    fun multipleCurrencyTotalsUseTheSelectedDisplayFormatter() {
+        val row = xlsxTotalRow(
+            listOf(XlsxColumn.ROW_NUMBER, XlsxColumn.AMOUNT), "Total",
+            mapOf("USD" to BigDecimal("1234.50"), "EUR" to BigDecimal("-2.00")), true,
+            { currency, amount -> "$currency formatted $amount" }
+        ) { "<text>$it</text>" }
+        assertThat(row).contains("USD: USD formatted 1234.50")
+        assertThat(row).contains("EUR: EUR formatted -2.00")
+    }
+
+    @Test
     fun singleAmountColumnKeepsTotalNumeric() {
         val row = xlsxTotalRow(
             listOf(XlsxColumn.AMOUNT),

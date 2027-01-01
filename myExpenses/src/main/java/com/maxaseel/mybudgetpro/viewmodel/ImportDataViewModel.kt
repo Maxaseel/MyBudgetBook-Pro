@@ -50,6 +50,14 @@ abstract class ImportDataViewModel(application: Application) :
     private val publishProgressInternal: MutableSharedFlow<String?> = MutableSharedFlow()
     val publishProgress: SharedFlow<String?> = publishProgressInternal
 
+    protected fun clearImportState() {
+        accountTitleToAccount.clear()
+        payeeToId.clear()
+        autoFillCache.clear()
+        categoryToId.clear()
+        tagToId.clear()
+    }
+
     suspend fun publishProgress(string: String) {
         publishProgressInternal.emit(string)
     }
@@ -121,12 +129,13 @@ abstract class ImportDataViewModel(application: Application) :
         autofill: Boolean,
         skipExisting: Boolean = false,
         mappedFields: Set<Int> = emptySet(),
-        useAccountCurrency: Boolean = false
+        useAccountCurrency: Boolean = false,
+        onInserted: (Long) -> Unit = {}
     ) = reduceTransfers(accounts).map { (_, memo, _, _, transactions) ->
         accountTitleToAccount[memo]?.let {
             val (successCount, skippedCount) = insertTransactions(
                 it, if (useAccountCurrency) currencyContext[it.currency] else currencyUnit,
-                transactions, autofill, skipExisting, mappedFields
+                transactions, autofill, skipExisting, mappedFields, onInserted
             )
             publishProgress(
                 getQuantityString(
@@ -228,7 +237,8 @@ abstract class ImportDataViewModel(application: Application) :
         transactions: List<ImportTransaction>,
         autofill: Boolean,
         skipExisting: Boolean,
-        mappedFields: Set<Int>
+        mappedFields: Set<Int>,
+        onInserted: (Long) -> Unit
     ): Pair<Int, Int> {
         val existing = if (skipExisting) CsvDuplicateIndex(contentResolver, repository, account.id, mappedFields) else null
         var inserted = 0
@@ -255,6 +265,7 @@ abstract class ImportDataViewModel(application: Application) :
                 )
             }
             existing?.add(t.data.copy(tagList = tagIds))
+            onInserted(t.id)
         }
         return inserted to skipped
     }

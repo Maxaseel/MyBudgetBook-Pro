@@ -35,7 +35,7 @@ import com.maxaseel.mybudgetpro.sync.json.TransactionChange
 import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
 import timber.log.Timber
 
-const val DATABASE_VERSION = 194
+const val DATABASE_VERSION = 195
 
 private const val RAISE_UPDATE_SEALED_DEBT = "SELECT RAISE (FAIL, 'attempt to update sealed debt');"
 private const val RAISE_INCONSISTENT_CATEGORY_HIERARCHY =

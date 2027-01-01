@@ -1,6 +1,7 @@
 package com.maxaseel.mybudgetpro.util
 
 import android.content.ContentResolver
+import androidx.compose.runtime.mutableIntStateOf
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.NumberFormat
@@ -57,16 +58,13 @@ open class CurrencyFormatter(
     private val prefHandler: PrefHandler,
     private val application: MyApplication
 ) : ICurrencyFormatter {
-    private val numberFormats = java.util.concurrent.ConcurrentHashMap<CurrencyUnit, NumberFormat>()
+    private val formatRevision = mutableIntStateOf(0)
+    private val numberFormats = java.util.concurrent.ConcurrentHashMap<Pair<CurrencyUnit, Int>, NumberFormat>()
 
+    @Synchronized
     override fun invalidate(contentResolver: ContentResolver, currency: String?) {
-        if (currency == null) {
-            numberFormats.clear()
-        } else {
-            numberFormats.keys.filter { it.code == currency }.forEach {
-                numberFormats.remove(it)
-            }
-        }
+        numberFormats.clear()
+        formatRevision.intValue++
         notifyUris(contentResolver)
     }
 
@@ -96,11 +94,12 @@ open class CurrencyFormatter(
     internal fun configuredFormat(currency: CurrencyUnit): DecimalFormat? =
         AmountDisplay.read(prefHandler)?.let {
             runCatching {
-                it.formatter(currency, application.userPreferredLocale, android.content.res.Resources.getSystem().configuration.locales[0])
+                it.formatter(currency, application.wrappedContext)
             }.getOrNull()
         }
 
-    private fun getNumberFormat(currencyUnit: CurrencyUnit): NumberFormat = numberFormats.getOrPut(currencyUnit) {
+    private fun getNumberFormat(currencyUnit: CurrencyUnit): NumberFormat =
+        numberFormats.getOrPut(currencyUnit to formatRevision.intValue) {
         configuredFormat(currencyUnit)?.let { return@getOrPut it }
         val (newFormat, isDefault) = initNumberFormat()
         val fractionDigits = currencyUnit.fractionDigits

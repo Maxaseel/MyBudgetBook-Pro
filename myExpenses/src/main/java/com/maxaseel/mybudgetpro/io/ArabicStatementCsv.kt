@@ -59,7 +59,7 @@ internal object ArabicStatementCsv {
         false
     }
 
-    private fun normalize(value: String): String = buildString {
+    fun normalize(value: String): String = buildString {
         value.trim().forEach { ch ->
             when {
                 ch == '\u200e' || ch == '\u200f' || ch == '\u061c' -> Unit

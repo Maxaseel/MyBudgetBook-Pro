@@ -131,6 +131,25 @@ class FtsDatabaseTest : BaseTestWithRepository() {
     }
 
     @Test
+    fun upgradeFrom194AddsImportHistoryWithoutChangingTransactions() {
+        setup()
+        val txId = repository.insertTransaction(testAccountId, -1200, comment = "keep this").id
+        val database = db
+        database.execSQL("DROP TABLE csv_import_items")
+        database.execSQL("DROP TABLE csv_import_batches")
+        TransactionDatabase(application, prefHandler).onUpgrade(database, 194, 195)
+        database.query("SELECT comment FROM transactions WHERE _id = $txId").useAndAssert {
+            movesToFirst()
+            hasString(KEY_COMMENT, "keep this")
+        }
+        database.execSQL("INSERT INTO csv_import_batches (file_name, imported_at, imported_count, skipped_count) VALUES ('test.csv', 1, 0, 0)")
+        database.query("SELECT count(*) FROM csv_import_batches").use { cursor ->
+            assertThat(cursor.moveToFirst()).isTrue()
+            assertThat(cursor.getInt(0)).isEqualTo(1)
+        }
+    }
+
+    @Test
     fun upgradeFrom193PreservesTransactionsAndEnablesNewFields() {
         setup()
         val txId = repository.insertTransaction(testAccountId, -1200, comment = "legacy note").id

@@ -24,6 +24,46 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(AndroidJUnit4::class)
 class CsvImportNavigationTest : BaseTestWithRepository() {
     @Test
+    fun arabicExportLetsTheUserChooseTheCurrentCurrencyFormat() {
+        val file = File.createTempFile("arabic-export-", ".csv", application.cacheDir)
+        file.writeText("التاريخ;الاسم;رقم الحوالة;الفئة الرئيسية;فئة فرعية;الحساب;المبلغ;ملاحظات\n" +
+            "15/12/2017;اسم;;;;حساب;1.234;ملاحظة")
+        try {
+            ActivityScenario.launch<CsvImportActivity>(
+                Intent(application, CsvImportActivity::class.java)
+            ).use { scenario ->
+                fun setup(activity: CsvImportActivity) = ImportCsvParseBinding.bind(
+                    activity.findViewById<View>(R.id.csvSetupScroll).parent as View
+                )
+                scenario.onActivity { activity ->
+                    val fragment = activity.supportFragmentManager.findFragmentByTag("f0") as CsvImportParseFragment
+                    fragment.uri = Uri.fromFile(file)
+                    fragment.filenameEditText.setText(file.name)
+                    setup(activity).csvSetupContinue.performClick()
+                }
+                val deadline = System.currentTimeMillis() + 20000
+                var ready = false
+                while (!ready && System.currentTimeMillis() < deadline) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    scenario.onActivity { ready = setup(it).Table.visibility == View.VISIBLE }
+                    if (!ready) Thread.sleep(10)
+                }
+                assertThat(ready).isTrue()
+                scenario.onActivity { activity ->
+                    val fragment = activity.supportFragmentManager.findFragmentByTag("f0") as CsvImportParseFragment
+                    val spinner = setup(activity).csvAmountFormat
+                    assertThat(spinner.isEnabled).isTrue()
+                    assertThat(spinner.selectedItemPosition).isEqualTo(0)
+                    spinner.setSelection(3)
+                    assertThat(fragment.amountFormat).isEqualTo(CsvAmountFormat.CURRENCY_DISPLAY)
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun systemBackReturnsThroughImportSteps() = exerciseBack(toolbar = false)
 
     @Test
@@ -71,6 +111,8 @@ class CsvImportNavigationTest : BaseTestWithRepository() {
                 }
                 awaitCondition { setup(it).Table.visibility == View.VISIBLE }
                 scenario.onActivity { activity ->
+                    assertThat(setup(activity).csvAmountFormat.isEnabled).isTrue()
+                    assertThat(setup(activity).csvAmountFormat.selectedItemPosition).isEqualTo(0)
                     back(activity)
                     assertThat(activity.isFinishing).isFalse()
                     assertThat(setup(activity).csvFileStep.visibility).isEqualTo(View.VISIBLE)

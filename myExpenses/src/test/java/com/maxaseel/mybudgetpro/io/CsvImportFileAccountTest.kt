@@ -77,6 +77,10 @@ class CsvImportFileAccountTest : BaseTestWithRepository() {
                     setup(activity).csvSetupContinue.performClick()
                 }
                 awaitCondition { setup(it).Table.visibility == View.VISIBLE }
+                scenario.onActivity {
+                    assertThat(setup(it).csvAmountFormat.isEnabled).isTrue()
+                    assertThat(setup(it).csvAmountFormat.selectedItemPosition).isEqualTo(0)
+                }
                 awaitCondition {
                     val ui = setup(it)
                     ui.AccountTable.Account.adapter.count > 0 &&

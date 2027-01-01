@@ -2,6 +2,10 @@ package com.maxaseel.mybudgetpro.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
+import android.os.Looper
+import org.robolectric.Shadows.shadowOf
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,12 +28,17 @@ import com.maxaseel.mybudgetpro.db2.updateTransaction
 import com.maxaseel.mybudgetpro.export.CategoryInfo
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.io.CSVParser
+import com.maxaseel.mybudgetpro.io.CsvImportHistory
+import com.maxaseel.mybudgetpro.io.csvAtomicOperation
 import com.maxaseel.mybudgetpro.io.ImportAccount
 import com.maxaseel.mybudgetpro.io.ImportTransaction
 import com.maxaseel.mybudgetpro.model.CrStatus
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.provider.filter.AmountCriterion
+import com.maxaseel.mybudgetpro.provider.TransactionProvider
+import com.maxaseel.mybudgetpro.provider.DbUtils
+import com.maxaseel.mybudgetpro.provider.getBackupDbFile
 import com.maxaseel.mybudgetpro.provider.filter.FilterPersistence
 import com.maxaseel.mybudgetpro.provider.filter.Operation
 import com.maxaseel.mybudgetpro.util.epoch2LocalDate
@@ -50,6 +59,22 @@ class ImportDataViewModelTest : BaseViewModelTest() {
     private val uri = "file:///data.qif".toUri()
     private val testCurrency = CurrencyUnit.DebugInstance
 
+    private fun <T> LiveData<Result<T>>.awaitCsv(): Result<T> {
+        var result: Result<T>? = null
+        val observer = Observer<Result<T>> { result = it }
+        observeForever(observer)
+        try {
+            val deadline = System.currentTimeMillis() + 20000
+            while (result == null && System.currentTimeMillis() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            return checkNotNull(result) { "CSV import did not finish" }
+        } finally {
+            removeObserver(observer)
+        }
+    }
+
     @Test
     fun csvImportDefaultsToSkippingExistingButAllowsExplicitOverride() {
         val account = insertAccount("CSV option", currency = testCurrency.code)
@@ -66,7 +91,7 @@ class ImportDataViewModelTest : BaseViewModelTest() {
             } else {
                 model.importData(records, mapping, QifDateFormat.EU, false, config, uri, ignoreExisting)
             }
-            return result.getOrAwaitValue(time = 15).getOrThrow()
+            return result.awaitCsv().getOrThrow()
         }
         assertThat(runImport().single()).isEqualTo(ImportResult("CSV option", 1, 0))
         assertThat(runImport().single()).isEqualTo(ImportResult("CSV option", 0, 1))
@@ -136,7 +161,7 @@ class ImportDataViewModelTest : BaseViewModelTest() {
             val rows = CSVFormat.DEFAULT.withDelimiter(';')
                 .parse("08/12/2026;Ali;001;-5.00;$category;$subcategory".reader()).records
             return model.importData(rows, mapping, QifDateFormat.EU, false, config, uri)
-                .getOrAwaitValue(time = 15).getOrThrow().single()
+                .awaitCsv().getOrThrow().single()
         }
         assertThat(import()).isEqualTo(ImportResult("Classified CSV", 1, 0))
         viewModel.insertCategories(setOf(CategoryInfo("Food > Bakery")), false, " > ")
@@ -163,7 +188,7 @@ class ImportDataViewModelTest : BaseViewModelTest() {
         fun import(text: String): Result<List<ImportResult>> {
             val rows = CSVFormat.DEFAULT.withDelimiter(';').parse(text.reader()).records.drop(1)
             return model.importData(rows, mapping, QifDateFormat.EU, false, config, uri)
-                .getOrAwaitValue(time = 15)
+                .awaitCsv()
         }
         val marked = "Date;Amount\n23\u200f/12\u200f/2026;-5\n30\u200f/12\u200f/2026;-6"
         for (badDate in listOf("not a date", "", "31/02/2026")) {
@@ -177,6 +202,146 @@ class ImportDataViewModelTest : BaseViewModelTest() {
         assertThat(import(marked).getOrThrow().single().successCount).isEqualTo(2)
         val dates = runBlocking { repository.loadTransactions(account) }.map { epoch2LocalDate(it.date) }
         assertThat(dates).containsExactly(LocalDate.of(2026, 12, 23), LocalDate.of(2026, 12, 30))
+    }
+
+    @Test
+    fun csvHistoryUndoProtectsEditedTransactionsAndUndoesAnUnchangedBatch() {
+        val account = insertAccount("CSV history", currency = testCurrency.code)
+        val model = CsvImportViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val config = AccountConfiguration(account, testCurrency.code, AccountType.BANK)
+        val mapping = intArrayOf(R.string.date, R.string.amount, R.string.notes)
+        fun import(note: String) {
+            val records = CSVFormat.DEFAULT.withDelimiter(';')
+                .parse("08/12/2026;-5.00;$note".reader()).records
+            model.importData(records, mapping, QifDateFormat.EU, false, config, uri)
+                .awaitCsv().getOrThrow()
+        }
+        fun batches() = runBlocking {
+            contentResolver.csvAtomicOperation { CsvImportHistory.batches(it) }
+        }
+        fun undo(id: Long) = runBlocking {
+            contentResolver.csvAtomicOperation { db ->
+                CsvImportHistory.undo(db, id) { repository.deleteTransaction(it, inBulk = true) }
+            }
+        }
+        import("first")
+        val firstBatch = batches().first()
+        assertThat(firstBatch.file).isEqualTo("data.qif")
+        assertThat(firstBatch.added).isEqualTo(1)
+        val first = runBlocking { repository.loadTransactions(account).single() }
+        repository.updateTransaction(first.copy(comment = "edited later"))
+        assertThat(undo(firstBatch.id)).isFalse()
+        import("second")
+        val secondBatch = batches().first()
+        assertThat(undo(secondBatch.id)).isTrue()
+        assertThat(undo(secondBatch.id)).isFalse()
+        val remaining = runBlocking { repository.loadTransactions(account) }
+        assertThat(remaining.map { it.comment }).containsExactly("edited later")
+        assertThat(batches().first().undone).isTrue()
+    }
+
+    @Test
+    fun csvHistoryRefusesUndoAfterEditingASplitPart() {
+        val account = insertAccount("CSV split history", currency = testCurrency.code)
+        val model = CsvImportViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val mapping = intArrayOf(R.string.date, R.string.amount, R.string.split_transaction, R.string.notes)
+        val records = CSVFormat.DEFAULT.withDelimiter(';').parse(
+            "08/12/2026;-10;*;parent\n08/12/2026;-3;-;part 1\n08/12/2026;-7;-;part 2".reader()
+        ).records
+        model.importData(records, mapping, QifDateFormat.EU, false,
+            AccountConfiguration(account, testCurrency.code, AccountType.BANK), uri)
+            .awaitCsv().getOrThrow()
+        val parent = runBlocking { repository.loadTransactions(account).single() }
+        val part = repository.loadTransaction(parent.id).splitParts!!.first().data
+        repository.updateTransaction(part.copy(comment = "edited split"))
+        runBlocking {
+            val batch = contentResolver.csvAtomicOperation { CsvImportHistory.batches(it).first() }
+            assertThat(contentResolver.csvAtomicOperation { db ->
+                CsvImportHistory.undo(db, batch.id) { repository.deleteTransaction(it, inBulk = true) }
+            }).isFalse()
+        }
+        assertThat(repository.loadTransaction(parent.id).splitParts!!.map { it.data.comment })
+            .contains("edited split")
+    }
+
+    @Test
+    fun csvImportRollsBackEarlierRowsAndHistoryWhenLaterSplitIsInvalid() {
+        val account = insertAccount("CSV rollback", currency = testCurrency.code)
+        val model = CsvImportViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val mapping = intArrayOf(R.string.date, R.string.amount, R.string.split_transaction,
+            R.string.notes, R.string.category, R.string.payer_or_payee)
+        val records = CSVFormat.DEFAULT.withDelimiter(';').parse(
+            ("08/12/2026;-5;;first;Temporary category;Temporary payee\n" +
+                "08/12/2026;-10;*;parent;;\n08/12/2026;-3;-;part;;").reader()
+        ).records
+        val result = model.importData(records, mapping, QifDateFormat.EU, false,
+            AccountConfiguration(account, testCurrency.code, AccountType.BANK), uri)
+            .awaitCsv()
+        assertThat(result.exceptionOrNull()).isInstanceOf(InvalidDataException::class.java)
+        assertThat(result.exceptionOrNull()?.message).isEqualTo("Sum of splits must equal parent amount.")
+        assertThat(repository.findCategory("Temporary category")).isEqualTo(-1L)
+        assertThat(repository.findParty("Temporary payee")).isNull()
+        assertThat(runBlocking { repository.loadTransactions(account) }).isEmpty()
+        assertThat(runBlocking { contentResolver.csvAtomicOperation { CsvImportHistory.batches(it) } }).isEmpty()
+    }
+
+    @Test
+    fun backupRestoreRecoversImportedTransactionsAndTheirUndoHistory() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(application)
+        val account = insertAccount("CSV backup", currency = testCurrency.code)
+        val model = CsvImportViewModel(application, SavedStateHandle())
+        application.appComponent.inject(model)
+        val config = AccountConfiguration(account, testCurrency.code, AccountType.BANK)
+        val mapping = intArrayOf(R.string.date, R.string.amount, R.string.notes)
+        fun import(note: String) {
+            val records = CSVFormat.DEFAULT.withDelimiter(';')
+                .parse("08/12/2026;-5.00;$note".reader()).records
+            model.importData(records, mapping, QifDateFormat.EU, false, config, uri)
+                .awaitCsv().getOrThrow()
+        }
+        val folder = java.nio.file.Files.createTempDirectory(application.cacheDir.toPath(), "csv-backup-").toFile()
+        try {
+            import("before backup")
+            val client = contentResolver.acquireContentProviderClient(TransactionProvider.AUTHORITY)!!
+            try {
+                val provider = client.localContentProvider as TransactionProvider
+                assertThat(provider.backup(application, folder, false).isSuccess).isTrue()
+            } finally {
+                client.close()
+            }
+            import("after backup")
+            assertThat(DbUtils.restore(application, getBackupDbFile(folder), false)).isTrue()
+            assertThat(runBlocking { repository.loadTransactions(account).map { it.comment } })
+                .containsExactly("before backup")
+            runBlocking {
+                val batches = contentResolver.csvAtomicOperation { CsvImportHistory.batches(it) }
+                assertThat(batches).hasSize(1)
+                assertThat(contentResolver.csvAtomicOperation { db ->
+                    CsvImportHistory.undo(db, batches.single().id) { repository.deleteTransaction(it, inBulk = true) }
+                }).isTrue()
+                assertThat(repository.loadTransactions(account)).isEmpty()
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun csvAtomicOperationRollsBackOnCancellation() {
+        runBlocking {
+            try {
+                contentResolver.csvAtomicOperation { db ->
+                    db.execSQL("INSERT INTO csv_import_batches (file_name,imported_at,imported_count,skipped_count) VALUES ('cancelled',1,0,0)")
+                    throw kotlinx.coroutines.CancellationException("interrupted")
+                }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                // Expected interruption.
+            }
+            assertThat(contentResolver.csvAtomicOperation { CsvImportHistory.batches(it) }).isEmpty()
+        }
     }
 
     @Before

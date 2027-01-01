@@ -39,6 +39,26 @@
             android:layout_height="wrap_content"
             android:paddingHorizontal="@dimen/padding_form"
             android:paddingVertical="4dp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/csvDateSelect"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/csv_select_dates" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/csvDateApply"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:visibility="gone"
+                android:text="@string/csv_apply_dates" />
+        </LinearLayout>
         <TextView
             android:id="@+id/bankStatementPreviewHelp"
             android:layout_width="match_parent"

@@ -3,6 +3,8 @@ package com.maxaseel.mybudgetpro.io
 import android.content.Context
 import java.math.BigDecimal
 import java.time.LocalTime
+import java.text.DecimalFormat
+import java.text.ParsePosition
 import java.util.Calendar
 import java.util.Date
 import org.apache.commons.csv.CSVRecord
@@ -18,6 +20,8 @@ import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.util.timeFormatter
 
+enum class CsvAmountFormat { LEGACY, AUTOMATIC, DOT_GROUPING, DOT_DECIMAL, CURRENCY_DISPLAY }
+
 class CSVParser(
     private val context: Context,
     private val data: List<CSVRecord>,
@@ -27,7 +31,9 @@ class CSVParser(
     private val type: AccountType,
     private val categorySeparator: String = ":",
     private val arabicStatement: Boolean = false,
-    private val currencyForAccount: ((String) -> CurrencyUnit)? = null
+    private val currencyForAccount: ((String) -> CurrencyUnit)? = null,
+    private val amountFormat: CsvAmountFormat = CsvAmountFormat.LEGACY,
+    private val displayAmountFormatter: ((CurrencyUnit) -> DecimalFormat)? = null
 ) {
 
     private val accountBuilders: MutableSet<ImportAccount.Builder> = mutableSetOf()
@@ -50,14 +56,70 @@ class CSVParser(
     private fun saveGetFromRecord(record: CSVRecord, index: Int) =
         if (record.size() > index) record[index].trim() else ""
 
+    private fun parseDisplayAmount(value: String, currency: CurrencyUnit): BigDecimal {
+        val formatter = requireNotNull(displayAmountFormatter) {
+            context.getString(R.string.csv_currency_format_required)
+        }(currency).apply { isParseBigDecimal = true }
+        val text = value.trim()
+        val position = ParsePosition(0)
+        val parsed = formatter.parse(text, position) as? BigDecimal
+        require(parsed != null && position.index == text.length) {
+            context.getString(R.string.csv_currency_format_mismatch)
+        }
+        formatter.maximumFractionDigits = maxOf(
+            formatter.maximumFractionDigits, parsed.stripTrailingZeros().scale().coerceAtLeast(0)
+        )
+        fun withoutDirectionMarks(input: String) = input.replace(Regex("[\u200e\u200f\u061c]"), "")
+        require(withoutDirectionMarks(formatter.format(parsed)) == withoutDirectionMarks(text)) {
+            context.getString(R.string.csv_currency_format_mismatch)
+        }
+        return parsed
+    }
+
     private fun parseAmount(value: String, currency: CurrencyUnit): BigDecimal {
-        val amount = if (arabicStatement) {
-            ArabicStatementCsv.amount(value).also {
+        val normalized = ArabicStatementCsv.normalize(value).replace(" ", "")
+        val effectiveFormat = when {
+            arabicStatement && amountFormat == CsvAmountFormat.LEGACY -> CsvAmountFormat.DOT_GROUPING
+            amountFormat != CsvAmountFormat.AUTOMATIC -> amountFormat
+            value.any { it.isWhitespace() || Character.isSpaceChar(it) } ->
+                throw IllegalArgumentException(context.getString(R.string.csv_ambiguous_amount))
+            normalized.matches(Regex("""[+\-]?[0-9]{1,3}([.,])[0-9]{3}(?:\1[0-9]{3})*""")) ->
+                throw IllegalArgumentException(context.getString(R.string.csv_ambiguous_amount))
+            normalized.lastIndexOf(',') > normalized.lastIndexOf('.') -> CsvAmountFormat.DOT_GROUPING
+            else -> CsvAmountFormat.DOT_DECIMAL
+        }
+        val amount = if (effectiveFormat == CsvAmountFormat.CURRENCY_DISPLAY) {
+            parseDisplayAmount(value, currency)
+        } else if (effectiveFormat != CsvAmountFormat.LEGACY) {
+            val input = if (effectiveFormat == CsvAmountFormat.DOT_DECIMAL) {
+                value.map { ch ->
+                    when (ch) {
+                        '.' -> ','
+                        ',' -> '.'
+                        '٫' -> ','
+                        '٬' -> '.'
+                        else -> ch
+                    }
+                }.joinToString("")
+            } else value
+            ArabicStatementCsv.amount(input).also {
                 require(it.precision() - it.scale() <= 18 - currency.fractionDigits) {
                     "Statement amount exceeds supported size"
                 }
             }
         } else QifUtils.parseMoney(value, currency)
+        if (effectiveFormat == CsvAmountFormat.CURRENCY_DISPLAY) {
+            require(amount.precision() - amount.scale() <= 18 - currency.fractionDigits) {
+                context.getString(R.string.csv_currency_format_mismatch)
+            }
+        }
+        if ((!arabicStatement || effectiveFormat == CsvAmountFormat.CURRENCY_DISPLAY) &&
+            effectiveFormat != CsvAmountFormat.LEGACY
+        ) {
+            require(amount.stripTrailingZeros().scale() <= currency.fractionDigits) {
+                context.getString(R.string.csv_amount_precision, currency.fractionDigits)
+            }
+        }
         if (currency.code == "XXX") {
             require(amount.stripTrailingZeros().scale() <= currency.fractionDigits) {
                 context.getString(R.string.csv_no_currency_precision, currency.fractionDigits)
@@ -142,7 +204,7 @@ class CSVParser(
                         income.subtract(expense)
                     }
                 } catch (error: IllegalArgumentException) {
-                    if (arabicStatement || currency.code == "XXX") throw error
+                    if (arabicStatement || amountFormat != CsvAmountFormat.LEGACY || currency.code == "XXX") throw error
                     BigDecimal.ZERO
                 }
             )

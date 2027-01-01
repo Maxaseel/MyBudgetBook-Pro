@@ -2,6 +2,7 @@ package com.maxaseel.mybudgetpro.fragment
 
 import android.content.Context
 import android.content.res.Configuration
+import android.app.DatePickerDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -46,6 +47,7 @@ import com.maxaseel.mybudgetpro.dialog.ConfirmationDialogFragment
 import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
 import com.maxaseel.mybudgetpro.io.BankStatementCsv
 import com.maxaseel.mybudgetpro.io.CsvImportReview
+import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.preference.PrefHandler
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.util.Utils
@@ -53,6 +55,8 @@ import com.maxaseel.mybudgetpro.util.crashreporting.CrashHandler
 import com.maxaseel.mybudgetpro.viewmodel.CsvImportViewModel
 import com.maxaseel.mybudgetpro.viewmodel.CsvImportViewModel.Companion.KEY_HEADER_LINE_POSITION
 import java.util.Locale
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import org.apache.commons.csv.CSVRecord
@@ -100,6 +104,9 @@ class CsvImportDataFragment : Fragment() {
     private var spinnerRightPadding = 0
     private var showTable = false
     private var showIssues = false
+    private var selectingDates = false
+    private var selectedDateColumn = -1
+    private val selectedDateRows = mutableSetOf<Int>()
     private val emptyReview = CsvImportReview(emptyList(), emptyMap())
     private var review = emptyReview
 
@@ -152,6 +159,11 @@ class CsvImportDataFragment : Fragment() {
         binding.csvCards.adapter = StatementCardsAdapter()
         showTable = savedInstanceState?.getBoolean("csv_review_table") == true
         showIssues = savedInstanceState?.getBoolean("csv_review_issues") == true
+        selectingDates = savedInstanceState?.getBoolean("csv_selecting_dates") == true
+        selectedDateColumn = savedInstanceState?.getInt("csv_date_column", -1) ?: -1
+        savedInstanceState?.getIntegerArrayList("csv_date_rows")?.let(selectedDateRows::addAll)
+        binding.csvDateSelect.setOnClickListener { toggleDateSelection() }
+        binding.csvDateApply.setOnClickListener { chooseDateForSelectedRows() }
         binding.csvReviewToggle.setOnClickListener {
             showTable = !showTable
             if (showTable) showIssues = false
@@ -229,6 +241,9 @@ class CsvImportDataFragment : Fragment() {
 
     private fun setData(data: List<CSVRecord>) {
         if (data.isEmpty()) {
+            selectingDates = false
+            selectedDateRows.clear()
+            selectedDateColumn = -1
             (binding.switcher.getChildAt(0) as TextView).setText(
                 if (viewModel.bankSourceUnavailable) {
                     R.string.bank_statement_source_unavailable
@@ -239,6 +254,11 @@ class CsvImportDataFragment : Fragment() {
             binding.switcher.displayedChild = 0
             review = emptyReview
             return
+        }
+        if (viewModel.bankSourceChanged) {
+            selectingDates = false
+            selectedDateRows.clear()
+            selectedDateColumn = -1
         }
         binding.switcher.displayedChild = 1
         binding.bankStatementPreviewHelp.isVisible =
@@ -287,6 +307,7 @@ class CsvImportDataFragment : Fragment() {
             data, viewModel.headerLine, viewModel.bankStatement, viewModel::isSelected
         )
         renderReview()
+        renderDateSelection()
     }
 
     private fun availableFields(): List<Pair<Int, String?>> {
@@ -465,8 +486,9 @@ class CsvImportDataFragment : Fragment() {
             for (i in 0 until record.size()) {
                 val cell = holder.itemBinding.root.getChildAt(i + 1) as TextView
                 cell.text = record[i]
-                cell.foreground = if (activeRow && activeCell?.second == i) GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
+                val dateSelected = selectingDates && i == selectedDateColumn && position in selectedDateRows
+                cell.foreground = if (dateSelected || activeRow && activeCell?.second == i) GradientDrawable().apply {
+                    setColor(if (dateSelected) ColorUtils.setAlphaComponent(highlightColor, 45) else Color.TRANSPARENT)
                     setStroke((2 * density + 0.5f).toInt().coerceAtLeast(1), highlightColor)
                 } else null
                 if (viewModel.bankStatement && !isHeader) {
@@ -482,6 +504,14 @@ class CsvImportDataFragment : Fragment() {
                     )
                 }
                 cell.setOnClickListener {
+                    if (selectingDates && !isHeader && i == selectedDateColumn &&
+                        (!viewModel.bankStatement || position != 0)
+                    ) {
+                        if (!selectedDateRows.add(position)) selectedDateRows.remove(position)
+                        notifyItemChanged(position)
+                        renderDateSelection()
+                        return@setOnClickListener
+                    }
                     val previousRow = viewModel.activeCell?.first
                     viewModel.activateCell(position, i)
                     previousRow?.takeIf { it != position }?.let(::notifyItemChanged)
@@ -667,11 +697,80 @@ class CsvImportDataFragment : Fragment() {
         (binding.headerLine.getChildAt(it + 1) as Spinner).selectedItemPosition
     }
 
+    private fun dateColumn(): Int = currentColumnPositions().indexOfFirst {
+        fields.getOrNull(it)?.first in listOf(R.string.date, R.string.booking_date)
+    }
+
+    private fun renderDateSelection() {
+        binding.csvDateSelect.setText(if (selectingDates) R.string.csv_finish_date_selection else R.string.csv_select_dates)
+        binding.csvDateApply.isVisible = selectingDates
+        binding.csvDateApply.isEnabled = selectedDateRows.isNotEmpty()
+        binding.csvDateApply.text = getString(R.string.csv_apply_dates, selectedDateRows.size)
+        binding.csvReviewToggle.isEnabled = !selectingDates
+        binding.csvReviewIssues.isEnabled = !selectingDates
+    }
+
+    private fun toggleDateSelection() {
+        if (!selectingDates) {
+            val column = dateColumn()
+            if (column < 0) {
+                (requireActivity() as ProtectedFragmentActivity).showSnackBar(R.string.csv_date_mapping_required)
+                return
+            }
+            selectedDateColumn = column
+            selectedDateRows.clear()
+            selectingDates = true
+            showTable = true
+            showIssues = false
+            renderReview()
+            (requireActivity() as ProtectedFragmentActivity).showSnackBar(R.string.csv_date_selection_help)
+        } else {
+            selectingDates = false
+            selectedDateRows.clear()
+            binding.myRecyclerView.adapter?.notifyDataSetChanged()
+        }
+        renderDateSelection()
+    }
+
+    private fun chooseDateForSelectedRows() {
+        val host = activity as? CsvImportActivity ?: return
+        val rows = dataSet
+        val positions = selectedDateRows.toSet()
+        val column = selectedDateColumn
+        if (positions.isEmpty()) return
+        if (dateColumn() != column) {
+            selectingDates = false
+            selectedDateRows.clear()
+            binding.myRecyclerView.adapter?.notifyDataSetChanged()
+            renderDateSelection()
+            (requireActivity() as ProtectedFragmentActivity).showSnackBar(R.string.csv_date_mapping_required)
+            return
+        }
+        val today = LocalDate.now()
+        DatePickerDialog(requireContext(), { _, year, month, day ->
+            if (_binding == null || dataSet !== rows || dateColumn() != column || selectedDateRows != positions) return@DatePickerDialog
+            val pattern = if (viewModel.arabicStatement) "dd/MM/uuuu" else when (host.dateFormat) {
+                QifDateFormat.US -> "MM/dd/uuuu"
+                QifDateFormat.EU -> "dd/MM/uuuu"
+                QifDateFormat.YMD -> "uuuu/MM/dd"
+            }
+            val value = LocalDate.of(year, month + 1, day).format(DateTimeFormatter.ofPattern(pattern, Locale.US))
+            viewModel.mapping = currentColumnPositions()
+            viewModel.applyDateToRows(positions, column, value)
+            selectingDates = false
+            selectedDateRows.clear()
+            renderDateSelection()
+        }, today.year, today.monthValue - 1, today.dayOfMonth).show()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         if (dataSet.isNotEmpty()) viewModel.mapping = currentColumnPositions()
         outState.putBoolean("csv_review_table", showTable)
         outState.putBoolean("csv_review_issues", showIssues)
+        outState.putBoolean("csv_selecting_dates", selectingDates)
+        outState.putInt("csv_date_column", selectedDateColumn)
+        outState.putIntegerArrayList("csv_date_rows", ArrayList(selectedDateRows))
     }
 
     private fun requestImport() {

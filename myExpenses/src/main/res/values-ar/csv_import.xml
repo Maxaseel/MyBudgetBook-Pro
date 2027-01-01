@@ -60,4 +60,29 @@
     <string name="csv_all_duplicates_title">لا توجد معاملات جديدة للاستيراد</string>
     <string name="csv_some_duplicates_title">تم تخطّي معاملات مكررة</string>
     <string name="csv_invalid_date">تعذّرت قراءة التاريخ أو أنه فارغ في سجل CSV رقم %1$d، في حقل «%2$s». لم تُستورد أي معاملات. راجع صيغة التاريخ أو صحّح الملف ثم أعد المحاولة.</string>
+    <string name="csv_select_dates">تحديد التواريخ</string>
+    <string name="csv_finish_date_selection">إنهاء التحديد</string>
+    <string name="csv_apply_dates">تطبيق التاريخ (%1$d)</string>
+    <string name="csv_date_selection_help">اضغط خلايا التاريخ لتحديدها، ثم اختر التاريخ. هذا التحديد مستقل عن اختيار الصفوف للاستيراد.</string>
+    <string name="csv_date_mapping_required">اربط عمود التاريخ أولاً قبل تحديد الخلايا.</string>
+    <string name="csv_amount_format">تنسيق المبالغ</string>
+    <string name="csv_ambiguous_amount">اختر تنسيق المبلغ؛ اختر تنسيق العملة الحالي للمبالغ المصدّرة برمز العملة أو فاصل التجميع.</string>
+    <string-array name="csv_amount_formats">
+        <item>تلقائي (السؤال عند وجود غموض)</item>
+        <item>النقطة للآلاف: 20.000,25</item>
+        <item>النقطة للكسور العشرية: 20.000</item>
+        <item>تنسيق العملة الحالي من الإعدادات</item>
+    </string-array>
+    <string name="csv_currency_format_required">اختر تنسيق العملة من الإعدادات أولاً.</string>
+    <string name="csv_currency_format_mismatch">المبلغ لا يطابق تنسيق العملة المحدد.</string>
+    <string name="csv_import_history">سجل الاستيراد</string>
+    <string name="csv_history_empty">لم تُسجّل عمليات استيراد بعد.</string>
+    <string name="csv_history_row">%1$s\n%2$s · أُضيف %3$d · تُخطّي %4$d%5$s</string>
+    <string name="csv_history_undone"> · تم التراجع</string>
+    <string name="csv_history_confirm">هل تريد التراجع عن هذه الدفعة؟ ستُحذف المعاملات المضافة وتبقى الحسابات والفئات. إذا عُدّلت أي معاملة، سيتوقف التراجع عن الدفعة بالكامل.</string>
+    <string name="csv_history_undo">التراجع عن الاستيراد</string>
+    <string name="csv_history_conflict">تعذر التراجع لأن إحدى المعاملات عُدّلت أو حُذفت.</string>
+    <string name="csv_history_undone_message">تم حذف المعاملات المضافة في الدفعة.</string>
+    <string name="csv_history_failed">تعذر عرض السجل أو التراجع عن الاستيراد: %1$s</string>
+    <string name="csv_amount_precision">يتجاوز عدد المنازل العشرية في المبلغ الحد المدعوم للحساب (%1$d).</string>
 </resources>

@@ -15,14 +15,15 @@ internal fun writeXlsxRows(
     rows: List<File>,
     zip: ZipOutputStream,
     numbered: Boolean,
-    hasTotals: Boolean
+    hasTotals: Boolean,
+    replacements: Map<String, String> = emptyMap()
 ) {
     fun input(file: File): InputStream {
         val length = if (hasTotals) XlsxTotals.contentLength(file) else file.length()
         return XlsxLimitedInputStream(file.inputStream(), length)
     }
-    if (numbered) {
-        val numbering = XlsxRowNumbering()
+    if (numbered || replacements.isNotEmpty()) {
+        val numbering = XlsxRowNumbering(numbered, replacements)
         val writer = zip.writer(Charsets.UTF_8).buffered()
         rows.forEach { file ->
             input(file).reader(Charsets.UTF_8).use { numbering.copy(it, writer) }
@@ -53,29 +54,41 @@ private class XlsxLimitedInputStream(input: InputStream, private var remaining: 
 }
 
 /** Numbers staged rows across all accounts without loading them into memory. */
-internal class XlsxRowNumbering {
+internal class XlsxRowNumbering(
+    private val numbered: Boolean = true,
+    private val replacements: Map<String, String> = emptyMap()
+) {
     private var nextNumber = 1L
+
+    private fun writeChunk(text: String, final: Boolean, markers: Collection<String>,
+        maxMarkerLength: Int, output: Writer): String {
+        val safeEnd = if (final) text.length else (text.length - maxMarkerLength + 1).coerceAtLeast(0)
+        var start = 0
+        while (true) {
+            val match = markers.mapNotNull { marker ->
+                text.indexOf(marker, start).takeIf { it >= 0 && it < safeEnd }?.let { it to marker }
+            }.minByOrNull { it.first } ?: break
+            output.write(text, start, match.first - start)
+            output.write(if (match.second == XLSX_ROW_NUMBER_MARKER && numbered) {
+                "<c t=\"n\"><v>${nextNumber++}</v></c>"
+            } else replacements.getValue(match.second))
+            start = match.first + match.second.length
+        }
+        val end = maxOf(start, safeEnd)
+        output.write(text, start, end - start)
+        return text.substring(end)
+    }
 
     fun copy(input: Reader, output: Writer) {
         val buffer = CharArray(DEFAULT_BUFFER_SIZE)
         var pending = ""
+        val markers = replacements.keys + if (numbered) listOf(XLSX_ROW_NUMBER_MARKER) else emptyList()
+        val maxMarkerLength = markers.maxOfOrNull { it.length } ?: 1
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
-            val text = pending + String(buffer, 0, count)
-            val safeEnd = (text.length - XLSX_ROW_NUMBER_MARKER.length + 1).coerceAtLeast(0)
-            var start = 0
-            while (true) {
-                val match = text.indexOf(XLSX_ROW_NUMBER_MARKER, start)
-                if (match < 0 || match >= safeEnd) break
-                output.write(text, start, match - start)
-                output.write("<c t=\"n\"><v>${nextNumber++}</v></c>")
-                start = match + XLSX_ROW_NUMBER_MARKER.length
-            }
-            val end = maxOf(start, safeEnd)
-            output.write(text, start, end - start)
-            pending = text.substring(end)
+            pending = writeChunk(pending + String(buffer, 0, count), false, markers, maxMarkerLength, output)
         }
-        output.write(pending)
+        writeChunk(pending, true, markers, maxMarkerLength, output)
     }
 }

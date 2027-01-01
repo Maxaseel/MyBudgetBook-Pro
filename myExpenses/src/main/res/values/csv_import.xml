@@ -60,4 +60,29 @@
     <string name="csv_all_duplicates_title">No new transactions to import</string>
     <string name="csv_some_duplicates_title">Duplicate transactions skipped</string>
     <string name="csv_invalid_date">Invalid or missing date in CSV record %1$d, field “%2$s”. No transactions were imported. Check the date format or correct the file, then try again.</string>
+    <string name="csv_select_dates">Select dates</string>
+    <string name="csv_finish_date_selection">Done selecting</string>
+    <string name="csv_apply_dates">Apply date (%1$d)</string>
+    <string name="csv_date_selection_help">Tap date cells to select them, then choose a date. This selection is separate from rows selected for import.</string>
+    <string name="csv_date_mapping_required">Map the date column before selecting dates.</string>
+    <string name="csv_amount_format">Amount format</string>
+    <string name="csv_ambiguous_amount">Choose the amount format; select the current currency format for amounts exported with its symbol or grouping.</string>
+    <string-array name="csv_amount_formats">
+        <item>Automatic (ask if ambiguous)</item>
+        <item>Dot separates thousands: 20.000,25</item>
+        <item>Dot is the decimal separator: 20.000</item>
+        <item>Current currency format from settings</item>
+    </string-array>
+    <string name="csv_currency_format_required">Choose a currency format in settings first.</string>
+    <string name="csv_currency_format_mismatch">The amount does not match the selected currency format.</string>
+    <string name="csv_import_history">Import history</string>
+    <string name="csv_history_empty">No imports have been recorded yet.</string>
+    <string name="csv_history_row">%1$s\n%2$s · %3$d added · %4$d skipped%5$s</string>
+    <string name="csv_history_undone"> · undone</string>
+    <string name="csv_history_confirm">Undo this import? The added transactions will be removed. Accounts and categories will be kept. If any transaction has changed, the entire undo will be stopped.</string>
+    <string name="csv_history_undo">Undo import</string>
+    <string name="csv_history_conflict">The import cannot be undone because a transaction was changed or removed.</string>
+    <string name="csv_history_undone_message">The imported transactions were removed.</string>
+    <string name="csv_history_failed">Could not load or undo the import: %1$s</string>
+    <string name="csv_amount_precision">The amount has more than %1$d decimal places supported by the account.</string>
 </resources>

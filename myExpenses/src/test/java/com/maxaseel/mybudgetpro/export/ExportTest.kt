@@ -57,6 +57,7 @@ import com.maxaseel.mybudgetpro.db2.saveTagsForTransaction
 import com.maxaseel.mybudgetpro.db2.writeTag
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.UTF_8_BOM
 import com.maxaseel.mybudgetpro.io.CSVParser
+import com.maxaseel.mybudgetpro.io.CsvAmountFormat
 import com.maxaseel.mybudgetpro.fragment.hasCsvNotesHeader
 import com.maxaseel.mybudgetpro.fragment.matchCsvHeader
 import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
@@ -88,6 +89,7 @@ import com.maxaseel.mybudgetpro.util.toEpoch
 import com.maxaseel.mybudgetpro.injector
 import com.maxaseel.mybudgetpro.preference.PrefKey
 import com.maxaseel.mybudgetpro.util.AmountDisplay
+import com.maxaseel.mybudgetpro.util.formatter
 
 @RunWith(RobolectricTestRunner::class)
 class ExportTest : BaseTestWithRepository() {
@@ -530,19 +532,129 @@ class ExportTest : BaseTestWithRepository() {
     }
 
     @Test
+    fun csvFormatsGroupedAmountsWithoutLosingFractionsAndCanReadThemBack() {
+        val account = buildAccount1()
+        val day = LocalDateTime.of(2024, 11, 1, 10, 30)
+        repository.insertTransaction(accountId = account.id, amount = 2000000, comment = "whole", date = day)
+        repository.insertTransaction(accountId = account.id, amount = -1234567, comment = "fraction", date = day)
+        val exporter = CsvExporter(account, currencyContext, null, false, "dd/MM/yyyy", ',',
+            "UTF-8", true, ';', false, splitAmount = false)
+        expect.that(exporter.export(context, lazyFile, false).isSuccess).isTrue()
+        val rows = outFile.reader().use { CSVFormat.DEFAULT.withDelimiter(';').parse(it).records }
+        expect.that(rows.drop(1).map { it[3] }).containsExactly("20.000", "-12.345,67")
+        val mapping = intArrayOf(R.string.split_transaction, R.string.date, R.string.payer_or_payee, R.string.amount)
+        val parser = CSVParser(context, rows.drop(1), mapping, QifDateFormat.EU,
+            CurrencyUnit.DebugInstance, AccountType.BANK, amountFormat = CsvAmountFormat.DOT_GROUPING)
+        parser.parse()
+        expect.that(parser.accounts.single().transactions.map { it.amount.stripTrailingZeros() })
+            .containsExactly(BigDecimal("20000").stripTrailingZeros(), BigDecimal("-12345.67"))
+        val ambiguous = CSVParser(context, rows.drop(1).take(1), mapping, QifDateFormat.EU,
+            CurrencyUnit.DebugInstance, AccountType.BANK, amountFormat = CsvAmountFormat.AUTOMATIC)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { ambiguous.parse() }
+    }
+
+    @Test
+    fun csvWithoutCurrencyKeepsEightFractionDigitsAndBothSeparatorChoicesRoundTrip() {
+        val account = Account(label = "No currency", currency = "XXX", openingBalance = 0,
+            type = repository.findAccountType(PREDEFINED_NAME_BANK)!!).createIn(repository)
+        val unit = currencyContext["XXX"]
+        expect.that(unit.fractionDigits).isEqualTo(8)
+        val day = LocalDateTime.of(2024, 11, 1, 10, 30)
+        repository.insertTransaction(accountId = account.id, amount = 2000000000000, comment = "whole", date = day)
+        repository.insertTransaction(accountId = account.id, amount = -123456789, comment = "fraction", date = day)
+        val mapping = intArrayOf(R.string.split_transaction, R.string.date, R.string.payer_or_payee, R.string.amount)
+        for ((separator, format, expected) in listOf(
+            Triple(',', CsvAmountFormat.DOT_GROUPING, setOf("20.000", "-1,23456789")),
+            Triple('.', CsvAmountFormat.DOT_DECIMAL, setOf("20,000", "-1.23456789"))
+        )) {
+            val exporter = CsvExporter(account, currencyContext, null, false, "dd/MM/yyyy", separator,
+                "UTF-8", true, ';', false, splitAmount = false)
+            expect.that(exporter.export(context, lazyFile, false).isSuccess).isTrue()
+            val rows = outFile.reader().use { CSVFormat.DEFAULT.withDelimiter(';').parse(it).records }
+            expect.that(rows.drop(1).map { it[3] }.toSet()).isEqualTo(expected)
+            val parser = CSVParser(context, rows.drop(1), mapping, QifDateFormat.EU,
+                unit, AccountType.BANK, amountFormat = format)
+            parser.parse()
+            expect.that(parser.accounts.single().transactions.map { it.amount.stripTrailingZeros() })
+                .containsExactly(BigDecimal("20000").stripTrailingZeros(), BigDecimal("-1.23456789"))
+        }
+    }
+
+    @Test
+    fun csvCustomCurrencyDisplayRoundTripsWithoutRounding() {
+        val preferences = context.injector.prefHandler()
+        val original = preferences.getString(PrefKey.AMOUNT_DISPLAY)
+        val account = Account(label = "Custom currency", currency = "XXX", openingBalance = 0,
+            type = repository.findAccountType(PREDEFINED_NAME_BANK)!!).createIn(repository)
+        val unit = currencyContext["XXX"]
+        repository.insertTransaction(accountId = account.id, amount = -123456789, date = base)
+        try {
+            val display = AmountDisplay("custom", ".", ",", 0, "ر.س", parentheses = true)
+            display.save(preferences)
+            for (split in listOf(false, true)) {
+                val exporter = CsvExporter(account, currencyContext, null, false, "dd/MM/yyyy", ',',
+                    "UTF-8", true, ';', false, splitAmount = split)
+                expect.that(exporter.export(context, lazyFile, false).isSuccess).isTrue()
+                val records = outFile.reader().use { CSVFormat.DEFAULT.withDelimiter(';').parse(it).records }
+                val fields = if (split) {
+                    intArrayOf(R.string.split_transaction, R.string.date, R.string.payer_or_payee,
+                        R.string.income, R.string.expense)
+                } else {
+                    intArrayOf(R.string.split_transaction, R.string.date, R.string.payer_or_payee, R.string.amount)
+                }
+                val amount = if (split) records[1][4] else records[1][3]
+                expect.that(amount).contains("1,23456789")
+                expect.that(amount).contains("ر.س")
+                if (!split) expect.that(amount).startsWith("(")
+                for (arabicExport in listOf(false, true)) {
+                    val parser = CSVParser(context, records.drop(1), fields, QifDateFormat.EU,
+                        unit, AccountType.BANK, arabicStatement = arabicExport,
+                        amountFormat = CsvAmountFormat.CURRENCY_DISPLAY,
+                        displayAmountFormatter = { display.formatter(it, context) })
+                    parser.parse()
+                    expect.that(parser.accounts.single().transactions.single().amount)
+                        .isEqualTo(BigDecimal("-1.23456789"))
+                }
+                val incompatible = CSVParser(context, records.drop(1), fields, QifDateFormat.EU,
+                    unit, AccountType.BANK, amountFormat = CsvAmountFormat.AUTOMATIC)
+                org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { incompatible.parse() }
+            }
+        } finally {
+            preferences.putString(PrefKey.AMOUNT_DISPLAY, original)
+        }
+    }
+
+    @Test
+    fun arabicCsvRequiresAnExplicitChoiceForAnAmbiguousAmount() {
+        val records = CSVFormat.DEFAULT.withDelimiter(';')
+            .parse("15/12/2017;1.234".reader()).records
+        val mapping = intArrayOf(R.string.date, R.string.amount)
+        val unit = CurrencyUnit("XXX", "", 8)
+        fun parser(format: CsvAmountFormat) = CSVParser(context, records, mapping, QifDateFormat.EU,
+            unit, AccountType.BANK, arabicStatement = true, amountFormat = format)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parser(CsvAmountFormat.AUTOMATIC).parse()
+        }
+        val grouped = parser(CsvAmountFormat.DOT_GROUPING).apply { parse() }
+        val decimal = parser(CsvAmountFormat.DOT_DECIMAL).apply { parse() }
+        expect.that(grouped.accounts.single().transactions.single().amount).isEqualTo(BigDecimal("1234"))
+        expect.that(decimal.accounts.single().transactions.single().amount).isEqualTo(BigDecimal("1.234"))
+    }
+
+    @Test
     fun testExportCSV() {
         val cheque = context.getString(R.string.pm_cheque)
         val linesCSV = arrayOf(
             csvHeader(';', false),
-            """"";"$csvDate";"";"0";"0.10";"";"";"$cheque";"*";"1";"";"Tag One, 'Tags, Tags, Tags'"""",
-            """"";"$csvDate";"N.N.";"0";"0.20";"Main";"";"$cheque";"";"2";"";""""",
-            """"";"$csvDate";"";"0.30";"0";"Main > Sub";"";"";"";"";"picture.png";""""",
-            "\"\";\"$csvDate\";\"\";\"0.40\";\"0\";\"Main > Sub\";\"Note for myself with \"\"quote\"\"\";\"\";\"\";\"\";\"\";\"\"",
-            """"";"$csvDate";"";"0.50";"0";"[Account 2]";"";"";"X";"";"";""""",
-            """"";"$csvDate";"";"0";"0.60";"[Account 2]";"";"";"";"";"";""""",
-            """"*";"$csvDate";"N.N.";"0.70";"0";"";"";"";"";"";"";""""",
-            """"-";"$csvDate";"N.N.";"0.40";"0";"Main > Sub2";"";"";"";"";"";""""",
-            """"-";"$csvDate";"N.N.";"0.30";"0";"Main > Sub3";"";"";"";"";"";"Tag One, 'Tags, Tags, Tags'""""
+            """"";"$csvDate";"";"0";"0.1";"";"";"$cheque";"*";"1";"";"Tag One, 'Tags, Tags, Tags'"""",
+            """"";"$csvDate";"N.N.";"0";"0.2";"Main";"";"$cheque";"";"2";"";""""",
+            """"";"$csvDate";"";"0.3";"0";"Main > Sub";"";"";"";"";"picture.png";""""",
+            "\"\";\"$csvDate\";\"\";\"0.4\";\"0\";\"Main > Sub\";\"Note for myself with \"\"quote\"\"\";\"\";\"\";\"\";\"\";\"\"",
+            """"";"$csvDate";"";"0.5";"0";"[Account 2]";"";"";"X";"";"";""""",
+            """"";"$csvDate";"";"0";"0.6";"[Account 2]";"";"";"";"";"";""""",
+            """"*";"$csvDate";"N.N.";"0.7";"0";"";"";"";"";"";"";""""",
+            """"-";"$csvDate";"N.N.";"0.4";"0";"Main > Sub2";"";"";"";"";"";""""",
+            """"-";"$csvDate";"N.N.";"0.3";"0";"Main > Sub3";"";"";"";"";"";"Tag One, 'Tags, Tags, Tags'""""
         )
         expect.that(
             exportAll(
@@ -609,19 +721,19 @@ class ExportTest : BaseTestWithRepository() {
     fun testExportCSVCustomFormat() {
         val linesCSV = arrayOf(
             csvHeader(',', false),
-            """"","$csvDate","","0","0,10","","","${context.getString(
+            """"","$csvDate","","0","0,1","","","${context.getString(
                 R.string.pm_cheque
             )}","*","1","","Tag One, 'Tags, Tags, Tags'"""",
-            """"","$csvDate","N.N.","0","0,20","Main","","${context.getString(
+            """"","$csvDate","N.N.","0","0,2","Main","","${context.getString(
                 R.string.pm_cheque
             )}","","2","",""""",
-            """"","$csvDate","","0,30","0","Main > Sub","","","","","picture.png",""""",
-            "\"\",\"$csvDate\",\"\",\"0,40\",\"0\",\"Main > Sub\",\"Note for myself with \"\"quote\"\"\",\"\",\"\",\"\",\"\",\"\"",
-            """"","$csvDate","","0,50","0","[Account 2]","","","X","","",""""",
-            """"","$csvDate","","0","0,60","[Account 2]","","","","","",""""",
-            """"*","$csvDate","N.N.","0,70","0","","","","","","",""""",
-            """"-","$csvDate","N.N.","0,40","0","Main > Sub2","","","","","",""""",
-            """"-","$csvDate","N.N.","0,30","0","Main > Sub3","","","","","","Tag One, 'Tags, Tags, Tags'""""
+            """"","$csvDate","","0,3","0","Main > Sub","","","","","picture.png",""""",
+            "\"\",\"$csvDate\",\"\",\"0,4\",\"0\",\"Main > Sub\",\"Note for myself with \"\"quote\"\"\",\"\",\"\",\"\",\"\",\"\"",
+            """"","$csvDate","","0,5","0","[Account 2]","","","X","","",""""",
+            """"","$csvDate","","0","0,6","[Account 2]","","","","","",""""",
+            """"*","$csvDate","N.N.","0,7","0","","","","","","",""""",
+            """"-","$csvDate","N.N.","0,4","0","Main > Sub2","","","","","",""""",
+            """"-","$csvDate","N.N.","0,3","0","Main > Sub3","","","","","","Tag One, 'Tags, Tags, Tags'""""
         )
         expect.that(
             CsvExporter(
@@ -743,8 +855,8 @@ class ExportTest : BaseTestWithRepository() {
         val cheque = context.getString(R.string.pm_cheque)
         val linesCSV = arrayOf(
             csvHeader(';', false),
-            """"";"$csvDate";"";"0";"1.00";"";"Expense inserted after first export";"$cheque";"";"3";"";""""",
-            """"";"$csvDate";"N.N.";"1.00";"0";"";"Income inserted after first export";"";"";"";"";"""""
+            """"";"$csvDate";"";"0";"1";"";"Expense inserted after first export";"$cheque";"";"3";"";""""",
+            """"";"$csvDate";"N.N.";"1";"0";"";"Income inserted after first export";"";"";"";"";"""""
         )
         val account = insertData1()
         expect.that(
@@ -773,8 +885,8 @@ class ExportTest : BaseTestWithRepository() {
         val cheque = context.getString(R.string.pm_cheque)
         val linesCSV = arrayOf(
             csvHeader(';', true),
-            """"${account1.label}";"";"$csvDate";"";"0";"0.10";"";"";"$cheque";"*";"1";"";""""",
-            """"${account2.label}";"";"$csvDate";"";"0";"0.10";"";"";"$cheque";"*";"1";"";"""""
+            """"${account1.label}";"";"$csvDate";"";"0";"0.1";"";"";"$cheque";"*";"1";"";""""",
+            """"${account2.label}";"";"$csvDate";"";"0";"0.1";"";"";"$cheque";"*";"1";"";"""""
         )
         expect.that(
             exportAll(
@@ -868,11 +980,11 @@ class ExportTest : BaseTestWithRepository() {
     fun testSplitCategoryLevels() {
         val linesCSV = arrayOf(
             csvHeader(';', false, 3, splitAmount = false, splitDateTime = true),
-            """"";"$csvDate";"$time";"";"0.30";"A";"";"";"";"";"";"";"";""""",
-            """"";"$csvDate";"$time";"";"0.30";"A";"B";"";"";"";"";"";"";""""",
-            """"";"$csvDate";"$time";"";"0.30";"A";"B";"C";"";"";"";"";"";""""",
-            """"";"$csvDate";"$time";"";"-0.10";"";"";"";"";"";"";"";"";""""",
-            """"";"$csvDate";"$time";"";"0.50";"[Account 2]";"";"";"";"";"";"";"";"""""
+            """"";"$csvDate";"$time";"";"0.3";"A";"";"";"";"";"";"";"";""""",
+            """"";"$csvDate";"$time";"";"0.3";"A";"B";"";"";"";"";"";"";""""",
+            """"";"$csvDate";"$time";"";"0.3";"A";"B";"C";"";"";"";"";"";""""",
+            """"";"$csvDate";"$time";"";"-0.1";"";"";"";"";"";"";"";"";""""",
+            """"";"$csvDate";"$time";"";"0.5";"[Account 2]";"";"";"";"";"";"";"";"""""
         )
         expect.that(
             CsvExporter(
@@ -1152,6 +1264,44 @@ class ExportTest : BaseTestWithRepository() {
                 expect.that(styles).contains("numFmtId=\"164\"")
             }
         } finally {
+            preferences.putString(PrefKey.AMOUNT_DISPLAY, original)
+        }
+    }
+
+    @Test
+    fun excelUsesSelectedLocaleForEachCurrencyAndKeepsNumericValues() {
+        val preferences = context.injector.prefHandler()
+        val original = preferences.getString(PrefKey.AMOUNT_DISPLAY)
+        val euro = buildAccount1()
+        val dollar = Account(label = "Dollar account", currency = "USD", openingBalance = 0,
+            type = repository.findAccountType(PREDEFINED_NAME_BANK)!!).createIn(repository)
+        repository.insertTransaction(euro.id, -123456L, date = base)
+        repository.insertTransaction(dollar.id, 789L, date = base)
+        val rows = mutableListOf<File>()
+        try {
+            AmountDisplay(mode = "de-DE").save(preferences)
+            listOf(euro, dollar).forEach { account ->
+                val file = File.createTempFile("xlsx-currency-", ".xml", context.cacheDir)
+                rows.add(file)
+                val exporter = XlsxExporter(account, currencyContext, null, false, "dd/MM/yyyy", '.')
+                expect.that(exporter.exportRows(context, file).isSuccess).isTrue()
+            }
+            expect.that(XlsxExporter.writeWorkbook(context, lazyFile, rows).isSuccess).isTrue()
+            java.util.zip.ZipFile(outFile).use { workbook ->
+                val sheet = workbook.getInputStream(workbook.getEntry("xl/worksheets/sheet1.xml"))
+                    .bufferedReader().use { it.readText() }
+                expect.that(sheet).contains("""<c t="n" s="1"><v>-1234.56</v></c>""")
+                expect.that(sheet).contains("""<c t="n" s="2"><v>7.89</v></c>""")
+                expect.that(sheet).doesNotContain("__XLSX_CURRENCY_")
+                val styles = workbook.getInputStream(workbook.getEntry("xl/styles.xml"))
+                    .bufferedReader().use { it.readText() }
+                expect.that(styles).contains("<numFmts count=\"2\">")
+                expect.that(styles).contains("€")
+                expect.that(styles).contains("$")
+            }
+            System.getenv("BUDGET_XLSX_VERIFY_PATH")?.let { outFile.copyTo(File(it), overwrite = true) }
+        } finally {
+            rows.forEach { it.delete() }
             preferences.putString(PrefKey.AMOUNT_DISPLAY, original)
         }
     }

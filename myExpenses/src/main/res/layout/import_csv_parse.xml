@@ -241,6 +241,18 @@
                     android:checked="false"
                     android:text="@string/csv_ignore_existing_transactions" />
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/csvAmountFormat"
+                    android:text="@string/csv_amount_format" />
+
+                <Spinner
+                    android:id="@+id/csvAmountFormat"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:entries="@array/csv_amount_formats" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/csvApplyProfile"
                     style="@style/Widget.Material3.Button.OutlinedButton"
@@ -283,6 +295,13 @@
                 </TableLayout>
 
             </TableLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/csvImportHistory"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/csv_import_history" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

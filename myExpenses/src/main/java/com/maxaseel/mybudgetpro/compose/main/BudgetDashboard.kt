@@ -453,11 +453,7 @@ fun BudgetDashboard(
         ?: includedAccounts.dashboardCombinedBalance(avoidDoubleCountingChildren = multipleAccountIds != null)
 
     fun format(amount: Long) = if (amountsVisible) formatter.convAmount(amount, currency) else "•••"
-    fun formatCalendar(amount: Long) = if (amountsVisible) {
-        formatter.convAmount(amount, currency) { numberFormat ->
-            numberFormat.decimalFormatSymbols = numberFormat.decimalFormatSymbols.apply { currencySymbol = "" }
-        }.trim()
-    } else "•••"
+    fun formatCalendar(amount: Long) = format(amount)
     fun command(item: MenuItem) {
         when (item) {
             MenuItem.Reset -> viewModel.selectAccount(account?.id ?: visibleAccounts.singleOrNull()?.id ?: 0L)

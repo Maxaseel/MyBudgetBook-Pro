@@ -15,6 +15,13 @@ import com.maxaseel.mybudgetpro.export.qif.QifDateFormat
 import com.maxaseel.mybudgetpro.io.ArabicStatementCsv
 import com.maxaseel.mybudgetpro.io.BankStatementCsv
 import com.maxaseel.mybudgetpro.io.CSVParser
+import com.maxaseel.mybudgetpro.io.CsvAmountFormat
+import com.maxaseel.mybudgetpro.io.CsvImportHistory
+import com.maxaseel.mybudgetpro.io.csvAtomicOperation
+import com.maxaseel.mybudgetpro.util.AmountDisplay
+import com.maxaseel.mybudgetpro.util.formatter
+import com.maxaseel.mybudgetpro.dialog.getDisplayName
+import com.maxaseel.mybudgetpro.io.replaceCsvCell
 import com.maxaseel.mybudgetpro.model.AccountType
 import com.maxaseel.mybudgetpro.model.CurrencyUnit
 import com.maxaseel.mybudgetpro.model2.Account
@@ -48,6 +55,8 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         private const val KEY_STATEMENT_EDITS = "BANK_STATEMENT_EDITS"
         private const val KEY_STATEMENT_SOURCE = "BANK_STATEMENT_SOURCE"
         private const val KEY_ACTIVE_CELL = "CSV_ACTIVE_CELL"
+        private const val KEY_CSV_DATE_EDITS = "CSV_DATE_EDITS"
+        private const val KEY_CSV_DATE_SOURCE = "CSV_DATE_SOURCE"
     }
 
     override val format = "CSV"
@@ -142,6 +151,22 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         _dataFlow.value = rows
     }
 
+    fun applyDateToRows(positions: Set<Int>, column: Int, value: String) {
+        val rows = _dataFlow.value.toMutableList()
+        require(positions.isNotEmpty() && positions.all {
+            it in rows.indices && it != headerLine && (!bankStatement || it != 0) && column in 0 until rows[it].size()
+        })
+        require(!bankStatement || column == 0)
+        val key = if (bankStatement) KEY_STATEMENT_EDITS else KEY_CSV_DATE_EDITS
+        val edits = Bundle(savedStateHandle.get<Bundle>(key) ?: Bundle())
+        positions.forEach { row ->
+            rows[row] = replaceCsvCell(rows[row], column, value)
+            edits.putString("$row:$column", value)
+        }
+        savedStateHandle[key] = edits
+        _dataFlow.value = rows
+    }
+
     var withAccountColumn: Boolean
         get() = savedStateHandle.get<Boolean>(KEY_WITH_ACCOUNT_COLUMN) == true
         set(value) {
@@ -206,6 +231,8 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         savedStateHandle["BANK_ACCOUNT_ID"] = statementAccountId
         savedStateHandle["BANK_KEEP_NOTES"] = keepStatementNotes
         savedStateHandle[KEY_STATEMENT_EDITS] = Bundle()
+        savedStateHandle[KEY_CSV_DATE_EDITS] = Bundle()
+        savedStateHandle.remove<String>(KEY_CSV_DATE_SOURCE)
         savedStateHandle["BANK_SOURCE_CHANGED"] = false
         savedStateHandle["BANK_SOURCE_UNAVAILABLE"] = false
         return liveData(Dispatchers.IO) {
@@ -248,17 +275,37 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
             bankLayout?.delimiter ?: if (arabicStatement) ';' else delimiter
         )
             .parse(reader).records
+        val fingerprint = BankStatementCsv.fingerprint(parsed)
+        if (fromProcessDeath && savedStateHandle.get<String>(KEY_CSV_DATE_SOURCE) != null &&
+            savedStateHandle.get<String>(KEY_CSV_DATE_SOURCE) != fingerprint
+        ) {
+            savedStateHandle[KEY_CSV_DATE_EDITS] = Bundle()
+            clearStatementReview(parsed.size, header = -1)
+        }
+        savedStateHandle[KEY_CSV_DATE_SOURCE] = fingerprint
         if (fromProcessDeath && wasBankStatement && bankLayout == null) {
             clearStatementReview(parsed.size, header = -1)
         }
         val data = if (bankLayout ==
             null
         ) {
-            parsed
+            parsed.toMutableList().also { if (fromProcessDeath) restoreCsvDateEdits(it) }
         } else {
             prepareStatement(parsed, bankLayout, fromProcessDeath)
         }
         setDataInternal(data, fromProcessDeath)
+    }
+
+    private fun restoreCsvDateEdits(rows: MutableList<CSVRecord>) {
+        val edits = savedStateHandle.get<Bundle>(KEY_CSV_DATE_EDITS) ?: return
+        for (key in edits.keySet()) {
+            val indices = key.split(':').mapNotNull(String::toIntOrNull)
+            if (indices.size != 2) continue
+            val (row, column) = indices
+            if (row in rows.indices && column in 0 until rows[row].size()) {
+                rows[row] = replaceCsvCell(rows[row], column, edits.getString(key).orEmpty())
+            }
+        }
     }
 
     private fun clearStatementReview(rowCount: Int, header: Int) {
@@ -336,9 +383,13 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
         autoFill: Boolean,
         accountConfiguration: AccountConfiguration,
         uri: Uri,
-        ignoreExistingTransactions: Boolean = false
-    ): LiveData<Result<List<ImportResult>>> = liveData(context = coroutineContext()) {
-        emit(
+        ignoreExistingTransactions: Boolean = false,
+        amountFormat: CsvAmountFormat = CsvAmountFormat.LEGACY,
+        discardedRows: Int = 0
+    ): LiveData<Result<List<ImportResult>>> {
+        val display = AmountDisplay.read(prefHandler)
+        return liveData(context = coroutineContext()) {
+            emit(
             runCatching {
                 if (bankStatement) {
                     validateStatementImport(
@@ -357,7 +408,9 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                 )
                 val accountCurrencies = mutableMapOf<String, CurrencyUnit>()
                 val currencyForAccount: ((String) -> CurrencyUnit)? =
-                    if (currencyUnit.code == "XXX" && columnToFieldMap.contains(R.string.account)) {
+                    if (columnToFieldMap.contains(R.string.account) &&
+                        (currencyUnit.code == "XXX" || amountFormat == CsvAmountFormat.CURRENCY_DISPLAY)
+                    ) {
                         { label ->
                             accountCurrencies.getOrPut(label) {
                                 label.takeIf { it.isNotEmpty() }?.let(repository::findAnyOpenByLabel)
@@ -366,6 +419,9 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                             }
                         }
                     } else null
+                val displayAmountFormatter = display?.let { configured ->
+                    { unit: CurrencyUnit -> configured.formatter(unit, localizedContext) }
+                }
                 val parser = CSVParser(
                     localizedContext,
                     data,
@@ -375,7 +431,9 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                     accountConfiguration.type,
                     categorySeparator,
                     arabicStatement,
-                    currencyForAccount
+                    currencyForAccount,
+                    amountFormat,
+                    displayAmountFormatter
                 )
                 parser.parse()
                 val accounts = parser.accounts
@@ -388,34 +446,44 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                 )
 
                 try {
-                    if (columnToFieldMap.indexOf(R.string.account) > -1) {
-                        insertAccounts(accounts, currencyUnit, uri)
-                    } else {
-                        accountTitleToAccount[accounts[0].memo] =
-                            if (accountConfiguration.id == 0L) {
-                                Account(
-                                    label = getString(R.string.pref_import_title, "CSV"),
-                                    currency = accountConfiguration.currency,
-                                    openingBalance = 0,
-                                    type = accountConfiguration.type
-                                ).createIn(repository)
-                            } else {
-                                repository.loadAccount(accountConfiguration.id)!!
-                            }
+                    contentResolver.csvAtomicOperation { db ->
+                        clearImportState()
+                        val insertedIds = mutableListOf<Long>()
+                        if (columnToFieldMap.indexOf(R.string.account) > -1) {
+                            insertAccounts(accounts, currencyUnit, uri)
+                        } else {
+                            accountTitleToAccount[accounts[0].memo] =
+                                if (accountConfiguration.id == 0L) {
+                                    Account(
+                                        label = getString(R.string.pref_import_title, "CSV"),
+                                        currency = accountConfiguration.currency,
+                                        openingBalance = 0,
+                                        type = accountConfiguration.type
+                                    ).createIn(repository)
+                                } else {
+                                    repository.loadAccount(accountConfiguration.id)!!
+                                }
+                        }
+
+                        insertPayees(parser.payees)
+                        repository.extractTagIds(parser.tags, tagToId)
+                        insertCategories(parser.categories, false, categorySeparator)
+
+                        val results = insertTransactions(
+                            accounts,
+                            currencyUnit,
+                            autoFill,
+                            skipExisting = !ignoreExistingTransactions,
+                            mappedFields = columnToFieldMap.toSet(),
+                            useAccountCurrency = columnToFieldMap.contains(R.string.account),
+                            onInserted = { insertedIds.add(it) }
+                        ).filterNotNull()
+                        CsvImportHistory.record(
+                            db, contentResolver.getDisplayName(uri), insertedIds,
+                            results.sumOf { it.skippedCount } + discardedRows
+                        )
+                        results
                     }
-
-                    insertPayees(parser.payees)
-                    repository.extractTagIds(parser.tags, tagToId)
-                    insertCategories(parser.categories, false, categorySeparator)
-
-                    insertTransactions(
-                        accounts,
-                        currencyUnit,
-                        autoFill,
-                        skipExisting = !ignoreExistingTransactions,
-                        mappedFields = columnToFieldMap.toSet(),
-                        useAccountCurrency = columnToFieldMap.contains(R.string.account)
-                    )
                 } finally {
                     contentResolver.call(
                         TransactionProvider.DUAL_URI,
@@ -423,8 +491,9 @@ class CsvImportViewModel(application: Application, val savedStateHandle: SavedSt
                         null,
                         null
                     )
-                }.filterNotNull()
+                }
             }
-        )
+            )
+        }
     }
 }
