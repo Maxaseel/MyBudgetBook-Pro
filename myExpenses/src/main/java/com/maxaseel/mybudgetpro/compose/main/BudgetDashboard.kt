@@ -59,7 +59,6 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Home
@@ -86,7 +85,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SecondaryScrollableTabRow
@@ -833,40 +831,13 @@ fun BudgetDashboard(
                             }
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(0.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { monthKey = month.minusMonths(1).toString() }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                stringResource(R.string.dashboard_previous_month),
-                                Modifier.size(20.dp)
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { showPeriodPicker = true },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                        ) {
-                            Text(month.format(DateTimeFormatter.ofPattern("LLLL", locale)))
-                        }
-                        OutlinedButton(onClick = { showPeriodPicker = true },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                            Text(month.format(DateTimeFormatter.ofPattern("uuuu", locale)))
-                        }
-                        IconButton(onClick = { showTransactionSearch() }) {
-                            Icon(Icons.Default.FilterAlt, stringResource(R.string.filter), Modifier.size(20.dp))
-                        }
-                        IconButton(onClick = { monthKey = month.plusMonths(1).toString() }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowForward,
-                                stringResource(R.string.dashboard_next_month),
-                                Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    DashboardMonthNavigation(
+                        month = month,
+                        locale = locale,
+                        onMonthChange = { monthKey = it.toString() },
+                        onPeriodPicker = { showPeriodPicker = true },
+                        onFilter = { showTransactionSearch() }
+                    )
                     HorizontalDivider()
                 }
             },

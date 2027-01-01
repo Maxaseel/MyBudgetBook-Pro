@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="csv_export_date_label">تاريخ CSV (يوم/شهر/سنة)</string>
+    <string name="csv_export_unicode_required">يتطلب تاريخ CSV ترميز UTF-8. اختر UTF-8 أو UTF-8 مع BOM.</string>
+</resources>

@@ -113,6 +113,7 @@ class ExportTest : BaseTestWithRepository() {
     @Suppress("DEPRECATION")
     private val base = LocalDateTime.of(2017, 12, 15, 12, 0, 0)
     private val date: String = base.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    private val csvDate = "15\u200F/12\u200F/2017"
     private val time: String = base.format(DateTimeFormatter.ofPattern("HH:mm"))
 
     private lateinit var outFile: File
@@ -500,19 +501,48 @@ class ExportTest : BaseTestWithRepository() {
     }
 
     @Test
+    fun csvDateMarkersSurviveRoundTripAndRejectUnsupportedEncoding() {
+        val account = buildAccount1()
+        val whenExported = LocalDateTime.of(2024, 11, 1, 10, 30)
+        repository.insertTransaction(accountId = account.id, amount = -1300, comment = "Test", date = whenExported)
+        val exporter = CsvExporter(account, currencyContext, null, false, "M/d/yyyy", '.',
+            "UTF-8", true, ';', false, splitAmount = false)
+        expect.that(exporter.export(context, lazyFile, false).isSuccess).isTrue()
+        val rows = outFile.reader(Charsets.UTF_8).use { CSVFormat.DEFAULT.withDelimiter(';').parse(it).records }
+        expect.that(rows[1][1]).isEqualTo("01\u200F/11\u200F/2024")
+        val fields = intArrayOf(R.string.split_transaction, R.string.date, R.string.payer_or_payee, R.string.amount)
+        val parser = CSVParser(context, rows.drop(1), fields, QifDateFormat.EU,
+            CurrencyUnit.DebugInstance, AccountType.BANK)
+        parser.parse()
+        val actual = parser.accounts.single().transactions.single().date.toInstant()
+            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        expect.that(actual).isEqualTo(whenExported.toLocalDate())
+
+        var opened = false
+        val incompatible = CsvExporter(account, currencyContext, null, false, "dd/MM/yyyy", '.',
+            "ISO-8859-1", true, ';', false)
+        val result = incompatible.export(context, lazy {
+            opened = true
+            Result.success(DocumentFile.fromFile(outFile))
+        }, false)
+        expect.that(result.isFailure).isTrue()
+        expect.that(opened).isFalse()
+    }
+
+    @Test
     fun testExportCSV() {
         val cheque = context.getString(R.string.pm_cheque)
         val linesCSV = arrayOf(
             csvHeader(';', false),
-            """"";"$date";"";"0";"0.10";"";"";"$cheque";"*";"1";"";"Tag One, 'Tags, Tags, Tags'"""",
-            """"";"$date";"N.N.";"0";"0.20";"Main";"";"$cheque";"";"2";"";""""",
-            """"";"$date";"";"0.30";"0";"Main > Sub";"";"";"";"";"picture.png";""""",
-            "\"\";\"$date\";\"\";\"0.40\";\"0\";\"Main > Sub\";\"Note for myself with \"\"quote\"\"\";\"\";\"\";\"\";\"\";\"\"",
-            """"";"$date";"";"0.50";"0";"[Account 2]";"";"";"X";"";"";""""",
-            """"";"$date";"";"0";"0.60";"[Account 2]";"";"";"";"";"";""""",
-            """"*";"$date";"N.N.";"0.70";"0";"";"";"";"";"";"";""""",
-            """"-";"$date";"N.N.";"0.40";"0";"Main > Sub2";"";"";"";"";"";""""",
-            """"-";"$date";"N.N.";"0.30";"0";"Main > Sub3";"";"";"";"";"";"Tag One, 'Tags, Tags, Tags'""""
+            """"";"$csvDate";"";"0";"0.10";"";"";"$cheque";"*";"1";"";"Tag One, 'Tags, Tags, Tags'"""",
+            """"";"$csvDate";"N.N.";"0";"0.20";"Main";"";"$cheque";"";"2";"";""""",
+            """"";"$csvDate";"";"0.30";"0";"Main > Sub";"";"";"";"";"picture.png";""""",
+            "\"\";\"$csvDate\";\"\";\"0.40\";\"0\";\"Main > Sub\";\"Note for myself with \"\"quote\"\"\";\"\";\"\";\"\";\"\";\"\"",
+            """"";"$csvDate";"";"0.50";"0";"[Account 2]";"";"";"X";"";"";""""",
+            """"";"$csvDate";"";"0";"0.60";"[Account 2]";"";"";"";"";"";""""",
+            """"*";"$csvDate";"N.N.";"0.70";"0";"";"";"";"";"";"";""""",
+            """"-";"$csvDate";"N.N.";"0.40";"0";"Main > Sub2";"";"";"";"";"";""""",
+            """"-";"$csvDate";"N.N.";"0.30";"0";"Main > Sub3";"";"";"";"";"";"Tag One, 'Tags, Tags, Tags'""""
         )
         expect.that(
             exportAll(
@@ -577,22 +607,21 @@ class ExportTest : BaseTestWithRepository() {
 
     @Test
     fun testExportCSVCustomFormat() {
-        val date = base.format(DateTimeFormatter.ofPattern("M/d/yyyy"))
         val linesCSV = arrayOf(
             csvHeader(',', false),
-            """"","$date","","0","0,10","","","${context.getString(
+            """"","$csvDate","","0","0,10","","","${context.getString(
                 R.string.pm_cheque
             )}","*","1","","Tag One, 'Tags, Tags, Tags'"""",
-            """"","$date","N.N.","0","0,20","Main","","${context.getString(
+            """"","$csvDate","N.N.","0","0,20","Main","","${context.getString(
                 R.string.pm_cheque
             )}","","2","",""""",
-            """"","$date","","0,30","0","Main > Sub","","","","","picture.png",""""",
-            "\"\",\"$date\",\"\",\"0,40\",\"0\",\"Main > Sub\",\"Note for myself with \"\"quote\"\"\",\"\",\"\",\"\",\"\",\"\"",
-            """"","$date","","0,50","0","[Account 2]","","","X","","",""""",
-            """"","$date","","0","0,60","[Account 2]","","","","","",""""",
-            """"*","$date","N.N.","0,70","0","","","","","","",""""",
-            """"-","$date","N.N.","0,40","0","Main > Sub2","","","","","",""""",
-            """"-","$date","N.N.","0,30","0","Main > Sub3","","","","","","Tag One, 'Tags, Tags, Tags'""""
+            """"","$csvDate","","0,30","0","Main > Sub","","","","","picture.png",""""",
+            "\"\",\"$csvDate\",\"\",\"0,40\",\"0\",\"Main > Sub\",\"Note for myself with \"\"quote\"\"\",\"\",\"\",\"\",\"\",\"\"",
+            """"","$csvDate","","0,50","0","[Account 2]","","","X","","",""""",
+            """"","$csvDate","","0","0,60","[Account 2]","","","","","",""""",
+            """"*","$csvDate","N.N.","0,70","0","","","","","","",""""",
+            """"-","$csvDate","N.N.","0,40","0","Main > Sub2","","","","","",""""",
+            """"-","$csvDate","N.N.","0,30","0","Main > Sub3","","","","","","Tag One, 'Tags, Tags, Tags'""""
         )
         expect.that(
             CsvExporter(
@@ -714,8 +743,8 @@ class ExportTest : BaseTestWithRepository() {
         val cheque = context.getString(R.string.pm_cheque)
         val linesCSV = arrayOf(
             csvHeader(';', false),
-            """"";"$date";"";"0";"1.00";"";"Expense inserted after first export";"$cheque";"";"3";"";""""",
-            """"";"$date";"N.N.";"1.00";"0";"";"Income inserted after first export";"";"";"";"";"""""
+            """"";"$csvDate";"";"0";"1.00";"";"Expense inserted after first export";"$cheque";"";"3";"";""""",
+            """"";"$csvDate";"N.N.";"1.00";"0";"";"Income inserted after first export";"";"";"";"";"""""
         )
         val account = insertData1()
         expect.that(
@@ -744,8 +773,8 @@ class ExportTest : BaseTestWithRepository() {
         val cheque = context.getString(R.string.pm_cheque)
         val linesCSV = arrayOf(
             csvHeader(';', true),
-            """"${account1.label}";"";"$date";"";"0";"0.10";"";"";"$cheque";"*";"1";"";""""",
-            """"${account2.label}";"";"$date";"";"0";"0.10";"";"";"$cheque";"*";"1";"";"""""
+            """"${account1.label}";"";"$csvDate";"";"0";"0.10";"";"";"$cheque";"*";"1";"";""""",
+            """"${account2.label}";"";"$csvDate";"";"0";"0.10";"";"";"$cheque";"*";"1";"";"""""
         )
         expect.that(
             exportAll(
@@ -839,11 +868,11 @@ class ExportTest : BaseTestWithRepository() {
     fun testSplitCategoryLevels() {
         val linesCSV = arrayOf(
             csvHeader(';', false, 3, splitAmount = false, splitDateTime = true),
-            """"";"$date";"$time";"";"0.30";"A";"";"";"";"";"";"";"";""""",
-            """"";"$date";"$time";"";"0.30";"A";"B";"";"";"";"";"";"";""""",
-            """"";"$date";"$time";"";"0.30";"A";"B";"C";"";"";"";"";"";""""",
-            """"";"$date";"$time";"";"-0.10";"";"";"";"";"";"";"";"";""""",
-            """"";"$date";"$time";"";"0.50";"[Account 2]";"";"";"";"";"";"";"";"""""
+            """"";"$csvDate";"$time";"";"0.30";"A";"";"";"";"";"";"";"";""""",
+            """"";"$csvDate";"$time";"";"0.30";"A";"B";"";"";"";"";"";"";""""",
+            """"";"$csvDate";"$time";"";"0.30";"A";"B";"C";"";"";"";"";"";""""",
+            """"";"$csvDate";"$time";"";"-0.10";"";"";"";"";"";"";"";"";""""",
+            """"";"$csvDate";"$time";"";"0.50";"[Account 2]";"";"";"";"";"";"";"";"""""
         )
         expect.that(
             CsvExporter(

@@ -67,6 +67,7 @@ import com.maxaseel.mybudgetpro.databinding.ExportDialogBinding
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_LATIN_1
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8
 import com.maxaseel.mybudgetpro.export.AbstractExporter.Companion.ENCODING_UTF_8_BOM
+import com.maxaseel.mybudgetpro.export.CSV_DATE_DISPLAY_FORMAT
 import com.maxaseel.mybudgetpro.export.PdfHeaderStyle
 import com.maxaseel.mybudgetpro.export.PdfColumn
 import com.maxaseel.mybudgetpro.export.XlsxColumn
@@ -132,6 +133,8 @@ class ExportDialogFragment :
     override val fullScreenIfNotLarge = true
 
     private var selectedFormat = ExportFormat.CSV
+    private var otherDateFormat: String? = null
+    private var csvDateActive = false
     private var fromDate: LocalDate? = null
     private var untilDate: LocalDate? = null
     private var exportFolder: Uri? = null
@@ -659,7 +662,7 @@ class ExportDialogFragment :
         }
         with(prefHandler) {
             putString(PrefKey.EXPORT_FORMAT, format.name)
-            putString(PREF_KEY_EXPORT_DATE_FORMAT, dateFormat)
+            if (format != ExportFormat.CSV) putString(PREF_KEY_EXPORT_DATE_FORMAT, dateFormat)
             if (splitDateTimeActive) {
                 putString(PREF_KEY_EXPORT_TIME_FORMAT, timeFormat)
             }
@@ -767,6 +770,21 @@ class ExportDialogFragment :
         binding.format.text = formatLabel(selectedFormat)
         updateFolderDisplay()
         val csv = selectedFormat == ExportFormat.CSV
+        if (csv && !csvDateActive) {
+            otherDateFormat = binding.dateFormat.text.toString()
+            binding.dateFormat.setText(CSV_DATE_DISPLAY_FORMAT)
+            csvDateActive = true
+        } else if (!csv && csvDateActive) {
+            binding.dateFormat.setText(otherDateFormat.orEmpty())
+            csvDateActive = false
+        }
+        binding.dateFormat.isEnabled = !csv
+        binding.DateFormatHelp.isVisible = !csv
+        binding.DateFormatLabel.setText(if (csv) R.string.csv_export_date_label else R.string.date_format)
+        if (csv && binding.Encoding.checkedButtonId == R.id.iso88591) {
+            binding.Encoding.check(R.id.utf8)
+        }
+        binding.iso88591.isEnabled = !csv
         binding.DelimiterRow.isVisible = csv
         val isPdf = selectedFormat == ExportFormat.PDF || selectedFormat == ExportFormat.PDF_SUMMARY
         binding.exportDecimalSeparatorRow.isVisible = selectedFormat != ExportFormat.XLSX &&

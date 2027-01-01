@@ -10,6 +10,7 @@ import com.maxaseel.mybudgetpro.BaseTestWithRepository
 import com.maxaseel.mybudgetpro.dialog.ExportDialogFragment
 import com.maxaseel.mybudgetpro.export.XlsxColumn
 import com.maxaseel.mybudgetpro.preference.PrefKey
+import com.maxaseel.mybudgetpro.R
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -21,7 +22,11 @@ class ExportDialogExcelTest : BaseTestWithRepository() {
     fun selectingExcelShowsColumnPickerAndPartialSelectionDisablesReset() {
         val account = insertAccount("Excel picker")
         val previous = prefHandler.getString(PrefKey.EXPORT_FORMAT)
+        val previousDate = prefHandler.getString(ExportDialogFragment.PREF_KEY_EXPORT_DATE_FORMAT)
+        val previousEncoding = prefHandler.getString(ExportDialogFragment.PREF_KEY_EXPORT_ENCODING)
         prefHandler.putString(PrefKey.EXPORT_FORMAT, "CSV")
+        prefHandler.putString(ExportDialogFragment.PREF_KEY_EXPORT_DATE_FORMAT, "yyyy-MM-dd")
+        prefHandler.putString(ExportDialogFragment.PREF_KEY_EXPORT_ENCODING, "ISO-8859-1")
         try {
             ActivityScenario.launch<ExpenseEdit>(Intent(application, ExpenseEdit::class.java)).use { scenario ->
                 scenario.onActivity { activity ->
@@ -32,10 +37,17 @@ class ExportDialogExcelTest : BaseTestWithRepository() {
                         )
                     )
                     dialog.showNow(activity.supportFragmentManager, "export")
+                    assertThat(dialog.binding.dateFormat.text.toString()).isEqualTo("dd/MM/yyyy")
+                    assertThat(dialog.binding.dateFormat.isEnabled).isFalse()
+                    assertThat(dialog.binding.iso88591.isEnabled).isFalse()
+                    assertThat(dialog.binding.Encoding.checkedButtonId).isEqualTo(R.id.utf8)
                     dialog.binding.format.performClick()
                     val formatPicker = ShadowDialog.getLatestDialog() as AlertDialog
                     formatPicker.listView.performItemClick(null, 1, 1)
                     shadowOf(Looper.getMainLooper()).idle()
+                    assertThat(dialog.binding.dateFormat.text.toString()).isEqualTo("yyyy-MM-dd")
+                    assertThat(dialog.binding.dateFormat.isEnabled).isTrue()
+                    assertThat(dialog.binding.iso88591.isEnabled).isTrue()
                     val columnPicker = ShadowDialog.getLatestDialog() as AlertDialog
                     assertDefaultExcelColumns(columnPicker)
                     selectOnlySplit(columnPicker)
@@ -52,6 +64,8 @@ class ExportDialogExcelTest : BaseTestWithRepository() {
             }
         } finally {
             prefHandler.putString(PrefKey.EXPORT_FORMAT, previous)
+            prefHandler.putString(ExportDialogFragment.PREF_KEY_EXPORT_DATE_FORMAT, previousDate)
+            prefHandler.putString(ExportDialogFragment.PREF_KEY_EXPORT_ENCODING, previousEncoding)
         }
     }
 

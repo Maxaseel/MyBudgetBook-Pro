@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="csv_export_date_label">CSV date (day/month/year)</string>
+    <string name="csv_export_unicode_required">CSV dates require UTF-8 encoding. Select UTF-8 or UTF-8 with BOM.</string>
+</resources>

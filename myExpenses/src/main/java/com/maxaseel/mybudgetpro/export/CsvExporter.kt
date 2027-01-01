@@ -3,6 +3,7 @@ package com.maxaseel.mybudgetpro.export
 import android.content.Context
 import androidx.documentfile.provider.DocumentFile
 import java.time.format.DateTimeFormatter
+import java.nio.charset.Charset
 import com.maxaseel.mybudgetpro.R
 import com.maxaseel.mybudgetpro.model.CurrencyContext
 import com.maxaseel.mybudgetpro.model.ExportFormat
@@ -13,12 +14,14 @@ import com.maxaseel.mybudgetpro.provider.filter.Criterion
 
 const val CSV_INDICATOR = "*"
 const val CSV_PART_INDICATOR = "-"
+const val CSV_DATE_DISPLAY_FORMAT = "dd/MM/yyyy"
+private val CSV_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd'\u200F'/MM'\u200F'/uuuu")
 
 /**
  * @param account          Account to print
  * @param filter           only transactions matched by filter will be considered
  * @param notYetExportedP  if true only transactions not marked as exported will be handled
- * @param dateFormat       format that can be parsed by SimpleDateFormat class
+ * @param dateFormat       legacy export format; CSV dates use the fixed day/month/year layout
  * @param decimalSeparator , or .
  * @param encoding         the string describing the desired character encoding.
  * @param delimiter   , or ; or \t
@@ -54,6 +57,7 @@ class CsvExporter(
         decimalSeparator,
         encoding
     ) {
+    private val csvEncoding = encoding
     private val timeFormatter: DateTimeFormatter? =
         timeFormat?.let { DateTimeFormatter.ofPattern(it) }
 
@@ -64,6 +68,10 @@ class CsvExporter(
         outputStream: Lazy<Result<DocumentFile>>,
         append: Boolean
     ): Result<DocumentFile> {
+        val actualEncoding = if (csvEncoding == ENCODING_UTF_8_BOM) ENCODING_UTF_8 else csvEncoding
+        if (!runCatching { Charset.forName(actualEncoding).newEncoder().canEncode('\u200F') }.getOrDefault(false)) {
+            return Result.failure(IllegalArgumentException(context.getString(R.string.csv_export_unicode_required)))
+        }
         if (separateMainAndSubcategory && categoryPathSeparator.isEmpty()) {
             return Result.failure(IllegalArgumentException(context.getString(R.string.csv_category_separator_required)))
         }
@@ -190,7 +198,7 @@ class CsvExporter(
 
     private fun TransactionDTO.handleDateTime(stringBuilder: StringBuilder) {
         with(stringBuilder) {
-            appendQ(dateFormatter.format(date))
+            appendQ(CSV_DATE_FORMATTER.format(date))
             append(delimiter)
             if (timeFormatter != null) {
                 appendQ(timeFormatter.format(date))
